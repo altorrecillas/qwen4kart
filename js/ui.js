@@ -221,27 +221,79 @@ export class UI {
     this.miniMap = map;
   }
 
+  // Minimapa rotatorio (inspirado en el de gavacircuit): gira con el rumbo del
+  // jugador y lo fija arriba-centro con anillo + triángulo blancos; el rumbo
+  // apunta hacia arriba, así los rivales que lleva detrás quedan bajo el kart.
+  // Transformado a mano en espacio de pantalla (sin ctx.rotate) para que los
+  // grosores de línea y los radios de puntos no escalen con el zoom.
   drawMinimap(karts) {
     const ctx = this.miniCtx;
-    ctx.clearRect(0, 0, 140, 140);
-    ctx.strokeStyle = 'rgba(255,255,255,.75)';
-    ctx.lineWidth = 4;
+    const S = 140, AX = S / 2, AY = 32; // ancla del jugador: arriba, centrado
+    const F = 0.78; // zoom: cabe más vuelta girada dentro del lienzo
+    ctx.clearRect(0, 0, S, S);
+    if (!this.miniPath || !this.miniMap) return;
+    const player = karts.find(k => k.isPlayer);
+
+    // sin jugador (no debería pasar en carrera): mapa estático como antes
+    let px = S / 2, py = S / 2, cos = F, sin = 0;
+    if (player) {
+      [px, py] = this.miniMap(player.pos.x, player.pos.z);
+      const th = player.heading - Math.PI; // rumbo → screen -y
+      cos = Math.cos(th) * F;
+      sin = Math.sin(th) * F;
+    }
+    const pt = (x, y) => {
+      const dx = x - px, dy = y - py;
+      return [AX + cos * dx - sin * dy, AY + sin * dx + cos * dy];
+    };
+
+    // Pista: halo oscuro para contraste + línea blanca
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    this.miniPath.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    this.miniPath.forEach(([x, y], i) => {
+      const [sx, sy] = pt(x, y);
+      i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
+    });
     ctx.closePath();
+    ctx.strokeStyle = 'rgba(6, 8, 14, .65)';
+    ctx.lineWidth = 6;
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, .85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Resto de pilotos: puntos de su color con borde oscuro
     for (const k of karts) {
-      const [x, y] = this.miniMap(k.pos.x, k.pos.z);
+      if (k.isPlayer) continue;
+      const [mx, my] = this.miniMap(k.pos.x, k.pos.z);
+      const [sx, sy] = pt(mx, my);
       ctx.beginPath();
-      ctx.arc(x, y, k.isPlayer ? 5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = k.isPlayer ? '#ffffff' : k.colorCss;
+      ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = k.colorCss;
       ctx.fill();
-      if (k.isPlayer) {
-        ctx.strokeStyle = '#ffd54d';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
+      ctx.strokeStyle = 'rgba(6, 8, 14, .85)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    if (player) {
+      // Jugador destacado en el ancla: anillo blanco + triángulo del rumbo
+      ctx.beginPath();
+      ctx.arc(AX, AY, 7, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, .95)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(AX, AY - 5.5);
+      ctx.lineTo(AX - 4, AY + 3.5);
+      ctx.lineTo(AX + 4, AY + 3.5);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(6, 8, 14, .85)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
   }
 }

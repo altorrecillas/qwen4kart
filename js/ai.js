@@ -7,6 +7,7 @@ export class AIDriver {
     this.kart = kart;
     this.seed = seed;
     this.skill = skill;
+    this.bandMul = 1;      // fuerza de la goma elástica (según dificultad)
     this.itemTimer = 1 + Math.random() * 2;
   }
 
@@ -36,9 +37,9 @@ export class AIDriver {
       if (lim < limit) limit = lim;
     }
 
-    // Goma elástica: si va muy lejos del jugador, se ajusta
+    // Goma elástica: si va muy lejos del jugador, se ajusta (según dificultad)
     const gap = (playerProgress - k._progress) / 100;
-    const band = THREE.MathUtils.clamp(gap, -0.12, 0.22);
+    const band = THREE.MathUtils.clamp(gap, -0.12 * this.bandMul, 0.22 * this.bandMul);
     limit *= (1 + band) * this.skill;
 
     let throttle = 1;

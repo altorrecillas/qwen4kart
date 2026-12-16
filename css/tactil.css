@@ -1,5 +1,21 @@
 /* Controles táctiles: reparto fino por orientación (se carga después de style.css) */
 
+/* El velocímetro de aguja (canvas) sustituye al texto de velocidad y a la barra de turbo */
+.old-hud { display: none !important; }
+#gauge-canvas {
+  position: fixed; right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: 130px; height: 130px; pointer-events: none; z-index: 5;
+}
+@media (pointer: coarse) {
+  /* En táctil la esquina inferior derecha es de los pedales: el cuadrante va bajo la pausa */
+  #gauge-canvas {
+    right: calc(env(safe-area-inset-right, 0px) + .8rem);
+    top: calc(env(safe-area-inset-top, 0px) + 4.6rem);
+    bottom: auto; width: 104px; height: 104px;
+  }
+}
+
 /* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
 @media (pointer: coarse) and (orientation: portrait) {
   .tactil {

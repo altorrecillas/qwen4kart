@@ -9,6 +9,7 @@ import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
 import { Particles } from './fx.js';
+import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest } from './records.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
@@ -35,6 +36,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 
 // ---------- Renderer / escena ----------
 const ui = new UI();
+const gauge = new Gauge(document.getElementById('gauge-canvas'));
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({
@@ -88,7 +90,18 @@ const karts = ROSTER.map((r, i) => {
   return kart;
 });
 const driverMap = new Map();
-karts.forEach((k, i) => driverMap.set(k, new AIDriver(k, undefined, ROSTER[i].skill)));
+// Dificultad: escala el skill de la IA y la fuerza de su goma elástica
+const DIFF = {
+  facil: { skill: 0.86, band: 0.6 },
+  normal: { skill: 1.0, band: 1.0 },
+  dificil: { skill: 1.07, band: 1.4 }
+};
+const diff = DIFF[settings.difficulty] || DIFF.normal;
+karts.forEach((k, i) => {
+  const drv = new AIDriver(k, undefined, ROSTER[i].skill * diff.skill);
+  drv.bandMul = diff.band;
+  driverMap.set(k, drv);
+});
 let playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
 let player = karts[playerIdx];
 
@@ -176,6 +189,7 @@ let elapsed = 0;       // tiempo global para animar decorados
 let shakeT = 0;        // sacudida de cámara tras golpes
 let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
 let confetti = null;   // confeti del finish
+let camMode = 0;       // 0 cerca, 1 lejos (tecla V / botón táctil)
 
 function placeGrid() {
   for (let k = 0; k < karts.length; k++) {
@@ -266,6 +280,17 @@ ui.bind({
 });
 document.getElementById('set-quality').value = settings.quality;
 document.getElementById('set-sound').checked = settings.sound;
+document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
+document.getElementById('set-difficulty').addEventListener('change', (e) => {
+  settings.difficulty = e.target.value;
+  saveSettings();
+  // Se aplica en caliente a la IA de la parrilla
+  const d = DIFF[e.target.value] || DIFF.normal;
+  driverMap.forEach((drv, k) => {
+    drv.skill = ROSTER[karts.indexOf(k)].skill * d.skill;
+    drv.bandMul = d.band;
+  });
+});
 // Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
 const volEl = document.getElementById('set-vol');
 const musicEl = document.getElementById('set-music');
@@ -369,6 +394,11 @@ function standings() {
 
 function updateRace(dt) {
   raceTime += dt;
+
+  if (input.takeCamera()) {
+    camMode = (camMode + 1) % 2;
+    ui.toast(camMode === 0 ? '📷 Cámara cerca' : '📷 Cámara lejos');
+  }
 
   // Jugador (manual o IA en modo auto)
   let pinp;
@@ -514,6 +544,9 @@ function updateRace(dt) {
   ui.lap(`Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`);
   ui.speed(Math.abs(player.speed) * 3.6);
   ui.turbo(player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0));
+  gauge.set(Math.abs(player.speed) * 3.6, 160,
+    player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0),
+    player.boostTimer > 0);
   ui.standings(order);
   ui.drawMinimap(karts);
   audio.setEngine(true, Math.min(1, Math.abs(player.speed) / 30), player.drifting,
@@ -550,15 +583,24 @@ function updateCamera(dt) {
     camera.lookAt(0, 0, 0);
     fovTarget = 60;
   } else {
+    // Modos de cámara (tecla V / botón táctil): cerca y lejos
+    const CAM = [
+      { back: 7.2, y: 3.9, look: 6.5, fov: 66 },
+      { back: 9.6, y: 5.2, look: 8.0, fov: 70 }
+    ][camMode];
     const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
-    const back = 8.5 + Math.min(1, Math.abs(player.speed) / 30) * 2;
-    _camPos.copy(player.pos).addScaledVector(fwd, -back);
-    _camPos.y = 4.4;
+    // Dirección de MOVIMIENTO (vector velocidad): en derrape la cámara enseña el lateral del kart
+    const rx = Math.cos(player.heading), rz = -Math.sin(player.heading);
+    let mdx = fwd.x * player.speed + rx * player.latV;
+    let mdz = fwd.z * player.speed + rz * player.latV;
+    const ml = Math.hypot(mdx, mdz);
+    if (ml > 2) { mdx /= ml; mdz /= ml; } else { mdx = fwd.x; mdz = fwd.z; }
+    const back = CAM.back + Math.min(1, Math.abs(player.speed) / 30) * 2;
+    _camPos.set(player.pos.x - mdx * back, CAM.y, player.pos.z - mdz * back);
     camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));
-    _look.copy(player.pos).addScaledVector(fwd, 7);
-    _look.y = 1.4;
+    _look.set(player.pos.x + mdx * CAM.look, 1.4, player.pos.z + mdz * CAM.look);
     camera.lookAt(_look);
-    fovTarget = 68 + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
+    fovTarget = CAM.fov + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
     if (shakeT > 0) {
       shakeT -= dt;
       const s = shakeT * 0.55;

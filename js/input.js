@@ -7,6 +7,7 @@ export class Input {
     this.brakeTouch = false;
     this.driftTouch = false;
     this.itemQueued = false;
+    this.cameraQueued = false;
     this._steer = 0;
 
     addEventListener('keydown', (e) => {
@@ -14,6 +15,7 @@ export class Input {
       this.keys.add(e.code);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') this.itemQueued = true;
+      if (e.code === 'KeyV') this.cameraQueued = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.gasTouch = false; this.brakeTouch = false; this.driftTouch = false; });
@@ -57,6 +59,14 @@ export class Input {
         e.preventDefault();
       });
     }
+    for (const el of all('camera')) {
+      el.addEventListener('pointerdown', (e) => {
+        this.cameraQueued = true;
+        el.classList.add('on');
+        setTimeout(() => el.classList.remove('on'), 160);
+        e.preventDefault();
+      });
+    }
     for (const el of all('pause')) {
       el.addEventListener('pointerdown', (e) => {
         el.classList.add('on');
@@ -88,6 +98,12 @@ export class Input {
   takeItem() {
     const v = this.itemQueued;
     this.itemQueued = false;
+    return v;
+  }
+
+  takeCamera() {
+    const v = this.cameraQueued;
+    this.cameraQueued = false;
     return v;
   }
 }

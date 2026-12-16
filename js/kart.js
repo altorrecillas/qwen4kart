@@ -181,6 +181,7 @@ export class Kart {
     this.item = null;
     this.laps = 0;       // líneas de meta cruzadas
     this.prevS = 0;
+    this._half = false;      // ha pasado por el punto medio (evita vueltas fantasma)
     this.s = 0;
     this.hint = 0;
     this.offTrack = false;
@@ -257,6 +258,7 @@ export class Kart {
     const n = nearest(this._track, this.pos, hint);
     this.prevS = n.i / this._track.N * this._track.L;
     this._progress = this.laps * this._track.L + this.prevS;
+    this._half = false;
   }
 
   bindTrack(track) { this._track = track; }
@@ -323,14 +325,19 @@ export class Kart {
       this.hint = n.i;
       this.offTrack = Math.abs(n.lat) > track.HALF + 1.2;
       const s = n.i / track.N * track.L;
+      if (s > track.L * 0.4 && s < track.L * 0.6) this._half = true;
       if (this.prevS > track.L * 0.7 && s < track.L * 0.3) {
-        this.laps++;
-        if (this.laps > this._totalLaps) {
-          this.finished = true;
-          this.finishTime = this._raceTime;
-          this.onEvent('finish', this);
-        } else {
-          this.onEvent('lap', this);
+        // Solo cuenta si se ha recorrido la vuelta entera (desde medio circuito)
+        if (this._half) {
+          this._half = false;
+          this.laps++;
+          if (this.laps > this._totalLaps) {
+            this.finished = true;
+            this.finishTime = this._raceTime;
+            this.onEvent('finish', this);
+          } else {
+            this.onEvent('lap', this);
+          }
         }
       } else if (this.prevS < track.L * 0.3 && s > track.L * 0.7) {
         this.laps--; // vuelta en atrás (anti-trampa)

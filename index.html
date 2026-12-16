@@ -37,8 +37,9 @@
       <div id="item-slot" class="empty">—</div>
       <button id="btn-pause" aria-label="Pausa">⏸</button>
     </div>
-    <div id="speed-box"><span id="speed">0</span><small> km/h</small></div>
-    <div id="turbo-wrap">
+    <canvas id="gauge-canvas" width="130" height="130"></canvas>
+    <div id="speed-box" class="old-hud"><span id="speed">0</span><small> km/h</small></div>
+    <div id="turbo-wrap" class="old-hud">
       <div id="turbo-label">TURBO</div>
       <div id="turbo-track"><div id="turbo-fill"></div></div>
     </div>
@@ -63,7 +64,7 @@
         Teclado: ↑/W acelerar · ↓/S frenar · ←→/AD girar · ESPACIO derrapar (suelta para mini-turbo) · SHIFT/C objeto · ESC pausa<br>
         Móvil: ◀ ▶ girar · GAS / FRENO · DERRAPE (curva ámbar) · 🎁 OBJETO · pausa arriba a la derecha
       </p>
-      <p class="version">Karts GP · v1.1.1</p>
+      <p class="version">Karts GP · v1.2.0</p>
     </div>
   </div>
 
@@ -75,6 +76,13 @@
         <option value="auto">Auto (según el dispositivo)</option>
         <option value="high">Alto</option>
         <option value="low">Bajo</option>
+      </select>
+    </label>
+    <label>Dificultad
+      <select id="set-difficulty">
+        <option value="facil">Fácil</option>
+        <option value="normal" selected>Normal</option>
+        <option value="dificil">Difícil</option>
       </select>
     </label>
     <label>🔊 Sonido <input type="checkbox" id="set-sound" checked></label>
@@ -134,6 +142,9 @@
       <span>OBJETO</span>
     </div>
     <div class="tc-arr">
+      <div class="tc tc-mini" data-ctl="camera" aria-label="Cambiar cámara">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 11 L21 8 V17 L15 14 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
+      </div>
       <div class="tc tc-mini" data-ctl="pause" aria-label="Pausa">
         <svg class="ico" viewBox="0 0 24 24"><path d="M8 5 V19 M16 5 V19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
       </div>
