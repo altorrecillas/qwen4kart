@@ -1,9 +1,10 @@
 // Service Worker: precache del shell + cache-first con actualización en segundo plano
-const VERSION = 'karts-gp-v1.4.0';
+const VERSION = 'karts-gp-v1.4.1';
 const PRECACHE = [
   './',
   './index.html',
   './css/style.css',
+  './css/tactil.css',
   './js/main.js',
   './js/track.js',
   './js/sky.js',
@@ -12,6 +13,13 @@ const PRECACHE = [
   './js/input.js',
   './js/audio.js',
   './js/ui.js',
+  './js/quality.js',
+  './js/fx.js',
+  './js/gauge.js',
+  './js/records.js',
+  './js/modos.js',
+  './js/ghost.js',
+  './js/flechas.js',
   './js/tracks-data.js',
   './assets/lib/three.module.js',
   './assets/addons/GLTFLoader.js',

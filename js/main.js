@@ -422,9 +422,16 @@ const vibeEl = document.getElementById('set-vibe');
 volEl.value = Math.round((settings.vol ?? 0.8) * 100);
 musicEl.value = Math.round((settings.music ?? 0.55) * 100);
 vibeEl.checked = settings.vibe !== false;
+const fovEl = document.getElementById('set-fov');
+const sensEl = document.getElementById('set-sens');
+fovEl.value = settings.fov ?? 66;
+sensEl.value = settings.sens ?? 11;
 volEl.addEventListener('input', (e) => { settings.vol = e.target.value / 100; saveSettings(); audio.setMaster(settings.vol); });
 musicEl.addEventListener('input', (e) => { settings.music = e.target.value / 100; saveSettings(); audio.setMusic(settings.music); });
 vibeEl.addEventListener('change', (e) => { settings.vibe = e.target.checked; saveSettings(); });
+fovEl.addEventListener('input', (e) => { settings.fov = +e.target.value; saveSettings(); });
+sensEl.addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); input.steerRate = settings.sens; });
+input.steerRate = settings.sens ?? 11;
 ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
 ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
 
@@ -798,7 +805,7 @@ function updateCamera(dt) {
     camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));
     _look.set(player.pos.x + mdx * CAM.look, 1.4, player.pos.z + mdz * CAM.look);
     camera.lookAt(_look);
-    fovTarget = CAM.fov + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
+    fovTarget = CAM.fov + ((settings.fov ?? 66) - 66) + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
     if (shakeT > 0) {
       shakeT -= dt;
       const s = shakeT * 0.55;

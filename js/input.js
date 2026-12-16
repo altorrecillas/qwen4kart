@@ -8,6 +8,7 @@ export class Input {
     this.driftTouch = false;
     this.itemQueued = false;
     this.cameraQueued = false;
+    this.steerRate = 11;      // sensibilidad de dirección (ajuste)
     this._steer = 0;
 
     addEventListener('keydown', (e) => {
@@ -109,7 +110,7 @@ export class Input {
     } catch { /* sin gamepad disponible */ }
 
     // Rampa analógica: la dirección se desliza hacia el objetivo (sensación de volante)
-    this._steer += (steer - this._steer) * Math.min(1, 11 * dt);
+    this._steer += (steer - this._steer) * Math.min(1, this.steerRate * dt);
     return { throttle, steer: this._steer, drift };
   }
 
