@@ -227,7 +227,7 @@ export class UI {
   // apunta hacia arriba, así los rivales que lleva detrás quedan bajo el kart.
   // Transformado a mano en espacio de pantalla (sin ctx.rotate) para que los
   // grosores de línea y los radios de puntos no escalen con el zoom.
-  drawMinimap(karts) {
+  drawMinimap(karts, boxes = null) {
     const ctx = this.miniCtx;
     const S = 140, AX = S / 2, AY = 50; // ancla del jugador: zona superior, centrado
     const F = 0.7; // zoom: cabe la vuelta girada dentro del lienzo
@@ -263,6 +263,17 @@ export class UI {
     ctx.strokeStyle = 'rgba(255, 255, 255, .85)';
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Cajas de objeto disponibles: puntos ámbar
+    if (boxes) {
+      ctx.fillStyle = 'rgba(255, 213, 77, .9)';
+      for (const b of boxes) {
+        if (b.taken) continue;
+        const [mx, my] = this.miniMap(b.x, b.z);
+        const [sx, sy] = pt(mx, my);
+        ctx.fillRect(sx - 1.6, sy - 1.6, 3.2, 3.2);
+      }
+    }
 
     // Resto de pilotos: puntos de su color con borde oscuro
     for (const k of karts) {

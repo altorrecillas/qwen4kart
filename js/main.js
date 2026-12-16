@@ -726,7 +726,7 @@ function updateRace(dt) {
     player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0),
     player.boostTimer > 0);
   ui.standings(order);
-  ui.drawMinimap(karts);
+  ui.drawMinimap(karts, itemBoxes);
   audio.setEngine(true, Math.min(1, Math.abs(player.speed) / 30), player.drifting,
     player.boostTimer > 0, player.drifting ? Math.min(player.charge / 1.3, 1) : 0,
     player.spinTimer > 0 ? 0 : pinp.throttle);
