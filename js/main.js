@@ -706,7 +706,8 @@ function updateRace(dt) {
   const order = standings();
   const pos = order.indexOf(player) + 1;
   if (prevPos > 0 && pos < prevPos) {
-    const names = order.slice(pos - 1, prevPos - 1).map((k) => k.name).join(' y ');
+    const over = order.slice(pos - 1, prevPos - 1).map((k) => k.name);
+    const names = over.length > 1 ? `${over.slice(0, -1).join(', ')} y ${over[over.length - 1]}` : over[0];
     if (names) ui.toast(`⚡ ¡Adelantado a ${names}!`);
   }
   prevPos = pos;
