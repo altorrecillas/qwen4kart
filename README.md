@@ -4,18 +4,17 @@ Juego de karts arcade 3D estilo Mario Kart, hecho con **Three.js** y jugable dir
 
 ## Características
 
-- **4 pilotos** con nombre y colors propios (Camilo, Rafa, Alba e Ivan — con placa "L"): selección en el menú
+- **4 modos de juego**: Carrera, **Copa** (3 pruebas que rotan de circuito con clasificación por puntos), **Eliminación** (cae el último de cada vuelta) y **Puntos de derrape** (combo por ángulo)
+- **4 pilotos** con nombre y colores propios (Camilo, Rafa, Alba e Ivan — con placa "L"); selector de vueltas (2/3/5) y **dificultad** (IA + goma elástica) en ajustes
 - **4 circuitos**: Valle Verde, Cañón Rojo y dos trazados reales del juego antiguo (**Gava Grand Circuit** y **Circuit de Catalunya**, escalados a longitud arcade)
-- **Rebufo (slipstream)**: pegarte al kart de delante te da empuje extra
-- **Derrape con mini-turbo** (ESPACIO / botón D): carga mientras derrapas y suelta el turbo (barra de turbo en HUD)
-- **Objetos**: 🚀 turbo y 🍌 banana (cajas `?` por la pista)
-- **Cronómetro de vueltas**: aviso de mejor vuelta y clasificación en vivo con nombres
-- **Mundo vivo**: gradas con **público animado**, banderas ondeantes, **luces de salida** rojas→verde, árboles que se mecen, arbustos, **confeti** al terminar y sacudida de cámara en los golpes
-- **Gráficos**: tone mapping ACES (imagen de película), **cielo atmosférico con degradado y sol** (shader), **environment PMREM** para reflejos en pinturas/cromo, sombras del sol que siguen al jugador + sombra de contacto bajo cada kart, **bordillos rojiblancos**, niebla atmosférica + assets GLB de Blender (pino, roca, espectador)
-- **Sonido de calidad**: samples reales de motor (carga/retención), derrape y golpes procedentes de **gavacircuit** (`assets/audio/`, FLAC), con pitch dinámico según velocidad; sobre ellos, capas sintetizadas WebAudio (viento, turbo, música y reverb) — sin tocar el proyecto gavacircuit
-- **PWA**: manifest + service worker → funciona offline y se instala como app
-- **Móvil**: joystick virtual + botones GAS / D / 🎁, safe-areas y pantalla completa
-- Calidad gráfica configurable (Alto/Bajo) y sonido activable
+- **Rebufo (slipstream)**, **derrape con mini-turbo** (barra de turbo + velocímetro de aguja), **objetos** 🚀/🍌 con cajas en el minimapa
+- **Récords y medallas** por circuito (oro/plata/bronce), **tiempos por sector con delta** y **fantasma** de tu mejor vuelta (kart semitransparente)
+- **Cámara** en 3 modos (cerca/lejos/**cabina**, tecla V o botón táctil) que sigue la dirección de movimiento; FOV y sensibilidad configurables
+- **Mundo vivo**: gradas con público animado que agita el brazo, banderas, luces de salida, **flechas de curva** verde→rojo, arbustos, confeti y sacudida de cámara
+- **Gráficos**: ACES + cielo atmosférico PMREM, sombras dinámicas, niebla, GLB de Blender, vegetación fusionada (pocos draw calls), **3 tiers de calidad** (auto/medio/alto/bajo) + governor de resolución
+- **Sonido**: samples FLAC de gavacircuit (motor/derrape/golpes) + capas WebAudio (viento, turbo, música), audio de entorno (bordillos, público), buses de volumen y vibración
+- **Gamepad** (eje, gatillos, A objeto, RB derrape, Start pausa) y **PWA** instalable offline
+- **Móvil**: botones táctiles de cristal, layout vertical/apaisado, safe-areas, pantalla completa
 
 ## Jugar en local
 
@@ -37,7 +36,10 @@ Modo demo (la IA conduce al jugador): `http://localhost:8080/?auto=1&laps=1`
 | Girar | ← → / A D | joystick izquierdo |
 | Derrape (mini-turbo) | ESPACIO | D |
 | Objeto | SHIFT / C | 🎁 |
+| Cámara (cerca/lejos/cabina) | V | 📷 |
 | Pausa | ESC | ⏸ |
+
+También hay **gamepad**: eje izquierdo dirección, gatillos gas/freno, A objeto, RB derrape, Start pausa.
 
 ## Publicar en GitHub (Pages)
 
@@ -78,14 +80,17 @@ geometría procedural de respaldo.
 
 ```
 index.html            shell + HUD + menús
-css/style.css         interfaz, HUD, controles táctiles
-js/main.js            bucle, estados de carrera, objetos, colisiones
-js/track.js           spline del circuito, mallas, decoración, obstáculos
+css/                  estilo + controles táctiles/orientación
+js/main.js            bucle, estados de carrera, objetos, colisiones, modos
+js/track.js           spline del circuito, mallas, decoración, público
 js/kart.js            física del kart y malla procedural
-js/ai.js              pilotos IA
-js/input.js           teclado + táctil
-js/audio.js           WebAudio sintetizado
-js/ui.js              menús, HUD, minimapa
+js/ai.js              pilotos IA        js/input.js  teclado/táctil/gamepad
+js/modos.js           lógica de Copa/Eliminación/Derrape (pura, testeada)
+js/ghost.js           grabación y reproducción del fantasma
+js/records.js         récords, medallas, sectores  js/gauge.js velocímetro
+js/flechas.js         balizas de curva     js/fx.js partículas
+js/audio.js           WebAudio + samples FLAC     js/quality.js tiers
+js/ui.js              menús, HUD, minimapa rotatorio
 sw.js / manifest      PWA
 assets/lib            three.js (local, sin CDN)
 assets/models         GLB de Blender
