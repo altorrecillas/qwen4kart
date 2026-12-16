@@ -66,9 +66,13 @@ Los modelos GLB se generan con el script (requiere Blender en PATH):
 
 ```bash
 blender -b -P scripts/blender_assets.py
+blender -b -P scripts/blender_kart.py   # kart 3D (preview en /tmp/opencode/kart_preview.png)
 ```
 
-Exporta `tree.glb`, `rock.glb` y `person.glb` (el público de las gradas). El juego los carga desde `assets/models/` y los usa como decoración; si faltan, usa geometría procedural de respaldo.
+Exporta `tree.glb`, `rock.glb`, `person.glb` (el público de las gradas) y `kart.glb`
+(chasis con bises, piloto con casco, ruedas con radios; nodos `Body/SteerFL/Wheel*/Head/Flame`
+animados en runtime y materiales `Paint/Accent` teñidos por piloto). Si faltan, el juego usa
+geometría procedural de respaldo.
 
 ## Estructura
 

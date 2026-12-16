@@ -252,6 +252,16 @@ const swapModels = () => track.applyModels(glb.tree, glb.rock, glb.person);
 gltf.load('./assets/models/tree.glb', (g) => { glb.tree = g.scene; swapModels(); }, undefined, () => { });
 gltf.load('./assets/models/rock.glb', (g) => { glb.rock = g.scene; swapModels(); }, undefined, () => { });
 gltf.load('./assets/models/person.glb', (g) => { glb.person = g.scene; swapModels(); }, undefined, () => { });
+// Karts de Blender: sustituyen la malla procedural cuando cargan
+gltf.load('./assets/models/kart.glb', (g) => {
+  for (const k of karts) {
+    const old = k.parts.group;
+    const root = k.useModel(g.scene);
+    if (!root) continue;
+    scene.remove(old);
+    scene.add(root);
+  }
+}, undefined, () => { });
 
 // ---------- Confeti del finish ----------
 function spawnConfetti() {

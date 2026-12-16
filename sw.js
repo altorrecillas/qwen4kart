@@ -19,6 +19,7 @@ const PRECACHE = [
   './assets/models/tree.glb',
   './assets/models/rock.glb',
   './assets/models/person.glb',
+  './assets/models/kart.glb',
   './assets/audio/garraf_carga.flac',
   './assets/audio/garraf_retencion.flac',
   './assets/audio/derrape_arrastra.flac',

@@ -106,31 +106,7 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
     if (front) frontPivots.push(pivot);
   }
 
-  if (lPlate) {
-    // Placa "L" amarilla en el parachoques trasero (conductor novel)
-    const c = document.createElement('canvas');
-    c.width = 64; c.height = 40;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffe000';
-    ctx.fillRect(0, 0, 64, 40);
-    ctx.strokeStyle = '#333';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, 60, 36);
-    ctx.fillStyle = '#111';
-    ctx.font = 'bold 30px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('L', 32, 22);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.56),
-      new THREE.MeshBasicMaterial({ map: t })
-    );
-    plate.position.set(0, 0.85, -1.55);
-    plate.rotation.y = Math.PI;
-    body.add(plate);
-  }
+  if (lPlate) body.add(makeLPlate());
 
   const flame = new THREE.Mesh(
     new THREE.ConeGeometry(0.24, 0.9, 8),
@@ -143,6 +119,14 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
 
   // Sombra de contacto (el kart real proyecta sombra si hay sombras activas;
   // esta mancha garantiza el anclaje al suelo también en calidad baja)
+  const blob = makeBlob();
+  g.add(blob);
+
+  return { group: g, body, wheels, frontPivots, flame, head, blob };
+}
+
+// Sombra de contacto bajo el kart
+function makeBlob() {
   const blob = new THREE.Mesh(
     new THREE.PlaneGeometry(2.6, 3.6),
     new THREE.MeshBasicMaterial({ map: getBlobTex(), transparent: true, depthWrite: false })
@@ -150,9 +134,33 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.025;
   blob.renderOrder = 2;
-  g.add(blob);
+  return blob;
+}
 
-  return { group: g, body, wheels, frontPivots, flame, head, blob };
+// Placa "L" amarilla (conductor novel)
+function makeLPlate() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 40;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffe000';
+  ctx.fillRect(0, 0, 64, 40);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 60, 36);
+  ctx.fillStyle = '#111';
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('L', 32, 22);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.56),
+    new THREE.MeshBasicMaterial({ map: t })
+  );
+  plate.position.set(0, 0.85, -1.55);
+  plate.rotation.y = Math.PI;
+  return plate;
 }
 
 export class Kart {
@@ -186,6 +194,44 @@ export class Kart {
     this._prevSpeed = 0;
     this.onEvent = () => {};
     this.wheelSpin = 0;
+    this._headBaseY = 1.62;
+    this._skin = { color, accent, lPlate };
+  }
+
+  // Sustituye la malla procedural por el kart GLB de Blender (nodos nombrados)
+  useModel(template) {
+    template.updateMatrixWorld(true);
+    const root = template.clone(true);
+    const find = (n) => root.getObjectByName(n) || null;
+    const body = find('Body') || root;
+    const wheels = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].map(find).filter(Boolean);
+    const frontPivots = ['SteerFL', 'SteerFR'].map(find).filter(Boolean);
+    const head = find('Head');
+    const flame = find('Flame');
+    if (!wheels.length) return null;
+
+    const { color, accent, lPlate } = this._skin;
+    const paintMat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.35, envMapIntensity: 1.2 });
+    const accMat = new THREE.MeshStandardMaterial({ color: accent ?? 0x2a3242, roughness: 0.3, metalness: 0.4, envMapIntensity: 1.0 });
+    root.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (o.material.name === 'Paint') o.material = paintMat;
+      else if (o.material.name === 'Accent') o.material = accMat;
+      o.castShadow = true;
+    });
+    if (flame) flame.visible = false;
+    if (lPlate) body.add(makeLPlate());
+    const blob = makeBlob();
+    root.add(blob);
+
+    this.parts = {
+      group: root, body, wheels, frontPivots,
+      flame: flame || { visible: false, scale: { set() {} } },
+      head: head || { position: { y: 1.62 } },
+      blob
+    };
+    this._headBaseY = head ? head.position.y : 1.62;
+    return root;
   }
 
   reset(pos, heading, hint = 0) {
@@ -314,7 +360,7 @@ export class Kart {
     p.body.rotation.x = this._pitch;
     p.body.position.y = this.boostTimer > 0 ? (Math.random() - 0.5) * 0.05 : 0;
     // Cabeza: rebote suave al rodar
-    p.head.position.y = 1.62 + Math.sin(this.wheelSpin * 0.7) * 0.02 * spd01;
+    p.head.position.y = this._headBaseY + Math.sin(this.wheelSpin * 0.7) * 0.02 * spd01;
 
     p.flame.visible = this.boostTimer > 0;
     if (p.flame.visible) {
