@@ -115,6 +115,7 @@ function personGeo() {
 }
 
 const SHIRTS = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0xe67e22, 0xecf0f1, 0x1abc9c];
+const SKINS = [0xffdbac, 0xf1c27f, 0xe0ac69, 0xc68642, 0x8d5524];
 
 export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const theme = def.theme || {};
@@ -154,10 +155,34 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const crowds = [];    // públicos animados
   let startLights = []; // luces de salida del arco
 
-  // ---- Suelo ----
+  // ---- Suelo (césped procedural: manchado + ruido, nada de color plano) ----
+  function groundTexture(baseHex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#' + new THREE.Color(baseHex).getHexString();
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 26; i++) {                 // manchas (cesped recortado a distinto tono)
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,40,0,.10)' : 'rgba(255,255,220,.07)';
+      const r = 18 + Math.random() * 42;
+      g.beginPath();
+      g.ellipse(Math.random() * 256, Math.random() * 256, r, r * 0.7, Math.random() * 3.14, 0, 6.29);
+      g.fill();
+    }
+    for (let i = 0; i < 2600; i++) {               // ruido de briznas
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,30,0,.14)' : 'rgba(255,255,255,.05)';
+      g.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(90, 90);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(520, 48),
-    new THREE.MeshLambertMaterial({ color: theme.ground ?? 0x5fb56a })
+    new THREE.MeshLambertMaterial({ map: groundTexture(theme.ground ?? 0x5fb56a) })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.06;
@@ -312,7 +337,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   function buildCrowd(parent, rows, perRow) {
     const members = [];
     const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    const headMat = new THREE.MeshLambertMaterial({ color: 0xf1c27f });
+    const headMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); // color por instancia (tonos de piel)
     const legsMat = new THREE.MeshLambertMaterial({ color: 0x3a3f4c });
     const bodyIM = new THREE.InstancedMesh(defGeo.body, bodyMat, rows * perRow);
     const headIM = new THREE.InstancedMesh(defGeo.head, headMat, rows * perRow);
@@ -324,13 +349,21 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       for (let i = 0; i < perRow; i++) {
         const x = -10.5 + (21 / (perRow - 1)) * i + (Math.random() - 0.5) * 0.7;
         const z = r * 2.6 + (Math.random() - 0.5) * 0.5;
-        members.push({ x, y: topY, z, phase: Math.random() * 6.28, speed: 2.6 + Math.random() * 1.6 });
+        members.push({
+          x, y: topY, z,
+          phase: Math.random() * 6.28,
+          speed: 2.6 + Math.random() * 1.6,
+          s: 0.82 + Math.random() * 0.22          // tallas variadas
+        });
         col.setHex(SHIRTS[(Math.random() * SHIRTS.length) | 0]);
         bodyIM.setColorAt(n, col);
+        col.setHex(SKINS[(Math.random() * SKINS.length) | 0]);
+        headIM.setColorAt(n, col);
         n++;
       }
     }
     bodyIM.instanceColor.needsUpdate = true;
+    headIM.instanceColor.needsUpdate = true;
     parent.add(bodyIM, headIM, legsIM);
     const crowd = { members, bodyIM, headIM, legsIM, dummy: new THREE.Object3D() };
     crowds.push(crowd);
@@ -439,6 +472,36 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
   group.add(bushes);
 
+  // ---- Matas de césped pegadas a la pista (una sola llamada de dibujo) ----
+  {
+    const n = quality === 'low' ? 260 : 720;
+    const tuftGeo = new THREE.ConeGeometry(0.16, 0.62, 5);
+    tuftGeo.translate(0, 0.31, 0);
+    const tufts = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+    let put = 0, gd = 0;
+    while (put < n && gd++ < n * 30) {
+      const i = (Math.random() * N) | 0;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const off = HALF + 1.9 + Math.random() * 26;
+      const p = pts[i], nn = nrm[i];
+      d.position.set(p.x + nn.x * side * off + (Math.random() - 0.5) * 3, 0,
+                     p.z + nn.z * side * off + (Math.random() - 0.5) * 3);
+      d.rotation.y = Math.random() * 6.28;
+      d.scale.set(0.8 + Math.random() * 0.8, 0.7 + Math.random() * 0.9, 0.8 + Math.random() * 0.8);
+      d.updateMatrix();
+      tufts.setMatrixAt(put, d.matrix);
+      col.setHex(Math.random() < 0.7 ? 0x4a9a52 : 0x6fbf62);
+      tufts.setColorAt(put, col);
+      put++;
+    }
+    tufts.count = put;
+    tufts.instanceMatrix.needsUpdate = true;
+    if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
+    group.add(tufts);
+  }
+
   // ---- Colinas lejanas y nubes ----
   const hillMat = new THREE.MeshLambertMaterial({ color: theme.hill ?? 0x3f7a46 });
   for (let i = 0; i < 14; i++) {
@@ -480,7 +543,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const m = crowd.members[i];
       d.position.set(m.x, m.y + Math.abs(Math.sin(t * m.speed + m.phase)) * 0.16, m.z);
       d.rotation.set(0, 0, 0);
-      d.scale.setScalar(0.9);
+      d.scale.setScalar(m.s);
       d.updateMatrix();
       crowd.bodyIM.setMatrixAt(i, d.matrix);
       crowd.headIM.setMatrixAt(i, d.matrix);

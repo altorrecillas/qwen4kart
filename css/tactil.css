@@ -1,0 +1,35 @@
+/* Controles táctiles: reparto fino por orientación (se carga después de style.css) */
+
+/* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
+@media (pointer: coarse) and (orientation: portrait) {
+  .tactil {
+    --tb: clamp(52px, 15.5vw, 88px);
+    --tl: calc(env(safe-area-inset-left, 0px) + .8rem);
+    --tr: calc(env(safe-area-inset-right, 0px) + .8rem);
+    --tbm: calc(env(safe-area-inset-bottom, 0px) + .9rem);
+  }
+  .tc-item span { display: none; }              /* solo el icono del regalo */
+  .tc span { font-size: .52rem; }
+  #minimap {
+    top: calc(env(safe-area-inset-top, 0px) + 3.2rem);
+    left: 50%; right: auto; bottom: auto;
+    transform: translateX(-50%);
+    width: 86px; height: 86px;
+  }
+  #speed-box {
+    top: calc(env(safe-area-inset-top, 0px) + 9.8rem);
+    left: 50%; right: auto; bottom: auto;
+    transform: translateX(-50%);
+    font-size: 19px;
+    background: rgba(10, 14, 26, .5);
+    padding: 2px 14px; border-radius: 10px;
+  }
+  #hud-stand .st { font-size: 11px; padding: 2px 7px 2px 5px; }
+  #toast { top: 36%; font-size: 15px; }
+  #turbo-wrap { width: 110px; }
+}
+
+/* Horizontal muy baja (móvil apaisado pequeño): compactar un punto */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) {
+  .tactil { --tb: clamp(52px, 16vh, 96px); }
+}
