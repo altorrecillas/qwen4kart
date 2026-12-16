@@ -712,7 +712,8 @@ function updateRace(dt) {
   }
   prevPos = pos;
   ui.pos(`${pos}º/${karts.length}`);
-  ui.lap(`Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`);
+  const lapTxt = `Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`;
+  ui.lap(state === 'race' && !player.finished && raceTime > 1 ? `${lapTxt} · ${formatTime(raceTime - lapStart)}` : lapTxt);
   // Eliminación: avisar cuando el jugador es el último de la clasificación
   if (mode === 'elim' && pos === karts.length && !elimWarned && !player.finished) {
     elimWarned = true;
