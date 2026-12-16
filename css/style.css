@@ -32,6 +32,16 @@ button:active { transform: scale(.95); }
   padding: 10px 14px; cursor: pointer; appearance: none; text-align: center;
 }
 .copa-head { text-align: center; font-weight: 700; margin: 10px 0 4px; color: #ffd54d; }
+/* Chip de sector (delta vs. mejor vuelta) */
+#sector-chip {
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); pointer-events: none; z-index: 6;
+  font-weight: 800; font-size: 14px; letter-spacing: .5px;
+  background: rgba(10, 14, 26, .6); border: 1px solid rgba(255,255,255,.14);
+  padding: 4px 12px; border-radius: 10px; color: #cfd8ea;
+}
+#sector-chip.good { color: #52e07c; border-color: rgba(82,224,124,.5); }
+#sector-chip.bad { color: #ff7a6e; border-color: rgba(255,122,110,.5); }
 
 /* Barra de turbo (carga del derrape) */
 #turbo-wrap {

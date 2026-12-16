@@ -90,7 +90,7 @@ function trackIndex(trackId) {
 let _d = null;
 function datos() {
   if (_d) return _d;
-  _d = { mejores: {}, stats: { carreras: 0, victorias: 0, vueltas: 0 } };
+  _d = { mejores: {}, sectores: {}, stats: { carreras: 0, victorias: 0, vueltas: 0 } };
   try {
     const p = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (p && typeof p === 'object') {
@@ -98,6 +98,12 @@ function datos() {
         for (const k in p.mejores) {
           const i = trackIndex(k), s = p.mejores[k];
           if (i >= 0 && typeof s === 'number' && isFinite(s) && s > 0) _d.mejores[i] = s;
+        }
+      }
+      if (p.sectores && typeof p.sectores === 'object') {
+        for (const k in p.sectores) {
+          const i = trackIndex(k), arr = p.sectores[k];
+          if (i >= 0 && Array.isArray(arr) && arr.length === 3 && arr.every(valido)) _d.sectores[i] = arr.slice();
         }
       }
       const st = p.stats || {};
@@ -169,6 +175,29 @@ export function saveBest(trackId, seconds) {
     return { record: true, best: seconds };
   }
   return { record: false, best: prev };
+}
+
+// Mejores tiempos por sector (array de 3 en segundos; null si no hay)
+export function getSectors(trackId) {
+  const i = trackIndex(trackId);
+  if (i < 0) return null;
+  const s = datos().sectores[i];
+  return Array.isArray(s) ? s.slice() : null;
+}
+
+// Guarda los sectores si la suma mejora la previa. Devuelve { record, prev }
+export function saveSectors(trackId, sectors) {
+  const i = trackIndex(trackId);
+  if (i < 0 || !Array.isArray(sectors) || sectors.length !== 3 || !sectors.every(valido)) return { record: false, prev: getSectors(trackId) };
+  const d = datos();
+  const prev = d.sectores[i] || null;
+  const suma = sectors.reduce((a, b) => a + b, 0);
+  if (!prev || suma < prev.reduce((a, b) => a + b, 0)) {
+    d.sectores[i] = sectors.slice();
+    guardar();
+    return { record: true, prev };
+  }
+  return { record: false, prev };
 }
 
 // Acumulados de carrera (copia)

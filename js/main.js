@@ -10,8 +10,9 @@ import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
 import { Particles } from './fx.js';
 import { Gauge } from './gauge.js';
-import { saveBest, medalFor, addRace, getBest } from './records.js';
+import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
+import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
@@ -201,6 +202,31 @@ let driftPts = null;         // instance de PuntosDerrape
 let driftBest = 1;           // mejor multiplicador alcanzado (para resultados)
 let elimWarned = false;      // aviso de "último" ya mostrado esta carrera
 
+// Tiempos por sector: thirds de la vuelta, delta vs. mejores guardados
+let sectorIdx = 0;           // 0..2 sector en curso
+let sectorStart = 0;         // raceTime al empezar el sector
+let sectorSplits = [0, 0, 0];
+let bestSectors = null;      // mejores sectores del circuito (array 3 | null)
+let chipTimer = null;
+
+function showSectorChip(delta, label) {
+  const el = document.getElementById('sector-chip');
+  if (!el) return;
+  el.textContent = delta == null ? `${label} ${sectorLast.toFixed(2)}` :
+    `${label} ${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(2)}`;
+  el.className = delta == null ? '' : (delta <= 0 ? 'good' : 'bad');
+  el.classList.remove('hidden');
+  clearTimeout(chipTimer);
+  chipTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+let sectorLast = 0;
+
+// Fantasma de la mejor vuelta (grabación + reproducción)
+let ghostRec = null;    // GhostRecorder de la vuelta en curso
+let ghost = null;       // GhostPlayer de la mejor vuelta (null si no hay)
+let ghostMesh = null;   // mesh semitransparente (se crea una vez)
+let ghostT = 0;         // reloj de la vuelta para grabar/reproducir
+
 function placeGrid() {
   for (let k = 0; k < karts.length; k++) {
     const idx = (track.N - 6 - k * 3 + track.N) % track.N;
@@ -234,6 +260,19 @@ function startRace() {
   } else copa = null;
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
+  // Sectores: estado fresco y mejores guardadas del circuito
+  sectorIdx = 0;
+  sectorStart = 0;
+  sectorSplits = [0, 0, 0];
+  bestSectors = getSectors(TRACK_INDEX);
+  // Fantasma: grabación fresca + reproducción de la mejor vuelta guardada
+  ghostT = 0;
+  ghostRec = new GhostRecorder();
+  ghostRec.reset();
+  const gData = loadGhost(TRACK_INDEX);
+  ghost = gData ? new GhostPlayer(gData) : null;
+  if (!ghostMesh) { ghostMesh = makeGhostMesh(); scene.add(ghostMesh.group); }
+  ghostMesh.group.visible = !!ghost;
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
@@ -311,6 +350,21 @@ for (const kart of karts) {
       const { record, best } = saveBest(TRACK_INDEX, lt);
       const med = medalFor(TRACK_INDEX, lt);
       const medalTxt = med ? { oro: ' 🥇', plata: ' 🥈', bronce: ' 🥉' }[med] : '';
+      // Cierre del sector 3 y comparación de sectores con la mejor vuelta
+      sectorSplits[2] = raceTime - sectorStart;
+      sectorLast = sectorSplits[2];
+      const ref3 = bestSectors ? bestSectors[2] : null;
+      showSectorChip(ref3 == null ? null : sectorSplits[2] - ref3, 'S3');
+      if (saveSectors(TRACK_INDEX, sectorSplits).record) bestSectors = getSectors(TRACK_INDEX);
+      sectorIdx = 0;
+      sectorStart = raceTime;
+      // Fantasma: si la vuelta mejora la marca, se graba como nueva referencia
+      if (record) {
+        const rec = ghostRec.export(track.L);
+        if (rec) saveBestGhost(TRACK_INDEX, lt, rec);
+      }
+      ghostRec.reset();
+      ghostT = 0;
       if (mode === 'elim') eliminationRound();
       if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
       else if (record) ui.toast(`🏆 ¡RÉCORD! ${formatTime(lt)}${medalTxt}`);
@@ -484,6 +538,32 @@ function updateRace(dt) {
   for (const kart of karts) kartFx(kart, dt);
   if (particles) particles.update(dt);
 
+  // Fantasma: grabar la vuelta en curso y reproducir la mejor guardada
+  if (ghostRec && !player.finished) {
+    ghostT += dt;
+    ghostRec.sample(player.pos, player.heading, player.drifting, ghostT);
+    if (ghost) {
+      const gp = ghost.at(ghostT);
+      if (gp) ghostMesh.setPose(gp.x, gp.z, gp.h);
+    }
+  }
+
+  // Cruce de sectores (1/3 y 2/3 de la vuelta): delta vs. mejores guardadas
+  if (!player.finished && sectorIdx < 2) {
+    const third = track.N / 3;
+    const bound = sectorIdx === 0 ? third : 2 * third;
+    const h = player.hint;
+    if (h >= bound && h < bound + 30) {
+      const st = raceTime - sectorStart;
+      sectorSplits[sectorIdx] = st;
+      sectorLast = st;
+      const ref = bestSectors ? bestSectors[sectorIdx] : null;
+      showSectorChip(ref == null ? null : st - ref, `S${sectorIdx + 1}`);
+      sectorIdx++;
+      sectorStart = raceTime;
+    }
+  }
+
   // Cajas de objetos
   for (const box of itemBoxes) {
     box.mesh.rotation.y += dt * 2;
@@ -649,6 +729,7 @@ function updateRace(dt) {
     if (finishDelay <= 0) {
       state = 'results';
       audio.setEngine(false, 0, false, false);
+      if (ghostMesh) ghostMesh.group.visible = false;
       if (isTouch) ui.show('touch', false);
       addRace({ pos, laps: LAPS });
       const best = getBest(TRACK_INDEX);

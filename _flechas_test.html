@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Test flechas</title>
+  <style>html,body{margin:0;background:#111;overflow:hidden}canvas{display:block}</style>
+  <script type="importmap">
+    { "imports": { "three": "./assets/lib/three.module.js" } }
+  </script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { createTrack } from './js/track.js';
+import { createChevrons } from './js/flechas.js';
+
+const W = 900, H = 500;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(W, H);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87c5eb);
+const track = createTrack(scene, 'high');
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(60, 90, 40);
+scene.add(sun);
+
+const flechas = createChevrons(track, 40);
+scene.add(flechas.mesh);
+
+// Curva más marcada: el kart se coloca ~110 m antes para que la hilera de la curva esté encendida
+let ib = 0;
+for (let i = 1; i < track.N; i++) if (track.curv[i] > track.curv[ib]) ib = i;
+const ih = (ib - 45 + track.N) % track.N;
+flechas.update(ih);
+
+const p = track.pts[ib], n = track.nrm[ib], t = track.tan[ib];
+const ph = track.pts[ih], th = track.tan[ih];
+const t1 = track.tan[(ib - 3 + track.N) % track.N], t2 = track.tan[(ib + 3) % track.N];
+const lado = Math.sign(t1.x * t2.z - t1.z * t2.x) || 1;
+
+const camera = new THREE.PerspectiveCamera(62, W / H, 0.1, 800);
+camera.position.set(ph.x - th.x * 5, 2.4, ph.z - th.z * 5);
+camera.lookAt(p.x + n.x * lado * 7, 1.0, p.z + n.z * lado * 7);
+renderer.render(scene, camera);
+
+window.__vistaGeneral = () => {
+  camera.position.set(p.x + 45, 70, p.z + 55);
+  camera.lookAt(p.x, 0, p.z);
+  renderer.render(scene, camera);
+};
+window.__vistaCenital = () => {
+  camera.up.set(t.x, 0, t.z);
+  camera.position.set(p.x, 38, p.z);
+  camera.lookAt(p.x, 0, p.z);
+  renderer.render(scene, camera);
+};
+window.__dbg = () => {
+  const { N, L, pts, nrm, curv } = track;
+  const slots = [];
+  for (let k = 0; k < 40; k++) {
+    const i = Math.round(k * N / 40) % N;
+    if (curv[i] <= 0.02) continue;
+    slots.push({ k, i, c: +curv[i].toFixed(3) });
+  }
+  const m = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  const inst = [];
+  for (let j = 0; j < flechas.mesh.count; j++) {
+    flechas.mesh.getMatrixAt(j, m);
+    m.decompose(pos, q, sc);
+    inst.push({ j, x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), s: +sc.x.toFixed(2) });
+  }
+  return { ib, lado, N, L: +L.toFixed(1), slots, count: flechas.mesh.count, inst };
+};
+window.__ready = true;
+</script>
+</body>
+</html>
