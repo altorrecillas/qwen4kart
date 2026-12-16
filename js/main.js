@@ -21,8 +21,6 @@ const AUTO = params.has('auto');
 const TRACK_INDEX = THREE.MathUtils.clamp(parseInt(params.get('track'), 10) || 0, 0, TRACKS.length - 1);
 const TRACK = TRACKS[TRACK_INDEX];
 const THEME = TRACK.theme;
-const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || TRACK.laps || 3, 1, 5);
-
 // ---------- Ajustes persistidos ----------
 const settings = (() => {
   try { return { quality: 'auto', sound: true, track: 0, ...JSON.parse(localStorage.getItem('karts-settings') || '{}') }; }
@@ -31,6 +29,8 @@ const settings = (() => {
 const saveSettings = () => {
   try { localStorage.setItem('karts-settings', JSON.stringify(settings)); } catch { }
 };
+// Vueltas: URL (debug) > ajuste del menú > valor del circuito
+const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || settings.laps || TRACK.laps || 3, 1, 5);
 // Nivel: automático detecta el dispositivo; 'high'/'low' fuerzan (calidad.js)
 const tier = settings.quality === 'auto' ? detectTier(params)
   : (settings.quality === 'low' ? 'low' : 'high');
@@ -413,6 +413,9 @@ document.getElementById('set-sound').checked = settings.sound;
 const modeEl = document.getElementById('sel-mode');
 modeEl.value = settings.mode ?? 'carrera';
 modeEl.addEventListener('change', (e) => { settings.mode = e.target.value; saveSettings(); });
+const lapsEl = document.getElementById('sel-laps');
+lapsEl.value = String(settings.laps ?? 3);
+lapsEl.addEventListener('change', (e) => { settings.laps = +e.target.value; saveSettings(); });
 document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
 document.getElementById('set-difficulty').addEventListener('change', (e) => {
   settings.difficulty = e.target.value;

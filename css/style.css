@@ -26,8 +26,8 @@ button:active { transform: scale(.95); }
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 #track-select button.active, #driver-select button.active { border-color: #ffd54d; color: #ffd54d; box-shadow: 0 0 0 1px #ffd54d inset; }
 #driver-select .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
-#sel-mode {
-  font: inherit; color: #fff; width: 100%;
+#sel-mode, #sel-laps {
+  font: inherit; color: #fff; flex: 1; min-width: 0;
   background: #1c2740; border: 1px solid #33415e; border-radius: 12px;
   padding: 10px 14px; cursor: pointer; appearance: none; text-align: center;
 }
