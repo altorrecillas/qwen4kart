@@ -13,6 +13,7 @@ import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
+import { createChevrons } from './flechas.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
@@ -151,6 +152,9 @@ function useItem(kart) {
 
 // ---------- Partículas (humo, polvo, chispas) — solo calidad alta ----------
 const particles = Q.particles ? new Particles(scene) : null;
+// Flechas de curva (balizas): solo en decoraciones altas
+const chevrons = Q.decor === 'high' ? createChevrons(track) : null;
+if (chevrons) scene.add(chevrons.mesh);
 
 function kartFx(kart, dt) {
   if (!particles) return;
@@ -159,7 +163,7 @@ function kartFx(kart, dt) {
   kart._fxAcc = 0;
   const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
   const rx = Math.cos(kart.heading), rz = -Math.sin(kart.heading);
-  for (const side of (-0.8, 0.8)) {
+  for (const side of [-0.8, 0.8]) {
     const x = kart.pos.x - fx * 1.05 + rx * side;
     const z = kart.pos.z - fz * 1.05 + rz * side;
     if (kart.drifting && Math.abs(kart.speed) > 4) {
@@ -551,6 +555,7 @@ function updateRace(dt) {
       if (gp) ghostMesh.setPose(gp.x, gp.z, gp.h);
     }
   }
+  if (chevrons) chevrons.update(player.hint);
 
   // Cruce de sectores (1/3 y 2/3 de la vuelta): delta vs. mejores guardadas
   if (!player.finished && sectorIdx < 2) {
