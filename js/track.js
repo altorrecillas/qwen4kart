@@ -104,14 +104,17 @@ function makeRock(s = 1) {
 }
 
 function personGeo() {
-  // Espectador procedural: cuerpo cónico + cabeza + piernas (origen en los pies)
+  // Espectador procedural: cuerpo cónico + cabeza + piernas + brazo (origen en los pies)
   const body = new THREE.CylinderGeometry(0.30, 0.36, 0.85, 8);
   body.translate(0, 0.92, 0);
   const head = new THREE.SphereGeometry(0.24, 10, 8);
   head.translate(0, 1.58, 0);
   const legs = new THREE.CylinderGeometry(0.24, 0.24, 0.5, 8);
   legs.translate(0, 0.25, 0);
-  return { body, head, legs };
+  // Brazo: caja fina con el origen en el hombro (para agitar rotando)
+  const arm = new THREE.BoxGeometry(0.11, 0.52, 0.11);
+  arm.translate(0, -0.26, 0);
+  return { body, head, legs, arm };
 }
 
 const SHIRTS = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0xe67e22, 0xecf0f1, 0x1abc9c];
@@ -342,6 +345,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const bodyIM = new THREE.InstancedMesh(defGeo.body, bodyMat, rows * perRow);
     const headIM = new THREE.InstancedMesh(defGeo.head, headMat, rows * perRow);
     const legsIM = new THREE.InstancedMesh(defGeo.legs, legsMat, rows * perRow);
+    const armMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); // color = camiseta (brazo levantado)
+    const armsIM = new THREE.InstancedMesh(defGeo.arm, armMat, rows * perRow);
     const col = new THREE.Color();
     let n = 0;
     for (let r = 0; r < rows; r++) {
@@ -357,6 +362,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         });
         col.setHex(SHIRTS[(Math.random() * SHIRTS.length) | 0]);
         bodyIM.setColorAt(n, col);
+        armsIM.setColorAt(n, col);
         col.setHex(SKINS[(Math.random() * SKINS.length) | 0]);
         headIM.setColorAt(n, col);
         n++;
@@ -364,8 +370,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
     bodyIM.instanceColor.needsUpdate = true;
     headIM.instanceColor.needsUpdate = true;
-    parent.add(bodyIM, headIM, legsIM);
-    const crowd = { members, bodyIM, headIM, legsIM, dummy: new THREE.Object3D() };
+    armsIM.instanceColor.needsUpdate = true;
+    parent.add(bodyIM, headIM, legsIM, armsIM);
+    const crowd = { members, bodyIM, headIM, legsIM, armsIM, dummy: new THREE.Object3D() };
     crowds.push(crowd);
     updateCrowd(crowd, 0);
     return crowd;
@@ -543,17 +550,24 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const d = crowd.dummy;
     for (let i = 0; i < crowd.members.length; i++) {
       const m = crowd.members[i];
-      d.position.set(m.x, m.y + Math.abs(Math.sin(t * m.speed + m.phase)) * 0.16, m.z);
+      const bob = Math.abs(Math.sin(t * m.speed + m.phase)) * 0.16;
+      d.position.set(m.x, m.y + bob, m.z);
       d.rotation.set(0, 0, 0);
       d.scale.setScalar(m.s);
       d.updateMatrix();
       crowd.bodyIM.setMatrixAt(i, d.matrix);
       crowd.headIM.setMatrixAt(i, d.matrix);
       crowd.legsIM.setMatrixAt(i, d.matrix);
+      // Brazo derecho levantado, agita con un vaivén rápido
+      d.position.set(m.x + 0.34 * m.s, m.y + bob + 1.25 * m.s, m.z);
+      d.rotation.z = 2.4 + Math.sin(t * m.speed * 2.2 + m.phase) * 0.55;
+      d.updateMatrix();
+      crowd.armsIM.setMatrixAt(i, d.matrix);
     }
     crowd.bodyIM.instanceMatrix.needsUpdate = true;
     crowd.headIM.instanceMatrix.needsUpdate = true;
     crowd.legsIM.instanceMatrix.needsUpdate = true;
+    crowd.armsIM.instanceMatrix.needsUpdate = true;
   }
 
   function updateDecor(t) {
