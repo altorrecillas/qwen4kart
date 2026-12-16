@@ -388,7 +388,16 @@ ui.bind({
     startRace();
     if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { });
   },
-  again: startRace,
+  again: () => {
+    // Copa: la revancha continúa la copa en el SIGUIENTE circuito
+    // (el estado va en localStorage, así que sobrevive a la recarga)
+    if (mode === 'copa' && copa && !copa.isOver()) {
+      const next = (TRACK_INDEX + 1) % TRACKS.length;
+      location.search = '?track=' + next;
+      return;
+    }
+    startRace();
+  },
   menu: toMenu,
   resume: () => togglePause(false),
   pause: () => togglePause(),
@@ -759,7 +768,7 @@ function updateRace(dt) {
         } catch { /* sin almacenamiento */ }
         const rows = copa.standings().map((s, i) =>
           `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="drv">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
-        extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ' · en curso…'}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
+        extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ` · prueba ${copa.pruebasJugadas + 1}/${copa.pruebas}: ${TRACKS[(TRACK_INDEX + 1) % TRACKS.length].name}`}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
       }
       if (mode === 'derrape' && driftPts) {
         const st = driftPts.state();
