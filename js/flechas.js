@@ -37,7 +37,7 @@ export function createChevrons(track, count = 40) {
   const HALF = track.HALF ?? 8;
 
   // Hueco por hueco: lado del giro (signo del cross de las tangentes de la ventana),
-  // gravedad media, posición en el borde exterior y orientación mirando al que llega.
+  // gravedad por curvatura pico, posición en el borde exterior y orientación mirando al que llega.
   const slots = [];
   const dummy = new THREE.Object3D();
   for (let k = 0; k < count; k++) {

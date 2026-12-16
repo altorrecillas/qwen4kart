@@ -273,6 +273,7 @@ function startRace() {
   ghost = gData ? new GhostPlayer(gData) : null;
   if (!ghostMesh) { ghostMesh = makeGhostMesh(); scene.add(ghostMesh.group); }
   ghostMesh.group.visible = !!ghost;
+  if (ghost) ui.toast('👻 Fantasma: tu mejor vuelta');
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
@@ -342,7 +343,10 @@ function eliminationRound() {
 // Eventos de los karts
 for (const kart of karts) {
   kart.onEvent = (type) => {
-    if (type === 'miniTurbo' && kart.isPlayer) { audio.boost(); ui.toast('⚡ ¡MINI-TURBO!'); }
+    if (type === 'miniTurbo' && kart.isPlayer) {
+      audio.boost(); ui.toast('⚡ ¡MINI-TURBO!');
+      if (settings.vibe !== false) navigator.vibrate?.(35);
+    }
     if (type === 'lap' && kart.isPlayer) {
       audio.lap();
       const lt = raceTime - lapStart;
