@@ -397,7 +397,8 @@ ui.bind({
     // (el estado va en localStorage, así que sobrevive a la recarga)
     if (mode === 'copa' && copa && !copa.isOver()) {
       const next = (TRACK_INDEX + 1) % TRACKS.length;
-      location.search = '?track=' + next;
+      // auto (debug) se conserva para pruebas E2E
+      location.search = '?track=' + next + (params.has('auto') ? '&auto=1' : '');
       return;
     }
     startRace();
