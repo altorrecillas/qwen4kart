@@ -8,6 +8,8 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
+import { Particles } from './fx.js';
+import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
 const AUTO = params.has('auto');
@@ -18,13 +20,16 @@ const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || TRACK.lap
 
 // ---------- Ajustes persistidos ----------
 const settings = (() => {
-  try { return { quality: 'high', sound: true, track: 0, ...JSON.parse(localStorage.getItem('karts-settings') || '{}') }; }
-  catch { return { quality: 'high', sound: true, track: 0 }; }
+  try { return { quality: 'auto', sound: true, track: 0, ...JSON.parse(localStorage.getItem('karts-settings') || '{}') }; }
+  catch { return { quality: 'auto', sound: true, track: 0 }; }
 })();
 const saveSettings = () => {
   try { localStorage.setItem('karts-settings', JSON.stringify(settings)); } catch { }
 };
-const high = settings.quality === 'high';
+// Nivel: automático detecta el dispositivo; 'high'/'low' fuerzan (calidad.js)
+const tier = settings.quality === 'auto' ? detectTier(params)
+  : (settings.quality === 'low' ? 'low' : 'high');
+setTier(tier);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
 // ---------- Renderer / escena ----------
@@ -33,18 +38,19 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({
     canvas: document.getElementById('game'),
-    antialias: high
+    antialias: Q.msaa
   });
 } catch {
   ui.show('fatal', true);
   throw new Error('WebGL no disponible');
 }
-renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 1);
+renderer.setPixelRatio(pixelRatioCap());
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = high;
+renderer.shadowMap.enabled = Q.tier === 'high';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // imagen de película (gavacircuit)
 renderer.toneMappingExposure = 1.15;
+const governor = new ResolutionGovernor(renderer, { cap: pixelRatioCap(), min: Q.prMin });
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(THEME.sky);
@@ -53,24 +59,24 @@ const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 70
 
 const sunDir = new THREE.Vector3(70, 110, 40).normalize();
 const sky = createSky(scene, renderer, THEME, sunDir);
-scene.fog = new THREE.Fog(sky.horizon.getHex(), high ? 150 : 100, high ? 420 : 260);
+scene.fog = new THREE.Fog(sky.horizon.getHex(), 150, Q.fogFar);
 
 const hemi = new THREE.HemisphereLight(THEME.sky, THEME.hemiGround ?? 0x3e7a46, 0.5);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(THEME.sun ?? 0xfff2d6, 2.4);
 sun.position.copy(sunDir).multiplyScalar(160);
-sun.castShadow = high;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -110;
-sun.shadow.camera.right = 110;
-sun.shadow.camera.top = 110;
-sun.shadow.camera.bottom = -110;
+sun.castShadow = Q.tier === 'high';
+sun.shadow.mapSize.set(Q.shadow, Q.shadow);
+sun.shadow.camera.left = -Q.shadowRange;
+sun.shadow.camera.right = Q.shadowRange;
+sun.shadow.camera.top = Q.shadowRange;
+sun.shadow.camera.bottom = -Q.shadowRange;
 sun.shadow.camera.far = 420;
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 
 // ---------- Mundo ----------
-const track = createTrack(scene, settings.quality, TRACK);
+const track = createTrack(scene, Q.tier, TRACK);
 ui.setTrack(track);
 
 const karts = ROSTER.map((r, i) => {
@@ -126,6 +132,27 @@ function useItem(kart) {
   if (kart.isPlayer) ui.item(null);
 }
 
+// ---------- Partículas (humo, polvo, chispas) — solo calidad alta ----------
+const particles = Q.particles ? new Particles(scene) : null;
+
+function kartFx(kart, dt) {
+  if (!particles) return;
+  kart._fxAcc = (kart._fxAcc || 0) + dt;
+  if (kart._fxAcc < 0.055) return;
+  kart._fxAcc = 0;
+  const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
+  const rx = Math.cos(kart.heading), rz = -Math.sin(kart.heading);
+  for (const side of (-0.8, 0.8)) {
+    const x = kart.pos.x - fx * 1.05 + rx * side;
+    const z = kart.pos.z - fz * 1.05 + rz * side;
+    if (kart.drifting && Math.abs(kart.speed) > 4) {
+      particles.emit(x, 0.25, z, 2, 0xd8d4cc, { spread: 1.6, up: 1.4, life: 0.75, grav: 2.5 });
+    } else if (kart.offTrack && Math.abs(kart.speed) > 6) {
+      particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
+    }
+  }
+}
+
 // ---------- Audio / input ----------
 const audio = new AudioFX();
 audio.enabled = settings.sound;
@@ -179,6 +206,7 @@ function startRace() {
   finishDelay = -1;
   paused = false;
   state = 'count';
+  governor.restart();
   ui.toRace();
   if (isTouch) ui.show('touch', true);
   ui.item(null);
@@ -347,6 +375,8 @@ function updateRace(dt) {
     if (out.usedItem) useItem(kart);
   }
   for (const kart of karts) kart._raceTime = raceTime;
+  for (const kart of karts) kartFx(kart, dt);
+  if (particles) particles.update(dt);
 
   // Cajas de objetos
   for (const box of itemBoxes) {
@@ -418,6 +448,8 @@ function updateRace(dt) {
           audio.thud();
           shakeT = 0.35;
           a.hitCooldown = 0.4; b.hitCooldown = 0.4;
+          if (particles) particles.emit((a.pos.x + b.pos.x) / 2, 0.6, (a.pos.z + b.pos.z) / 2,
+            8, 0xffa63d, { spread: 4.5, up: 3.5, life: 0.4, grav: 9, jitter: 0.6 });
         }
       }
     }
@@ -516,7 +548,9 @@ let hiddenCountdown = false;
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
+  governor.update(rawDt * 1000, performance.now());
 
   if (paused) {
     renderer.render(scene, camera);
@@ -526,6 +560,7 @@ function animate() {
   elapsed += dt;
   track.updateDecor(elapsed);
   updateConfetti(dt);
+  if (particles) particles.update(dt);
   sky.update(camera.position);
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
   sun.position.copy(player.pos).addScaledVector(sunDir, 170);
@@ -558,6 +593,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  governor.setCap(pixelRatioCap());
 });
 
 // ---------- PWA ----------
