@@ -1,0 +1,593 @@
+import * as THREE from 'three';
+import { TRACKS } from './tracks-data.js';
+
+const HALF = 8;         // semiancho del asfalto
+
+function headingOf(t) { return Math.atan2(t.x, t.z); }
+
+function trackTexture(L) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3a3f47'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1100; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.09)';
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  g.fillStyle = '#e8e8e8';
+  g.fillRect(7, 0, 6, 256);
+  g.fillRect(243, 0, 6, 256);
+  g.fillStyle = '#f6c945';
+  for (let y = 0; y < 256; y += 64) g.fillRect(124, y, 8, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, Math.max(1, Math.round(L / 14)));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function checkerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const g = c.getContext('2d');
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) {
+    g.fillStyle = (x + y) % 2 ? '#111' : '#eee';
+    g.fillRect(x * 16, y * 16, 16, 16);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function bannerTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = '#101828'; g.fillRect(0, 0, 512, 96);
+  g.fillStyle = '#f59e0b'; g.fillRect(0, 0, 512, 8); g.fillRect(0, 88, 512, 8);
+  g.fillStyle = '#fff';
+  g.font = 'bold 56px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 50);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ---- Decorados procedurales (respaldo si faltan los GLB de Blender) ----
+
+function makeTree(s = 1, crown = 0x2e7d32, variant = 0) {
+  const g = new THREE.Group();
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
+  const leafMat = new THREE.MeshLambertMaterial({ color: crown });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.52 * s, 2 * s, 7), trunkMat);
+  trunk.position.y = s;
+  trunk.castShadow = true;
+  g.add(trunk);
+  if (variant === 0) {
+    // Pino de 3 pisos
+    for (const [y, r, h] of [[2.4, 2.3, 2.7], [4.2, 1.75, 2.3], [5.8, 1.15, 1.9]]) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * s, h * s, 8), leafMat);
+      cone.position.y = y * s;
+      cone.castShadow = true;
+      g.add(cone);
+    }
+  } else if (variant === 1) {
+    // Redonda: 2 esferas apiladas
+    for (const [y, r] of [[3.1, 2.1], [4.9, 1.45]]) {
+      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 1), leafMat);
+      ball.position.y = y * s;
+      ball.castShadow = true;
+      g.add(ball);
+    }
+  } else {
+    // Ciprés alto
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.05 * s, 6.4 * s, 7), leafMat);
+    cone.position.y = 2 * s + 3.2 * s;
+    cone.castShadow = true;
+    g.add(cone);
+  }
+  return g;
+}
+
+function makeRock(s = 1) {
+  const m = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(1.3 * s, 0),
+    new THREE.MeshLambertMaterial({ color: 0x8d959e })
+  );
+  m.position.y = 0.6 * s;
+  m.scale.y = 0.7;
+  m.rotation.y = Math.random() * Math.PI;
+  m.castShadow = true;
+  return m;
+}
+
+function personGeo() {
+  // Espectador procedural: cuerpo cónico + cabeza + piernas (origen en los pies)
+  const body = new THREE.CylinderGeometry(0.30, 0.36, 0.85, 8);
+  body.translate(0, 0.92, 0);
+  const head = new THREE.SphereGeometry(0.24, 10, 8);
+  head.translate(0, 1.58, 0);
+  const legs = new THREE.CylinderGeometry(0.24, 0.24, 0.5, 8);
+  legs.translate(0, 0.25, 0);
+  return { body, head, legs };
+}
+
+const SHIRTS = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0xe67e22, 0xecf0f1, 0x1abc9c];
+
+export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
+  const theme = def.theme || {};
+  const N = def.samples || 360;
+  const scale = def.scale || 1;
+  const curve = new THREE.CatmullRomCurve3(
+    def.controls.map(p => new THREE.Vector3(p[0] * scale, 0, p[1] * scale)), true, 'centripetal'
+  );
+  curve.arcLengthDivisions = 1200;
+  const pts = curve.getSpacedPoints(N);
+  pts.pop(); // el último coincide con el primero (curva cerrada)
+  const L = curve.getLength();
+
+  const tan = [], nrm = [], curv = [], limit = [];
+  for (let i = 0; i < N; i++) {
+    const a = pts[(i - 1 + N) % N], b = pts[(i + 1) % N];
+    const t = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+    tan.push(t);
+    nrm.push(new THREE.Vector3(t.z, 0, -t.x));
+  }
+  const spacing = L / N;
+  for (let i = 0; i < N; i++) {
+    const t1 = tan[(i - 1 + N) % N], t2 = tan[i];
+    const cross = t1.x * t2.z - t1.z * t2.x;
+    const dot = t1.x * t2.x + t1.z * t2.z;
+    const ang = Math.atan2(Math.abs(cross), dot);
+    curv.push(ang);
+    // Límite de velocidad por metro de arco (independiente del nº de muestras)
+    limit.push(THREE.MathUtils.clamp(34 / (1 + (ang / spacing) * 7), 10, 30));
+  }
+
+  const group = new THREE.Group();
+  scene.add(group);
+  const obstacles = []; // colisiones de objetos estáticos (círculos XZ)
+  const swayers = [];   // árboles que se mecen con el viento
+  const flags = [];     // banderas que ondean
+  const crowds = [];    // públicos animados
+  let startLights = []; // luces de salida del arco
+
+  // ---- Suelo ----
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(520, 48),
+    new THREE.MeshLambertMaterial({ color: theme.ground ?? 0x5fb56a })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.06;
+  ground.receiveShadow = true;
+  group.add(ground);
+
+  // ---- Asfalto (cinta) ----
+  const pos = new Float32Array((N + 1) * 2 * 3);
+  const uv = new Float32Array((N + 1) * 2 * 2);
+  const nrmAttr = new Float32Array((N + 1) * 2 * 3);
+  const idx = [];
+  for (let i = 0; i <= N; i++) {
+    const j = i % N, p = pts[j], n = nrm[j], v = i / N;
+    pos.set([p.x + n.x * HALF, 0.02, p.z + n.z * HALF,
+             p.x - n.x * HALF, 0.02, p.z - n.z * HALF], i * 6);
+    uv.set([0, v, 1, v], i * 4);
+    nrmAttr.set([0, 1, 0, 0, 1, 0], i * 6);
+    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  tg.setAttribute('normal', new THREE.BufferAttribute(nrmAttr, 3));
+  tg.setIndex(idx);
+  const trackMesh = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ map: trackTexture(L) }));
+  trackMesh.receiveShadow = true;
+  group.add(trackMesh);
+
+  // ---- Bordillos rojiblancos en los bordes ----
+  function curbTexture() {
+    const c = document.createElement('canvas');
+    c.width = 8; c.height = 64;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = i % 2 ? '#e23b3b' : '#f3f3f3';
+      g.fillRect(0, i * 16, 8, 16);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, Math.max(1, Math.round(L / 2.4)));
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  {
+    const cw = 1.35;
+    const cpos = new Float32Array((N + 1) * 2 * 2 * 3);
+    const cuv = new Float32Array((N + 1) * 2 * 2 * 2);
+    const cidx = [];
+    let vp = 0, vu = 0;
+    for (const side of [1, -1]) {
+      const base = vp / 3;
+      for (let i = 0; i <= N; i++) {
+        const j = i % N, p = pts[j], n = nrm[j], v = i / N;
+        cpos.set([p.x + n.x * side * HALF, 0.045, p.z + n.z * side * HALF,
+                  p.x + n.x * side * (HALF + cw), 0.045, p.z + n.z * side * (HALF + cw)], vp);
+        cuv.set([0, v, 1, v], vu);
+        vp += 6; vu += 4;
+        if (i < N) {
+          const a = base + i * 2;
+          if (side > 0) cidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          else cidx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+    }
+    const cg = new THREE.BufferGeometry();
+    cg.setAttribute('position', new THREE.BufferAttribute(cpos, 3));
+    cg.setAttribute('uv', new THREE.BufferAttribute(cuv, 2));
+    cg.setIndex(cidx);
+    cg.computeVertexNormals();
+    const curbs = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: curbTexture(), side: THREE.DoubleSide }));
+    curbs.receiveShadow = true;
+    group.add(curbs);
+  }
+
+  // ---- Línea de meta ----
+  const start = new THREE.Mesh(
+    new THREE.PlaneGeometry(HALF * 2, 4),
+    new THREE.MeshLambertMaterial({ map: checkerTexture() })
+  );
+  start.rotation.x = -Math.PI / 2;
+  start.position.set(pts[0].x, 0.04, pts[0].z);
+  start.rotation.z = -headingOf(tan[0]);
+  group.add(start);
+
+  // ---- Arco de meta con luces de salida ----
+  const arch = new THREE.Group();
+  const pillarMat = new THREE.MeshLambertMaterial({ color: 0xdfe6ee });
+  const px = HALF + 1.6;
+  for (const sx of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 7.5, 1.3), pillarMat);
+    pillar.position.set(sx * px, 3.75, 0);
+    pillar.castShadow = true;
+    arch.add(pillar);
+  }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(px * 2 + 1.3, 1.7, 1.4),
+    new THREE.MeshLambertMaterial({ color: 0x101828 }));
+  top.position.y = 7.6;
+  top.castShadow = true;
+  arch.add(top);
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(px * 2 + 1.2, 1.6),
+    new THREE.MeshBasicMaterial({ map: bannerTexture('KARTS GP') }));
+  banner.position.set(0, 7.6, 0.75);
+  arch.add(banner);
+  const banner2 = banner.clone();
+  banner2.position.z = -0.75;
+  banner2.rotation.y = Math.PI;
+  arch.add(banner2);
+  // 5 luces de salida (rojas → verde)
+  for (let i = 0; i < 5; i++) {
+    const lm = new THREE.MeshLambertMaterial({ color: 0x20242c, emissive: 0x000000 });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), lm);
+    lamp.position.set((i - 2) * 2.1, 6.3, 0.72);
+    arch.add(lamp);
+    startLights.push(lm);
+  }
+  arch.position.copy(pts[0]);
+  arch.rotation.y = headingOf(tan[0]);
+  group.add(arch);
+  // Columnas del arco como obstáculos
+  for (const sx of [-1, 1]) {
+    obstacles.push({
+      x: pts[0].x + nrm[0].x * sx * (HALF + 1.6),
+      z: pts[0].z + nrm[0].z * sx * (HALF + 1.6),
+      r: 1.4
+    });
+  }
+
+  // ---- Banderas ----
+  function makeFlag(color) {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.11, 6.5, 6),
+      new THREE.MeshLambertMaterial({ color: 0xdfe6ee })
+    );
+    pole.position.y = 3.25;
+    g.add(pole);
+    const fg = new THREE.PlaneGeometry(2.8, 1.7, 12, 4);
+    fg.translate(1.4, 0, 0); // borde izquierdo pegado al mástil
+    const flag = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+    flag.position.y = 5.5;
+    g.add(flag);
+    flags.push({ geo: fg, base: fg.attributes.position.array.slice(), phase: Math.random() * 6.28 });
+    return g;
+  }
+
+  // ---- Gradas con público animado ----
+  const stepMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const defGeo = personGeo();
+
+  function buildCrowd(parent, rows, perRow) {
+    const members = [];
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const headMat = new THREE.MeshLambertMaterial({ color: 0xf1c27f });
+    const legsMat = new THREE.MeshLambertMaterial({ color: 0x3a3f4c });
+    const bodyIM = new THREE.InstancedMesh(defGeo.body, bodyMat, rows * perRow);
+    const headIM = new THREE.InstancedMesh(defGeo.head, headMat, rows * perRow);
+    const legsIM = new THREE.InstancedMesh(defGeo.legs, legsMat, rows * perRow);
+    const col = new THREE.Color();
+    let n = 0;
+    for (let r = 0; r < rows; r++) {
+      const topY = 1.6 + r * 1.5;
+      for (let i = 0; i < perRow; i++) {
+        const x = -10.5 + (21 / (perRow - 1)) * i + (Math.random() - 0.5) * 0.7;
+        const z = r * 2.6 + (Math.random() - 0.5) * 0.5;
+        members.push({ x, y: topY, z, phase: Math.random() * 6.28, speed: 2.6 + Math.random() * 1.6 });
+        col.setHex(SHIRTS[(Math.random() * SHIRTS.length) | 0]);
+        bodyIM.setColorAt(n, col);
+        n++;
+      }
+    }
+    bodyIM.instanceColor.needsUpdate = true;
+    parent.add(bodyIM, headIM, legsIM);
+    const crowd = { members, bodyIM, headIM, legsIM, dummy: new THREE.Object3D() };
+    crowds.push(crowd);
+    updateCrowd(crowd, 0);
+    return crowd;
+  }
+
+  for (const [si, side] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
+    const stand = new THREE.Group();
+    for (let r = 0; r < 3; r++) {
+      const h = 1.6 + r * 1.5;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(26, h, 2.6), stepMat);
+      step.position.set(0, h / 2, r * 2.6);
+      step.castShadow = true;
+      stand.add(step);
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(27, 0.5, 9.5), roofMat);
+    roof.position.set(0, 7.3, 2.6);
+    roof.castShadow = true;
+    stand.add(roof);
+    for (const [cx, cz] of [[-12.6, -1.6], [12.6, -1.6], [-12.6, 6.8], [12.6, 6.8]]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 7.3, 6), postMat);
+      post.position.set(cx, 3.65, cz);
+      stand.add(post);
+    }
+    // Banderas en las esquinas delanteras
+    const f1 = makeFlag(0xef4444); f1.position.set(-13.8, 0, 7.6);
+    const f2 = makeFlag(0xffd54d); f2.position.set(13.8, 0, 7.6); f2.rotation.y = Math.PI;
+    stand.add(f1, f2);
+    buildCrowd(stand, 3, quality === 'low' ? 8 : 12);
+
+    const p = pts[si], n = nrm[si];
+    const sx = p.x + n.x * side * (HALF + 11);
+    const sz = p.z + n.z * side * (HALF + 11);
+    stand.position.set(sx, 0, sz);
+    stand.rotation.y = headingOf(tan[si]);
+    group.add(stand);
+    // 3 círculos a lo largo de la grada
+    const hx = tan[si].x, hz = tan[si].z;
+    for (const off of [-8, 0, 8]) obstacles.push({ x: sx + hx * off, z: sz + hz * off, r: 5.5 });
+  }
+
+  // ---- Decoración: árboles y rocas (con hueco alrededor de la pista) ----
+  const clearOfTrack = (x, z, margin) => {
+    for (let i = 0; i < N; i += 3) {
+      const dx = x - pts[i].x, dz = z - pts[i].z;
+      if (dx * dx + dz * dz < (HALF + margin) * (HALF + margin)) return false;
+    }
+    return true;
+  };
+
+  const treeSpots = [], rockSpots = [];
+  const trees = new THREE.Group(), rocks = new THREE.Group();
+  const nTrees = quality === 'low' ? 34 : 64;
+  const nRocks = quality === 'low' ? 12 : 24;
+  let placed = 0, guard = 0;
+  while (placed < nTrees && guard++ < nTrees * 40) {
+    const x = (Math.random() * 2 - 1) * 210, z = (Math.random() * 2 - 1) * 210;
+    if (!clearOfTrack(x, z, 8)) continue;
+    const s = 0.8 + Math.random() * 0.9;
+    treeSpots.push({ x, z, s });
+    const t = makeTree(s, theme.tree ?? 0x2e7d32, placed % 3);
+    t.position.set(x, 0, z);
+    t.rotation.y = Math.random() * Math.PI * 2;
+    trees.add(t);
+    swayers.push({ obj: t, phase: Math.random() * 6.28 });
+    placed++;
+  }
+  placed = 0; guard = 0;
+  while (placed < nRocks && guard++ < nRocks * 40) {
+    const x = (Math.random() * 2 - 1) * 200, z = (Math.random() * 2 - 1) * 200;
+    if (!clearOfTrack(x, z, 7)) continue;
+    const s = 0.7 + Math.random() * 1.6;
+    rockSpots.push({ x, z, s });
+    const r = makeRock(s);
+    r.position.set(x, 0, z);
+    rocks.add(r);
+    placed++;
+  }
+  group.add(trees, rocks);
+
+  // ---- Arbustos y flores ----
+  const bushGeo = new THREE.IcosahedronGeometry(0.55, 0);
+  bushGeo.scale(1, 0.7, 1);
+  const bushes = new THREE.InstancedMesh(bushGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), 46);
+  {
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+    let n = 0;
+    guard = 0;
+    while (n < 46 && guard++ < 600) {
+      const x = (Math.random() * 2 - 1) * 200, z = (Math.random() * 2 - 1) * 200;
+      if (!clearOfTrack(x, z, 4)) continue;
+      d.position.set(x, 0.3, z);
+      d.rotation.y = Math.random() * 6.28;
+      d.scale.setScalar(0.7 + Math.random() * 0.9);
+      d.updateMatrix();
+      bushes.setMatrixAt(n, d.matrix);
+      col.setHex(Math.random() < 0.75 ? 0x3f8f4a : 0xd9a3c4);
+      bushes.setColorAt(n, col);
+      n++;
+    }
+    bushes.count = n;
+    bushes.instanceMatrix.needsUpdate = true;
+    if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
+  }
+  group.add(bushes);
+
+  // ---- Colinas lejanas y nubes ----
+  const hillMat = new THREE.MeshLambertMaterial({ color: theme.hill ?? 0x3f7a46 });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+    const r = 280 + Math.random() * 60;
+    const h = 30 + Math.random() * 45;
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(35 + Math.random() * 40, h, 7), hillMat);
+    hill.position.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r);
+    group.add(hill);
+  }
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (let i = 0; i < 10; i++) {
+    const cl = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 7, 7, 6), cloudMat);
+      s.position.set(k * 8 - 8 + Math.random() * 4, Math.random() * 2, Math.random() * 4);
+      s.scale.y = 0.45;
+      cl.add(s);
+    }
+    const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 180;
+    cl.position.set(Math.cos(a) * r, 48 + Math.random() * 26, Math.sin(a) * r);
+    group.add(cl);
+  }
+
+  // ---- Puntos de objetos ----
+  const itemSpots = [];
+  for (const f of [0.12, 0.3, 0.48, 0.66, 0.84]) {
+    const i = Math.floor(f * N);
+    for (const lat of [-4.4, 0, 4.4]) {
+      const p = pts[i], n = nrm[i];
+      itemSpots.push({ x: p.x + n.x * lat, z: p.z + n.z * lat });
+    }
+  }
+
+  // ---- Animación de decorados (llamada por frame desde main) ----
+  function updateCrowd(crowd, t) {
+    const d = crowd.dummy;
+    for (let i = 0; i < crowd.members.length; i++) {
+      const m = crowd.members[i];
+      d.position.set(m.x, m.y + Math.abs(Math.sin(t * m.speed + m.phase)) * 0.16, m.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.setScalar(0.9);
+      d.updateMatrix();
+      crowd.bodyIM.setMatrixAt(i, d.matrix);
+      crowd.headIM.setMatrixAt(i, d.matrix);
+      crowd.legsIM.setMatrixAt(i, d.matrix);
+    }
+    crowd.bodyIM.instanceMatrix.needsUpdate = true;
+    crowd.headIM.instanceMatrix.needsUpdate = true;
+    crowd.legsIM.instanceMatrix.needsUpdate = true;
+  }
+
+  function updateDecor(t) {
+    for (const s of swayers) {
+      s.obj.rotation.z = Math.sin(t * 0.9 + s.phase) * 0.035;
+      s.obj.rotation.x = Math.cos(t * 0.7 + s.phase) * 0.025;
+    }
+    for (const c of crowds) updateCrowd(c, t);
+    for (const f of flags) {
+      const attr = f.geo.attributes.position;
+      const arr = attr.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        const x = f.base[i];
+        arr[i + 2] = Math.sin(x * 2.1 - t * 7 + f.phase) * 0.16 * (x / 2.8);
+      }
+      attr.needsUpdate = true;
+    }
+  }
+
+  function setStartLights(n, green = false) {
+    startLights.forEach((lm, i) => {
+      if (green) lm.emissive.setHex(i < n ? 0x22cc44 : 0x000000);
+      else lm.emissive.setHex(i < n ? 0xff2222 : 0x000000);
+    });
+  }
+
+  // Reemplaza decorados procedurales por modelos GLB (Blender) si están disponibles
+  function applyModels(modelTree, modelRock, modelPerson) {
+    if (modelTree) {
+      trees.clear();
+      swayers.length = 0;
+      for (const sp of treeSpots) {
+        const c = modelTree.clone(true);
+        c.position.set(sp.x, 0, sp.z);
+        c.scale.setScalar(sp.s);
+        c.rotation.y = Math.random() * Math.PI * 2;
+        trees.add(c);
+        swayers.push({ obj: c, phase: Math.random() * 6.28 });
+      }
+    }
+    if (modelRock) {
+      rocks.clear();
+      for (const sp of rockSpots) {
+        const c = modelRock.clone(true);
+        c.position.set(sp.x, 0, sp.z);
+        c.scale.setScalar(sp.s);
+        rocks.add(c);
+      }
+    }
+    if (modelPerson) {
+      modelPerson.updateMatrixWorld(true);
+      const geoOf = (name) => {
+        const m = modelPerson.getObjectByName(name);
+        if (!m) return null;
+        const g = m.geometry.clone();
+        g.applyMatrix4(m.matrixWorld);
+        return g;
+      };
+      const body = geoOf('Body'), head = geoOf('Head'), legs = geoOf('Legs');
+      if (body && head && legs) {
+        for (const c of crowds) {
+          c.bodyIM.geometry = body;
+          c.headIM.geometry = head;
+          c.legsIM.geometry = legs;
+        }
+      }
+    }
+  }
+
+  return {
+    curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
+    applyModels, updateDecor, setStartLights, headingOf
+  };
+}
+
+// Punto más cercano de la pista (búsqueda local con ventana)
+export function nearest(track, pos, hint = 0) {
+  const { pts, nrm, N } = track;
+  let bi = hint, bd = Infinity;
+  for (let k = -34; k <= 34; k++) {
+    const i = (hint + k + N) % N;
+    const p = pts[i];
+    const dx = pos.x - p.x, dz = pos.z - p.z;
+    const d = dx * dx + dz * dz;
+    if (d < bd) { bd = d; bi = i; }
+  }
+  if (bd > 3600) { // respaldo: búsqueda completa
+    bd = Infinity;
+    for (let i = 0; i < N; i++) {
+      const p = pts[i];
+      const dx = pos.x - p.x, dz = pos.z - p.z;
+      const d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; bi = i; }
+    }
+  }
+  const p = pts[bi], n = nrm[bi];
+  return {
+    i: bi,
+    lat: (pos.x - p.x) * n.x + (pos.z - p.z) * n.z,
+    dist: Math.sqrt(bd)
+  };
+}

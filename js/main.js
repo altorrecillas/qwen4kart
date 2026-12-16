@@ -1,0 +1,561 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+import { createTrack } from './track.js';
+import { createSky } from './sky.js';
+import { ROSTER, TRACKS } from './tracks-data.js';
+import { Kart } from './kart.js';
+import { AIDriver } from './ai.js';
+import { Input } from './input.js';
+import { AudioFX } from './audio.js';
+import { UI, formatTime } from './ui.js';
+
+const params = new URLSearchParams(location.search);
+const AUTO = params.has('auto');
+const TRACK_INDEX = THREE.MathUtils.clamp(parseInt(params.get('track'), 10) || 0, 0, TRACKS.length - 1);
+const TRACK = TRACKS[TRACK_INDEX];
+const THEME = TRACK.theme;
+const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || TRACK.laps || 3, 1, 5);
+
+// ---------- Ajustes persistidos ----------
+const settings = (() => {
+  try { return { quality: 'high', sound: true, track: 0, ...JSON.parse(localStorage.getItem('karts-settings') || '{}') }; }
+  catch { return { quality: 'high', sound: true, track: 0 }; }
+})();
+const saveSettings = () => {
+  try { localStorage.setItem('karts-settings', JSON.stringify(settings)); } catch { }
+};
+const high = settings.quality === 'high';
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+// ---------- Renderer / escena ----------
+const ui = new UI();
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas: document.getElementById('game'),
+    antialias: high
+  });
+} catch {
+  ui.show('fatal', true);
+  throw new Error('WebGL no disponible');
+}
+renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : 1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = high;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;   // imagen de película (gavacircuit)
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(THEME.sky);
+
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 700);
+
+const sunDir = new THREE.Vector3(70, 110, 40).normalize();
+const sky = createSky(scene, renderer, THEME, sunDir);
+scene.fog = new THREE.Fog(sky.horizon.getHex(), high ? 150 : 100, high ? 420 : 260);
+
+const hemi = new THREE.HemisphereLight(THEME.sky, THEME.hemiGround ?? 0x3e7a46, 0.5);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(THEME.sun ?? 0xfff2d6, 2.4);
+sun.position.copy(sunDir).multiplyScalar(160);
+sun.castShadow = high;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -110;
+sun.shadow.camera.right = 110;
+sun.shadow.camera.top = 110;
+sun.shadow.camera.bottom = -110;
+sun.shadow.camera.far = 420;
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+
+// ---------- Mundo ----------
+const track = createTrack(scene, settings.quality, TRACK);
+ui.setTrack(track);
+
+const karts = ROSTER.map((r, i) => {
+  const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name);
+  kart.colorCss = '#' + r.body.toString(16).padStart(6, '0');
+  kart.bindTrack(track);
+  scene.add(kart.parts.group);
+  return kart;
+});
+const driverMap = new Map();
+karts.forEach((k, i) => driverMap.set(k, new AIDriver(k, undefined, ROSTER[i].skill)));
+let playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
+let player = karts[playerIdx];
+
+// ---------- Objetos (cajas) y bananas ----------
+const boxMat = new THREE.MeshLambertMaterial({ color: 0xffd54d, transparent: true, opacity: 0.85, emissive: 0x6b4d00 });
+const itemBoxes = track.itemSpots.map(s => {
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), boxMat);
+  mesh.position.set(s.x, 1.1, s.z);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  return { mesh, x: s.x, z: s.z, taken: false, respawnAt: 0 };
+});
+
+const bananaGeo = new THREE.SphereGeometry(0.55, 8, 6);
+const bananaMat = new THREE.MeshLambertMaterial({ color: 0xf7d117 });
+const bananas = [];
+
+function spawnBanana(kart) {
+  const x = kart.pos.x - Math.sin(kart.heading) * 2.6;
+  const z = kart.pos.z - Math.cos(kart.heading) * 2.6;
+  const mesh = new THREE.Mesh(bananaGeo, bananaMat);
+  mesh.scale.y = 0.5;
+  mesh.position.set(x, 0.3, z);
+  scene.add(mesh);
+  bananas.push({ mesh, x, z, owner: kart, born: raceTime });
+}
+
+function removeBanana(b) {
+  scene.remove(b.mesh);
+  bananas.splice(bananas.indexOf(b), 1);
+}
+
+function useItem(kart) {
+  if (!kart.item) return;
+  if (kart.item === 'turbo') {
+    kart.boostTimer = Math.max(kart.boostTimer, 1.7);
+    if (kart.isPlayer) { audio.boost(); ui.toast('🚀 ¡TURBO!'); }
+  } else {
+    spawnBanana(kart);
+  }
+  kart.item = null;
+  if (kart.isPlayer) ui.item(null);
+}
+
+// ---------- Audio / input ----------
+const audio = new AudioFX();
+audio.enabled = settings.sound;
+const input = new Input();
+if (isTouch) input.bindTouch(ui);
+addEventListener('pointerdown', () => { audio.init(); audio.resume(); }, { once: true });
+
+// ---------- Estado de la carrera ----------
+let state = 'menu';      // menu | count | race | results
+let paused = false;
+let raceTime = 0;
+let countdown = 0;
+let lastCountText = '';
+let finishDelay = -1;
+let menuAngle = 0.6;
+let prevPos = 0;
+let elapsed = 0;       // tiempo global para animar decorados
+let shakeT = 0;        // sacudida de cámara tras golpes
+let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
+let bestLap = 0;       // mejor vuelta del jugador (0 = sin registro)
+let confetti = null;   // confeti del finish
+
+function placeGrid() {
+  for (let k = 0; k < karts.length; k++) {
+    const idx = (track.N - 6 - k * 3 + track.N) % track.N;
+    const lat = (k % 2 ? -3.5 : 3.5);
+    const p = track.pts[idx], n = track.nrm[idx];
+    const kart = karts[k];
+    kart._totalLaps = LAPS;
+    kart._raceTime = 0;
+    kart.reset(new THREE.Vector3(p.x + n.x * lat, 0, p.z + n.z * lat), track.headingOf(track.tan[idx]), idx);
+  }
+}
+
+function startRace() {
+  playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
+  player = karts[playerIdx];
+  karts.forEach((k, i) => { k.isPlayer = i === playerIdx; });
+  prevPos = karts.length;
+  lapStart = 0;
+  bestLap = 0;
+  shakeT = 0;
+  if (confetti) { scene.remove(confetti.points); confetti = null; }
+  track.setStartLights(0);
+  for (const b of [...bananas]) removeBanana(b);
+  for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.mesh.visible = true; }
+  placeGrid();
+  raceTime = 0;
+  countdown = 3.9;
+  lastCountText = '';
+  finishDelay = -1;
+  paused = false;
+  state = 'count';
+  ui.toRace();
+  if (isTouch) ui.show('touch', true);
+  ui.item(null);
+  audio.init();
+  audio.resume();
+}
+
+function toMenu() {
+  state = 'menu';
+  paused = false;
+  ui.toMenu();
+  placeGrid();
+}
+
+function togglePause(force) {
+  if (state !== 'race' && state !== 'count') return;
+  paused = force !== undefined ? force : !paused;
+  ui.pauseMenu(paused);
+  if (paused) audio.setEngine(false, 0, false, false);
+}
+
+// Eventos de los karts
+for (const kart of karts) {
+  kart.onEvent = (type) => {
+    if (type === 'miniTurbo' && kart.isPlayer) { audio.boost(); ui.toast('⚡ ¡MINI-TURBO!'); }
+    if (type === 'lap' && kart.isPlayer) {
+      audio.lap();
+      const lt = raceTime - lapStart;
+      lapStart = raceTime;
+      if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
+      else if (bestLap === 0 || lt < bestLap) { bestLap = lt; ui.toast(`🏆 ¡Mejor vuelta! ${formatTime(lt)}`); }
+      else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)}`);
+    }
+    if (type === 'finish' && kart.isPlayer) { finishDelay = 1.4; audio.fanfare(); spawnConfetti(); }
+  };
+}
+
+// ---------- UI callbacks ----------
+ui.bind({
+  play: () => {
+    startRace();
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { });
+  },
+  again: startRace,
+  menu: toMenu,
+  resume: () => togglePause(false),
+  pause: () => togglePause(),
+  fullscreen: toggleFullscreen,
+  track: (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; },
+  driver: (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); },
+  quality: (v) => { settings.quality = v; saveSettings(); location.reload(); },
+  sound: (v) => { settings.sound = v; saveSettings(); audio.setEnabled(v); }
+});
+document.getElementById('set-quality').value = settings.quality;
+document.getElementById('set-sound').checked = settings.sound;
+ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
+ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { });
+  else document.documentElement.requestFullscreen?.().catch(() => { });
+}
+
+addEventListener('keydown', (e) => { if (e.code === 'Escape') togglePause(); });
+addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
+
+// ---------- Modelos Blender (GLB) opcionales ----------
+const gltf = new GLTFLoader();
+const glb = { tree: null, rock: null, person: null };
+const swapModels = () => track.applyModels(glb.tree, glb.rock, glb.person);
+gltf.load('./assets/models/tree.glb', (g) => { glb.tree = g.scene; swapModels(); }, undefined, () => { });
+gltf.load('./assets/models/rock.glb', (g) => { glb.rock = g.scene; swapModels(); }, undefined, () => { });
+gltf.load('./assets/models/person.glb', (g) => { glb.person = g.scene; swapModels(); }, undefined, () => { });
+
+// ---------- Confeti del finish ----------
+function spawnConfetti() {
+  const n = 140;
+  const posArr = new Float32Array(n * 3);
+  const colArr = new Float32Array(n * 3);
+  const vel = new Float32Array(n * 3);
+  const col = new THREE.Color();
+  const palette = [0xff5252, 0xffd54d, 0x4ade80, 0x60a5fa, 0xf472b6];
+  const p0 = track.pts[0];
+  for (let i = 0; i < n; i++) {
+    posArr.set([p0.x + (Math.random() - 0.5) * 12, 8 + Math.random() * 4, p0.z + (Math.random() - 0.5) * 12], i * 3);
+    vel.set([(Math.random() - 0.5) * 7, 4 + Math.random() * 7, (Math.random() - 0.5) * 7], i * 3);
+    col.setHex(palette[(Math.random() * palette.length) | 0]);
+    colArr.set([col.r, col.g, col.b], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.4, vertexColors: true, transparent: true
+  }));
+  scene.add(points);
+  confetti = { points, vel, t: 0 };
+}
+
+function updateConfetti(dt) {
+  if (!confetti) return;
+  confetti.t += dt;
+  const arr = confetti.points.geometry.attributes.position.array;
+  for (let i = 0; i < arr.length; i += 3) {
+    confetti.vel[i + 1] -= 9.8 * dt * 0.55;
+    arr[i] += confetti.vel[i] * dt;
+    arr[i + 1] += confetti.vel[i + 1] * dt;
+    arr[i + 2] += confetti.vel[i + 2] * dt;
+  }
+  confetti.points.geometry.attributes.position.needsUpdate = true;
+  confetti.points.material.opacity = Math.max(0, 1 - confetti.t / 2.6);
+  if (confetti.t > 2.6) {
+    scene.remove(confetti.points);
+    confetti.points.geometry.dispose();
+    confetti.points.material.dispose();
+    confetti = null;
+  }
+}
+
+// ---------- Bucle principal ----------
+const clock = new THREE.Clock();
+const _camPos = new THREE.Vector3();
+const _look = new THREE.Vector3();
+let fovTarget = 68;
+
+placeGrid();
+
+function standings() {
+  return [...karts].sort((a, b) => {
+    if (a.finished && b.finished) return a.finishTime - b.finishTime;
+    if (a.finished) return -1;
+    if (b.finished) return 1;
+    return b._progress - a._progress;
+  });
+}
+
+function updateRace(dt) {
+  raceTime += dt;
+
+  // Jugador (manual o IA en modo auto)
+  let pinp;
+  if (AUTO) {
+    pinp = driverMap.get(player).update(dt, track, player._progress, raceTime);
+    if (pinp.usedItem) useItem(player);
+  } else {
+    pinp = input.frame();
+    if (input.takeItem() && player.item) useItem(player);
+  }
+  player.update(dt, pinp, false);
+
+  // Resto de la parrilla (IA)
+  for (const [kart, drv] of driverMap) {
+    if (kart === player) continue;
+    const out = drv.update(dt, track, player._progress, raceTime);
+    kart.update(dt, out, false);
+    if (out.usedItem) useItem(kart);
+  }
+  for (const kart of karts) kart._raceTime = raceTime;
+
+  // Cajas de objetos
+  for (const box of itemBoxes) {
+    box.mesh.rotation.y += dt * 2;
+    box.mesh.rotation.x += dt * 1.3;
+    if (box.taken) {
+      if (raceTime > box.respawnAt) { box.taken = false; box.mesh.visible = true; }
+      continue;
+    }
+    for (const kart of karts) {
+      if (kart.item || kart.finished) continue;
+      const dx = kart.pos.x - box.x, dz = kart.pos.z - box.z;
+      if (dx * dx + dz * dz < 3.4) {
+        kart.item = Math.random() < 0.55 ? 'turbo' : 'banana';
+        box.taken = true;
+        box.respawnAt = raceTime + 5;
+        box.mesh.visible = false;
+        if (kart.isPlayer) { audio.pickup(); ui.item(kart.item); }
+        break;
+      }
+    }
+  }
+
+  // Bananas
+  for (const b of [...bananas]) {
+    if (raceTime - b.born < 0.7) continue;
+    for (const kart of karts) {
+      if (kart === b.owner || kart.finished || kart.spinTimer > 0) continue;
+      const dx = kart.pos.x - b.x, dz = kart.pos.z - b.z;
+      if (dx * dx + dz * dz < 2.6) {
+        kart.spinOut();
+        removeBanana(b);
+        if (kart.isPlayer) { audio.banana(); ui.toast('🍌 ¡Oh, no!'); }
+        else audio.thud();
+        break;
+      }
+    }
+  }
+
+  // Rebufo: pegado al kart de delante → bonus de velocidad
+  for (const a of karts) a.inDraft = false;
+  for (const a of karts) {
+    if (a.finished || a.spinTimer > 0) continue;
+    const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+    for (const b of karts) {
+      if (b === a || b.finished) continue;
+      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 3 && d < 24 && (dx * fx + dz * fz) / d > 0.92) { a.inDraft = true; break; }
+    }
+  }
+  if (player.inDraft && !player._wasDraft) ui.toast('💨 ¡REBUFO!');
+  player._wasDraft = player.inDraft;
+
+  // Colisiones entre karts
+  for (let i = 0; i < karts.length; i++) {
+    for (let j = i + 1; j < karts.length; j++) {
+      const a = karts[i], b = karts[j];
+      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 5.3 && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        const push = (2.3 - d) / 2;
+        const nx = dx / d, nz = dz / d;
+        a.pos.x -= nx * push; a.pos.z -= nz * push;
+        b.pos.x += nx * push; b.pos.z += nz * push;
+        a.speed *= 0.985; b.speed *= 0.985;
+        if ((a.isPlayer || b.isPlayer) && (a.hitCooldown <= 0 || b.hitCooldown <= 0)) {
+          audio.thud();
+          shakeT = 0.35;
+          a.hitCooldown = 0.4; b.hitCooldown = 0.4;
+        }
+      }
+    }
+  }
+
+  // Colisiones con objetos estáticos (gradas, columnas del arco)
+  for (const kart of karts) {
+    for (const ob of track.obstacles) {
+      const dx = kart.pos.x - ob.x, dz = kart.pos.z - ob.z;
+      const rr = ob.r + 1.1;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        kart.pos.x = ob.x + (dx / d) * rr;
+        kart.pos.z = ob.z + (dz / d) * rr;
+        kart.speed *= 0.45;
+        if (kart.isPlayer && kart.hitCooldown <= 0) { audio.thud(); shakeT = 0.4; kart.hitCooldown = 0.4; }
+      }
+    }
+  }
+
+  // Rescate si se quedan atascados fuera de la pista
+  for (const kart of karts) {
+    if (kart.finished) continue;
+    if (kart.offTrack && Math.abs(kart.speed) < 2) kart.stuckTimer += dt;
+    else kart.stuckTimer = 0;
+    if (kart.stuckTimer > 2.5) {
+      const i = kart.hint;
+      kart.pos.set(track.pts[i].x, 0, track.pts[i].z);
+      kart.heading = track.headingOf(track.tan[i]);
+      kart.speed = 0;
+      kart.latV = 0;
+      kart.stuckTimer = 0;
+      if (kart.isPlayer) ui.toast('↩ ¡De vuelta a la pista!');
+    }
+  }
+
+  // HUD
+  const order = standings();
+  const pos = order.indexOf(player) + 1;
+  if (prevPos > 0 && pos < prevPos) {
+    const names = order.slice(pos - 1, prevPos - 1).map((k) => k.name).join(' y ');
+    if (names) ui.toast(`⚡ ¡Adelantado a ${names}!`);
+  }
+  prevPos = pos;
+  ui.pos(`${pos}º/${karts.length}`);
+  ui.lap(`Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`);
+  ui.speed(Math.abs(player.speed) * 3.6);
+  ui.turbo(player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0));
+  ui.standings(order);
+  ui.drawMinimap(karts);
+  audio.setEngine(true, Math.min(1, Math.abs(player.speed) / 30), player.drifting,
+    player.boostTimer > 0, player.drifting ? Math.min(player.charge / 1.3, 1) : 0,
+    player.spinTimer > 0 ? 0 : pinp.throttle);
+
+  // Fin de la carrera del jugador
+  if (finishDelay > 0) {
+    finishDelay -= dt;
+    if (finishDelay <= 0) {
+      state = 'results';
+      audio.setEngine(false, 0, false, false);
+      if (isTouch) ui.show('touch', false);
+      ui.showResults(`${pos}º`, formatTime(player.finishTime));
+    }
+  }
+}
+
+function updateCamera(dt) {
+  if (state === 'menu') {
+    menuAngle += dt * 0.12;
+    camera.position.set(Math.cos(menuAngle) * 200, 95, Math.sin(menuAngle) * 200);
+    camera.lookAt(0, 0, 0);
+    fovTarget = 60;
+  } else {
+    const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
+    const back = 8.5 + Math.min(1, Math.abs(player.speed) / 30) * 2;
+    _camPos.copy(player.pos).addScaledVector(fwd, -back);
+    _camPos.y = 4.4;
+    camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));
+    _look.copy(player.pos).addScaledVector(fwd, 7);
+    _look.y = 1.4;
+    camera.lookAt(_look);
+    fovTarget = 68 + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
+    if (shakeT > 0) {
+      shakeT -= dt;
+      const s = shakeT * 0.55;
+      camera.position.x += (Math.random() - 0.5) * s;
+      camera.position.y += (Math.random() - 0.5) * s;
+    }
+  }
+  camera.fov += (fovTarget - camera.fov) * Math.min(1, 5 * dt);
+  camera.updateProjectionMatrix();
+}
+
+let hiddenCountdown = false;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (paused) {
+    renderer.render(scene, camera);
+    return;
+  }
+
+  elapsed += dt;
+  track.updateDecor(elapsed);
+  updateConfetti(dt);
+  sky.update(camera.position);
+  // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
+  sun.position.copy(player.pos).addScaledVector(sunDir, 170);
+  sun.target.position.copy(player.pos);
+
+  if (state === 'count') {
+    countdown -= dt;
+    const txt = countdown > 2.9 ? '3' : countdown > 1.9 ? '2' : countdown > 0.9 ? '1' : '¡GO!';
+    if (txt !== lastCountText) {
+      lastCountText = txt;
+      ui.countdown(txt);
+      if (txt === '¡GO!') audio.go(); else audio.beep();
+      if (txt === '3') track.setStartLights(1);
+      else if (txt === '2') track.setStartLights(2);
+      else if (txt === '1') track.setStartLights(3);
+      else if (txt === '¡GO!') { track.setStartLights(5, true); state = 'race'; hiddenCountdown = true; }
+    }
+    for (const kart of karts) kart.update(dt, {}, true);
+    audio.setEngine(true, 0.08, false, false);
+  } else if (state === 'race') {
+    updateRace(dt);
+    if (hiddenCountdown) { ui.countdown(null); hiddenCountdown = false; }
+  }
+
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- PWA ----------
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => { });
+}
+
+// Depuración/automatización
+window.__dbg = { karts, player, track, get state() { return state; } };
+
+animate();

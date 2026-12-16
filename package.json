@@ -1,0 +1,7 @@
+{
+  "name": "karts-gp",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Juego de karts arcade 3D jugable en el navegador, instalable como PWA"
+}

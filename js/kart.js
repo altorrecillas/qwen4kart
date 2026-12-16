@@ -1,0 +1,332 @@
+import * as THREE from 'three';
+import { nearest } from './track.js';
+
+const _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3();
+
+// Sombra de contacto ( Mancha de suelo que ancla el kart al piso )
+let blobTex = null;
+function getBlobTex() {
+  if (blobTex) return blobTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(0,0,0,.42)');
+  grad.addColorStop(0.7, 'rgba(0,0,0,.22)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  blobTex = new THREE.CanvasTexture(c);
+  return blobTex;
+}
+
+export function buildKartMesh(color, accent = null, lPlate = false) {
+  const g = new THREE.Group();        // raíz: posición + giro (yaw)
+  const body = new THREE.Group();     // cuerpo animado: balanceo (roll/pitch)
+  g.add(body);
+
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1f2430, roughness: 0.5, metalness: 0.5, envMapIntensity: 0.8 });
+  const acc = new THREE.MeshStandardMaterial({ color: accent ?? 0x2a3242, roughness: 0.3, metalness: 0.4, envMapIntensity: 1.0 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xb9c3cd, roughness: 0.15, metalness: 0.95, envMapIntensity: 1.6 });
+  const tire = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.9, metalness: 0.05 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27f, roughness: 0.8 });
+
+  const add = (mesh, parent = body) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
+
+  // Chasis y morro
+  add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 2.6), paint)).position.y = 0.55;
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 1.1), paint)).position.set(0, 0.5, 1.75);
+  const wing = add(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.09, 0.55), acc));
+  wing.position.set(0, 0.34, 2.15);
+  // Podios laterales
+  for (const sx of [-1, 1]) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 1.5), acc)).position.set(sx * 0.88, 0.52, -0.1);
+  }
+  // Suelo y motor
+  add(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.09, 2.9), dark)).position.y = 0.3;
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.5, 0.55), dark)).position.set(0, 0.82, -1.05);
+  // tubos de escape
+  for (const sx of [-1, 1]) {
+    const pipe = add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 8), chrome));
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(sx * 0.26, 0.78, -1.42);
+  }
+  // Asiento + respaldo
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.45), dark)).position.set(0, 0.95, -0.6);
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.16), dark)).position.set(0, 1.25, -0.88);
+  // Alerón trasero con soportes
+  const spoiler = add(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.13, 0.42), acc));
+  spoiler.position.set(0, 1.42, -1.32);
+  for (const sx of [-1, 1]) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.45, 0.09), dark)).position.set(sx * 0.55, 1.18, -1.32);
+  }
+  // Volante + columna
+  const column = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), dark));
+  column.rotation.x = Math.PI / 2.6;
+  column.position.set(0, 0.95, 0.1);
+  const wheelRim = add(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 8, 14), dark));
+  wheelRim.rotation.x = -Math.PI / 2.6;
+  wheelRim.position.set(0, 1.12, 0.28);
+
+  // Piloto: torso, cabeza, casco con visera y brazos
+  const torso = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.34, 4, 10), acc));
+  torso.position.set(0, 1.22, -0.42);
+  const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), skin));
+  head.position.set(0, 1.62, -0.42);
+  const helmet = add(new THREE.Mesh(
+    new THREE.SphereGeometry(0.31, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), paint));
+  helmet.position.set(0, 1.66, -0.42);
+  const visor = add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.12), dark));
+  visor.position.set(0, 1.6, -0.2);
+  for (const sx of [-1, 1]) {
+    const arm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.62, 6), acc));
+    arm.rotation.x = Math.PI / 2.4;
+    arm.rotation.z = sx * 0.25;
+    arm.position.set(sx * 0.3, 1.22, -0.1);
+  }
+
+  // Ruedas con cubre-discos
+  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.36, 12);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.38, 8);
+  hubGeo.rotateZ(Math.PI / 2);
+  const wheels = [];
+  const frontPivots = [];
+  for (const [sx, sz, front] of [[-1, 0.95, true], [1, 0.95, true], [-1, -0.85, false], [1, -0.85, false]]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sx * 0.78, 0.36, sz);
+    const w = new THREE.Mesh(wheelGeo, tire);
+    w.castShadow = true;
+    const hub = new THREE.Mesh(hubGeo, acc);
+    pivot.add(w, hub);
+    g.add(pivot);
+    wheels.push(w);
+    if (front) frontPivots.push(pivot);
+  }
+
+  if (lPlate) {
+    // Placa "L" amarilla en el parachoques trasero (conductor novel)
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 40;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffe000';
+    ctx.fillRect(0, 0, 64, 40);
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 60, 36);
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('L', 32, 22);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.56),
+      new THREE.MeshBasicMaterial({ map: t })
+    );
+    plate.position.set(0, 0.85, -1.55);
+    plate.rotation.y = Math.PI;
+    body.add(plate);
+  }
+
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.24, 0.9, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffa63d, transparent: true, opacity: 0.9 })
+  );
+  flame.rotation.x = Math.PI / 2;
+  flame.position.set(0, 0.6, -1.75);
+  flame.visible = false;
+  body.add(flame);
+
+  // Sombra de contacto (el kart real proyecta sombra si hay sombras activas;
+  // esta mancha garantiza el anclaje al suelo también en calidad baja)
+  const blob = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 3.6),
+    new THREE.MeshBasicMaterial({ map: getBlobTex(), transparent: true, depthWrite: false })
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.025;
+  blob.renderOrder = 2;
+  g.add(blob);
+
+  return { group: g, body, wheels, frontPivots, flame, head, blob };
+}
+
+export class Kart {
+  constructor(color, isPlayer = false, accent = null, lPlate = false, name = '') {
+    this.isPlayer = isPlayer;
+    this.name = name;
+    this.parts = buildKartMesh(color, accent, lPlate);
+    this.pos = new THREE.Vector3();
+    this.heading = 0;
+    this.speed = 0;
+    this.steer = 0;
+    this.latV = 0;
+    this.drifting = false;
+    this.charge = 0;
+    this.boostTimer = 0;
+    this.spinTimer = 0;
+    this.spinAngle = 0;
+    this.item = null;
+    this.laps = 0;       // líneas de meta cruzadas
+    this.prevS = 0;
+    this.s = 0;
+    this.hint = 0;
+    this.offTrack = false;
+    this.finished = false;
+    this.finishTime = 0;
+    this.stuckTimer = 0;
+    this.hitCooldown = 0;
+    this.inDraft = false;   // rebufo activo (lo calcula main.js)
+    this._wasDraft = false;
+    this._pitch = 0;
+    this._prevSpeed = 0;
+    this.onEvent = () => {};
+    this.wheelSpin = 0;
+  }
+
+  reset(pos, heading, hint = 0) {
+    this.pos.copy(pos);
+    this.heading = heading;
+    this.speed = 0;
+    this.steer = 0;
+    this.latV = 0;
+    this.drifting = false;
+    this.charge = 0;
+    this.boostTimer = 0;
+    this.spinTimer = 0;
+    this.spinAngle = 0;
+    this.item = null;
+    this.laps = 0;
+    this.hint = hint;
+    this.offTrack = false;
+    this.finished = false;
+    this.stuckTimer = 0;
+    this.inDraft = false;
+    this._pitch = 0;
+    this._prevSpeed = 0;
+    const n = nearest(this._track, this.pos, hint);
+    this.prevS = n.i / this._track.N * this._track.L;
+    this._progress = this.laps * this._track.L + this.prevS;
+  }
+
+  bindTrack(track) { this._track = track; }
+
+  update(dt, inp, locked = false) {
+    const track = this._track;
+    if (this.hitCooldown > 0) this.hitCooldown -= dt;
+
+    if (this.spinTimer > 0) {
+      this.spinTimer -= dt;
+      this.speed *= Math.max(0, 1 - 2.6 * dt);
+      this.spinAngle += dt * 11;
+      this.heading += dt * 2.5;
+      this.drifting = false;
+      this.charge = 0;
+    } else if (!locked) {
+      const st = THREE.MathUtils.clamp(inp.steer, -1, 1);
+      this.steer += THREE.MathUtils.clamp(st - this.steer, -5 * dt, 5 * dt);
+
+      const boosting = this.boostTimer > 0;
+      if (boosting) this.boostTimer -= dt;
+
+      // Rebufo: menos resistencia y más empuje si vas pegado al kart de delante
+      const draftB = this.inDraft ? 1.25 : 1;
+      const maxS = (this.offTrack ? 12 : 30) * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1);
+      if (inp.throttle > 0) this.speed += 20 * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle;
+      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * dt * -inp.throttle;
+      this.speed -= this.speed * (this.offTrack ? 0.9 : 0.25) * dt;
+      this.speed = THREE.MathUtils.clamp(this.speed, -9, maxS);
+
+      // Derrape y carga de mini-turbo
+      const wantDrift = inp.drift && Math.abs(this.steer) > 0.25 && this.speed > 9 && !this.offTrack;
+      if (wantDrift) {
+        this.drifting = true;
+        this.charge += dt;
+      } else if (this.drifting) {
+        this.drifting = false;
+        if (this.charge > 0.45 && this.boostTimer <= 0) {
+          this.boostTimer = 0.5 + Math.min(this.charge, 1.3);
+          this.onEvent('miniTurbo', this);
+        }
+        this.charge = 0;
+      }
+
+      const turn = this.steer * 2.15 *
+        THREE.MathUtils.clamp(Math.abs(this.speed) / 9, 0, 1) *
+        (this.drifting ? 1.5 : 1);
+      this.heading += turn * dt * Math.sign(this.speed || 1);
+    } else {
+      this.speed = 0;
+    }
+
+    // Desplazamiento
+    _fwd.set(Math.sin(this.heading), 0, Math.cos(this.heading));
+    _right.set(Math.cos(this.heading), 0, -Math.sin(this.heading));
+    const latTarget = this.drifting ? -this.steer * 7 : 0;
+    this.latV += (latTarget - this.latV) * Math.min(1, 6 * dt);
+    this.pos.addScaledVector(_fwd, this.speed * dt);
+    this.pos.addScaledVector(_right, this.latV * dt);
+
+    // Vueltas / progreso
+    if (!locked && !this.finished) {
+      const n = nearest(track, this.pos, this.hint);
+      this.hint = n.i;
+      this.offTrack = Math.abs(n.lat) > track.HALF + 1.2;
+      const s = n.i / track.N * track.L;
+      if (this.prevS > track.L * 0.7 && s < track.L * 0.3) {
+        this.laps++;
+        if (this.laps > this._totalLaps) {
+          this.finished = true;
+          this.finishTime = this._raceTime;
+          this.onEvent('finish', this);
+        } else {
+          this.onEvent('lap', this);
+        }
+      } else if (this.prevS < track.L * 0.3 && s > track.L * 0.7) {
+        this.laps--; // vuelta en atrás (anti-trampa)
+      }
+      this.prevS = s;
+      this.s = s;
+      this._progress = this.laps * track.L + s;
+    }
+
+    // ---- Animación ----
+    const p = this.parts;
+    p.group.position.copy(this.pos);
+    p.group.rotation.y = this.heading + this.spinAngle + (this.drifting ? this.steer * 0.35 : 0);
+
+    this.wheelSpin += this.speed / 0.36 * dt;
+    for (const w of p.wheels) w.rotation.x = this.wheelSpin;
+    for (const fp of p.frontPivots) fp.rotation.y = this.steer * 0.45;
+
+    // Balanceo del chasis: roll en curva, pitch al acelerar/frenar, temblor de turbo
+    const spd01 = THREE.MathUtils.clamp(Math.abs(this.speed) / 30, 0, 1);
+    const rollTarget = -this.steer * 0.09 * spd01 * (this.drifting ? 1.5 : 1);
+    p.body.rotation.z += (rollTarget - p.body.rotation.z) * Math.min(1, 8 * dt);
+    const dAcc = (this.speed - this._prevSpeed) / Math.max(dt, 0.001);
+    this._prevSpeed = this.speed;
+    const pitchTarget = THREE.MathUtils.clamp(-dAcc * 0.004, -0.06, 0.08);
+    this._pitch += (pitchTarget - this._pitch) * Math.min(1, 6 * dt);
+    p.body.rotation.x = this._pitch;
+    p.body.position.y = this.boostTimer > 0 ? (Math.random() - 0.5) * 0.05 : 0;
+    // Cabeza: rebote suave al rodar
+    p.head.position.y = 1.62 + Math.sin(this.wheelSpin * 0.7) * 0.02 * spd01;
+
+    p.flame.visible = this.boostTimer > 0;
+    if (p.flame.visible) {
+      const k = 0.8 + Math.random() * 0.5;
+      p.flame.scale.set(k, k, k);
+    }
+  }
+
+  spinOut() {
+    if (this.spinTimer > 0) return false;
+    this.spinTimer = 1.15;
+    this.speed *= 0.35;
+    return true;
+  }
+}
