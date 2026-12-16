@@ -58,4 +58,12 @@
 /* Horizontal muy baja (móvil apaisado pequeño): compactar un punto */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) {
   .tactil { --tb: clamp(52px, 16vh, 96px); }
+  .menu-card { padding: 10px 16px; }
+  .menu-card h1 { font-size: 34px; }
+  .tagline { margin: 6px 0 10px; font-size: 13px; }
+  .hint { display: none; }
+  .menu-card button { padding: 7px 12px; }
+  .menu-card .big { padding: 10px 26px; font-size: 17px; }
+  #sel-mode { padding: 7px 12px; }
+  .menu-card .row { margin-top: 7px; gap: 7px; }
 }

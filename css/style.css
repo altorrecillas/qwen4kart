@@ -129,8 +129,9 @@ button:active { transform: scale(.95); }
   display: flex; align-items: center; justify-content: center;
   background: radial-gradient(1200px 700px at 50% 20%, rgba(59,130,246,.25), transparent),
               linear-gradient(180deg, rgba(8,11,20,.55), rgba(8,11,20,.85));
+  overflow-y: auto;
 }
-.menu-card { text-align: center; padding: 24px; max-width: 560px; }
+.menu-card { text-align: center; padding: 24px; max-width: 560px; margin: auto; }
 .menu-card h1 { font-size: clamp(42px, 9vw, 74px); letter-spacing: 2px; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
 .menu-card h1 span { color: #ffd54d; }
 .tagline { opacity: .85; margin: 10px 0 24px; font-size: 15px; }
