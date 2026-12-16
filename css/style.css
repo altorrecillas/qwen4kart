@@ -129,31 +129,46 @@ select, input { font: inherit; }
 #result-pos { font-size: 58px; font-weight: 900; color: #ffd54d; }
 #result-time { font-size: 22px; opacity: .85; }
 
-/* ---------- Táctil ---------- */
+/* ---------- Táctil (estilo gavacircuit: botones de cristal, safe-area) ---------- */
 #touch { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
-#joy-zone {
-  position: absolute; left: 0; bottom: 0; width: 46%; height: 62%;
-  pointer-events: auto;
+.tactil {
+  --tb: clamp(56px, 17vh, 120px);
+  --tl: calc(env(safe-area-inset-left, 0px) + 1rem);
+  --tr: calc(env(safe-area-inset-right, 0px) + 1rem);
+  --tbm: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
-#joy-base {
-  position: absolute; width: 112px; height: 112px; border-radius: 50%;
-  background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.28);
-  transform: translate(-50%, -50%);
+.tc {
+  position: absolute; pointer-events: auto; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
+  color: rgba(255, 255, 255, .92); background: rgba(10, 11, 13, .36);
+  border: 2px solid rgba(255, 255, 255, .42); border-radius: 1.2rem;
+  backdrop-filter: blur(2px); user-select: none; -webkit-user-select: none;
+  transition: background-color .08s, transform .08s, border-color .08s;
 }
-#joy-knob {
-  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
-  border-radius: 50%; background: rgba(255,255,255,.4);
-  transform: translate(-50%, -50%);
+.tc .ico { width: 44%; height: 44%; }
+.tc span { font: 700 .6rem system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+.tc.on { background: rgba(242, 179, 61, .55); border-color: #f2b33d; color: #fff; transform: scale(.94); }
+.tc-dir { bottom: var(--tbm); width: var(--tb); height: var(--tb); }
+.tc-dir[data-ctl="left"] { left: var(--tl); }
+.tc-dir[data-ctl="right"] { left: calc(var(--tl) + var(--tb) + .8rem); }
+.tc-gas { right: var(--tr); bottom: var(--tbm); width: var(--tb); height: calc(var(--tb) * 1.42); border-color: rgba(61, 220, 132, .75); }
+.tc-gas.on { background: rgba(61, 220, 132, .5); border-color: #3ddc84; }
+.tc-freno { right: calc(var(--tr) + var(--tb) + .8rem); bottom: var(--tbm); width: var(--tb); height: var(--tb); border-color: rgba(255, 59, 46, .75); }
+.tc-freno.on { background: rgba(255, 59, 46, .55); border-color: #ff3b2e; }
+.tc-mano {
+  right: calc(var(--tr) + var(--tb) + .8rem); bottom: calc(var(--tbm) + var(--tb) + .8rem);
+  width: calc(var(--tb) * .8); height: calc(var(--tb) * .8); border-radius: 50%;
+  border-color: rgba(242, 179, 61, .75);
 }
-#touch-btns {
-  position: absolute; right: calc(14px + env(safe-area-inset-right));
-  bottom: calc(64px + env(safe-area-inset-bottom));
-  display: flex; gap: 12px; align-items: flex-end; pointer-events: auto;
+.tc-item {
+  right: var(--tr); bottom: calc(var(--tbm) + var(--tb) * 1.42 + .8rem);
+  width: var(--tb); height: calc(var(--tb) * .62); flex-direction: row; gap: .35rem;
+  border-color: rgba(178, 102, 255, .75);
 }
-.tbtn { width: 70px; height: 70px; border-radius: 50%; font-weight: 800; font-size: 16px; border: none; opacity: .92; padding: 0; }
-.tbtn.gas { width: 92px; height: 92px; background: #22c55e; font-size: 20px; color: #06240f; }
-.tbtn.drift { background: #f59e0b; color: #221500; }
-.tbtn.item { background: #3b82f6; font-size: 26px; }
+.tc-item .ico { width: 1.5rem; height: 1.5rem; }
+.tc-item.on { background: rgba(178, 102, 255, .55); border-color: #b266ff; }
+.tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .6rem; }
+.tc-mini { position: static; width: clamp(40px, 10vh, 60px); height: clamp(40px, 10vh, 60px); border-radius: 50%; border-width: 1.5px; }
 
 #fatal {
   position: fixed; inset: 0; z-index: 20; background: #0b1020;
@@ -163,4 +178,18 @@ select, input { font: inherit; }
 @media (max-width: 700px) {
   #speed-box { bottom: calc(170px + env(safe-area-inset-bottom)); }
   #minimap { bottom: calc(150px + env(safe-area-inset-bottom)); width: 110px; height: 110px; }
+}
+
+/* Móvil táctil: el HUD se aparta de los nuevos botones grandes */
+@media (pointer: coarse) {
+  #btn-pause { display: none; } /* pausa táctil arriba a la derecha (.tc-mini) */
+  #speed-box {
+    font-size: 22px;
+    bottom: calc(clamp(56px, 17vh, 120px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));
+  }
+  #minimap {
+    bottom: auto; width: 100px; height: 100px;
+    top: calc(env(safe-area-inset-top, 0px) + 12.5rem);
+  }
+  #turbo-wrap { width: 130px; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
 }
