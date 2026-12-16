@@ -512,8 +512,8 @@ function updateRace(dt) {
   raceTime += dt;
 
   if (input.takeCamera()) {
-    camMode = (camMode + 1) % 2;
-    ui.toast(camMode === 0 ? '📷 Cámara cerca' : '📷 Cámara lejos');
+    camMode = (camMode + 1) % 3;
+    ui.toast(['📷 Cámara cerca', '📷 Cámara lejos', '📷 Cabina'][camMode]);
   }
 
   // Jugador (manual o IA en modo auto)
@@ -771,10 +771,11 @@ function updateCamera(dt) {
     camera.lookAt(0, 0, 0);
     fovTarget = 60;
   } else {
-    // Modos de cámara (tecla V / botón táctil): cerca y lejos
+    // Modos de cámara (tecla V / botón táctil): cerca, lejos y cabina
     const CAM = [
       { back: 7.2, y: 3.9, look: 6.5, fov: 66 },
-      { back: 9.6, y: 5.2, look: 8.0, fov: 70 }
+      { back: 9.6, y: 5.2, look: 8.0, fov: 70 },
+      { back: 0.4, y: 2.3, look: 9.0, fov: 74 }
     ][camMode];
     const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
     // Dirección de MOVIMIENTO (vector velocidad): en derrape la cámara enseña el lateral del kart
