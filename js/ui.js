@@ -158,7 +158,7 @@ export class UI {
 
   // Pinta la tarjeta de resultados dentro de #results (index.html no se toca:
   // el contenido se genera aquí y se re-enlazan los botones #btn-again/#btn-menu)
-  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null }) {
+  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '' }) {
     const pos = esc(posStr);
     const n = parseInt(String(posStr).replace(/\D/g, ''), 10);
     const lema = n === 1 ? '¡Victoria!' : n === 2 ? 'Segundo puesto' : n === 3 ? 'Tercer puesto' : 'Carrera terminada';
@@ -182,6 +182,7 @@ export class UI {
           </div>
         </div>
         ${filas ? `<table class="podio-tab"><tbody>${filas}</tbody></table>` : ''}
+        ${extraHtml || ''}
         <div class="row">
           <button id="btn-again" class="big">↻ Revancha</button>
           <button id="btn-menu">Menú</button>
@@ -199,8 +200,8 @@ export class UI {
     this._renderResults({ posStr: posText, timeStr: timeText });
   }
 
-  showRaceResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null } = {}) {
-    this._renderResults({ posStr, timeStr, standings, bestLapStr, medal });
+  showRaceResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '' } = {}) {
+    this._renderResults({ posStr, timeStr, standings, bestLapStr, medal, extraHtml });
   }
 
   setTrack(track) {

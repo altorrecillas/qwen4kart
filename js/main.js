@@ -11,6 +11,7 @@ import { UI, formatTime } from './ui.js';
 import { Particles } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest } from './records.js';
+import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
@@ -192,6 +193,14 @@ let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
 let confetti = null;   // confeti del finish
 let camMode = 0;       // 0 cerca, 1 lejos (tecla V / botón táctil)
 
+// Modos de juego (lógica pura en js/modos.js)
+let mode = 'carrera';        // carrera | copa | elim | derrape
+let copa = null;             // instance de Copa (persistida en localStorage)
+let elim = null;             // instance de Eliminacion
+let driftPts = null;         // instance de PuntosDerrape
+let driftBest = 1;           // mejor multiplicador alcanzado (para resultados)
+let elimWarned = false;      // aviso de "último" ya mostrado esta carrera
+
 function placeGrid() {
   for (let k = 0; k < karts.length; k++) {
     const idx = (track.N - 6 - k * 3 + track.N) % track.N;
@@ -211,6 +220,20 @@ function startRace() {
   prevPos = karts.length;
   lapStart = 0;
   shakeT = 0;
+  // Modo de juego: instancia fresca (la copa se continúa si hay partida guardada)
+  mode = settings.mode ?? 'carrera';
+  elimWarned = false;
+  driftBest = 1;
+  if (mode === 'copa') {
+    const names = karts.map((k) => k.name);
+    try {
+      const saved = localStorage.getItem('karts-copa');
+      copa = saved ? Copa.load(saved) : new Copa(names, { laps: LAPS, pruebas: 3 });
+      if (copa.isOver()) { localStorage.removeItem('karts-copa'); copa = new Copa(names, { laps: LAPS, pruebas: 3 }); }
+    } catch { copa = new Copa(names, { laps: LAPS, pruebas: 3 }); }
+  } else copa = null;
+  elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
+  driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
@@ -226,6 +249,8 @@ function startRace() {
   ui.toRace();
   if (isTouch) ui.show('touch', true);
   ui.item(null);
+  const modeTxt = { carrera: '🏁 ¡Carrera!', copa: '🏆 Copa · prueba en curso', elim: '💀 ¡Eliminación! El último cae cada vuelta', derrape: '💨 ¡Encadena derrapes para puntos!' }[mode];
+  if (modeTxt) ui.toast(modeTxt);
   audio.init();
   audio.resume();
 }
@@ -244,6 +269,37 @@ function togglePause(force) {
   if (paused) audio.setEngine(false, 0, false, false);
 }
 
+// Eliminación: cada vuelta del jugador marca al último de la clasificación y
+// cae quien más veces ha sido último (empate: menor índice). Fin con 1 vivo.
+function eliminationRound() {
+  if (!elim) return;
+  const alive = karts.filter((k) => !k.finished);
+  if (alive.length > 1) {
+    const last = alive.reduce((a, b) => (a._progress < b._progress ? a : b));
+    elim.markLast(karts.indexOf(last));
+  }
+  const out = elim.eliminate();
+  if (out === null) return;
+  if (out === playerIdx) {
+    player.finished = true;
+    player.finishTime = raceTime;
+    finishDelay = 1.2;
+    audio.fanfare();
+    ui.toast('💀 ¡Eliminado!');
+  } else {
+    ui.toast(`💀 ${karts[out].name} queda fuera`);
+    if (elim.isOver()) {
+      const w = elim.winner();
+      if (w !== null && w !== playerIdx) {
+        player.finished = true;
+        player.finishTime = raceTime;
+        finishDelay = 1.2;
+        ui.toast(`🏆 ${karts[w].name} gana la eliminatoria`);
+      }
+    }
+  }
+}
+
 // Eventos de los karts
 for (const kart of karts) {
   kart.onEvent = (type) => {
@@ -255,6 +311,7 @@ for (const kart of karts) {
       const { record, best } = saveBest(TRACK_INDEX, lt);
       const med = medalFor(TRACK_INDEX, lt);
       const medalTxt = med ? { oro: ' 🥇', plata: ' 🥈', bronce: ' 🥉' }[med] : '';
+      if (mode === 'elim') eliminationRound();
       if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
       else if (record) ui.toast(`🏆 ¡RÉCORD! ${formatTime(lt)}${medalTxt}`);
       else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)} · mejor ${formatTime(best)}`);
@@ -281,6 +338,10 @@ ui.bind({
 });
 document.getElementById('set-quality').value = settings.quality;
 document.getElementById('set-sound').checked = settings.sound;
+// Selector de modo (menú): se lee al pulsar Jugar
+const modeEl = document.getElementById('sel-mode');
+modeEl.value = settings.mode ?? 'carrera';
+modeEl.addEventListener('change', (e) => { settings.mode = e.target.value; saveSettings(); });
 document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
 document.getElementById('set-difficulty').addEventListener('change', (e) => {
   settings.difficulty = e.target.value;
@@ -543,6 +604,26 @@ function updateRace(dt) {
   prevPos = pos;
   ui.pos(`${pos}º/${karts.length}`);
   ui.lap(`Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`);
+  // Eliminación: avisar cuando el jugador es el último de la clasificación
+  if (mode === 'elim' && pos === karts.length && !elimWarned && !player.finished) {
+    elimWarned = true;
+    ui.toast('⚠️ ¡ÚLTIMO! Cada vuelta cae el último');
+  }
+  // Puntos de derrape: ángulo entre el morro y la dirección de movimiento
+  if (driftPts && !player.finished) {
+    const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    const rx = Math.cos(player.heading), rz = -Math.sin(player.heading);
+    const vx = fx * player.speed + rx * player.latV, vz = fz * player.speed + rz * player.latV;
+    let ang = player.heading;
+    if (Math.hypot(vx, vz) > 1) ang -= Math.atan2(vx, vz);
+    ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+    driftPts.feed(Math.abs(ang), Math.abs(player.speed), dt);
+    const st = driftPts.state();
+    if (st.multiplier > driftBest) {
+      driftBest = st.multiplier;
+      if (st.multiplier >= 1.5) ui.toast(`🔥 ¡Combo x${st.multiplier}!`);
+    }
+  }
   ui.speed(Math.abs(player.speed) * 3.6);
   ui.turbo(player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0));
   gauge.set(Math.abs(player.speed) * 3.6, 160,
@@ -571,6 +652,22 @@ function updateRace(dt) {
       if (isTouch) ui.show('touch', false);
       addRace({ pos, laps: LAPS });
       const best = getBest(TRACK_INDEX);
+      // Extras del modo: clasificación de copa o puntuación de derrape
+      let extraHtml = '';
+      if (mode === 'copa' && copa) {
+        for (const k of order) copa.record(karts.indexOf(k) + 1);
+        try {
+          if (copa.isOver()) localStorage.removeItem('karts-copa');
+          else localStorage.setItem('karts-copa', copa.serial());
+        } catch { /* sin almacenamiento */ }
+        const rows = copa.standings().map((s, i) =>
+          `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="drv">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
+        extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ' · en curso…'}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
+      }
+      if (mode === 'derrape' && driftPts) {
+        const st = driftPts.state();
+        extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="drv">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="drv">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
+      }
       ui.showRaceResults({
         posStr: `${pos}º`,
         timeStr: formatTime(player.finishTime),
@@ -579,7 +676,8 @@ function updateRace(dt) {
           finished: k.finished, timeStr: k.finished ? formatTime(k.finishTime) : null
         })),
         bestLapStr: best ? formatTime(best) : null,
-        medal: best ? medalFor(TRACK_INDEX, best) : null
+        medal: best ? medalFor(TRACK_INDEX, best) : null,
+        extraHtml
       });
     }
   }
