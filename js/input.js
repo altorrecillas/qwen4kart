@@ -7,6 +7,7 @@ export class Input {
     this.brakeTouch = false;
     this.driftTouch = false;
     this.itemQueued = false;
+    this._steer = 0;
 
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -66,20 +67,22 @@ export class Input {
     }
   }
 
-  frame() {
+  frame(dt = 0.016) {
     const k = this.keys;
     // Convención: steer positivo = girar hacia el izquierda de pantalla (heading+)
     let steer = this.steerTouch;
     if (k.has('ArrowLeft') || k.has('KeyA')) steer += 1;
     if (k.has('ArrowRight') || k.has('KeyD')) steer -= 1;
     steer = Math.max(-1, Math.min(1, steer));
+    // Rampa analógica: la dirección se desliza hacia el objetivo (sensación de volante)
+    this._steer += (steer - this._steer) * Math.min(1, 11 * dt);
 
     let throttle = 0;
     if (k.has('ArrowUp') || k.has('KeyW') || this.gasTouch) throttle = 1;
     else if (k.has('ArrowDown') || k.has('KeyS') || this.brakeTouch) throttle = -1;
 
     const drift = k.has('Space') || this.driftTouch;
-    return { throttle, steer, drift };
+    return { throttle, steer: this._steer, drift };
   }
 
   takeItem() {

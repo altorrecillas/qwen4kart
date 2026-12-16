@@ -9,6 +9,7 @@ import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
 import { Particles } from './fx.js';
+import { saveBest, medalFor, addRace, getBest } from './records.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
@@ -156,6 +157,8 @@ function kartFx(kart, dt) {
 // ---------- Audio / input ----------
 const audio = new AudioFX();
 audio.enabled = settings.sound;
+audio.setMaster(settings.vol ?? 0.8);
+audio.setMusic(settings.music ?? 0.55);
 const input = new Input();
 if (isTouch) input.bindTouch(ui);
 addEventListener('pointerdown', () => { audio.init(); audio.resume(); }, { once: true });
@@ -172,7 +175,6 @@ let prevPos = 0;
 let elapsed = 0;       // tiempo global para animar decorados
 let shakeT = 0;        // sacudida de cámara tras golpes
 let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
-let bestLap = 0;       // mejor vuelta del jugador (0 = sin registro)
 let confetti = null;   // confeti del finish
 
 function placeGrid() {
@@ -193,7 +195,6 @@ function startRace() {
   karts.forEach((k, i) => { k.isPlayer = i === playerIdx; });
   prevPos = karts.length;
   lapStart = 0;
-  bestLap = 0;
   shakeT = 0;
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
@@ -236,9 +237,12 @@ for (const kart of karts) {
       audio.lap();
       const lt = raceTime - lapStart;
       lapStart = raceTime;
+      const { record, best } = saveBest(TRACK_INDEX, lt);
+      const med = medalFor(TRACK_INDEX, lt);
+      const medalTxt = med ? { oro: ' 🥇', plata: ' 🥈', bronce: ' 🥉' }[med] : '';
       if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
-      else if (bestLap === 0 || lt < bestLap) { bestLap = lt; ui.toast(`🏆 ¡Mejor vuelta! ${formatTime(lt)}`); }
-      else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)}`);
+      else if (record) ui.toast(`🏆 ¡RÉCORD! ${formatTime(lt)}${medalTxt}`);
+      else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)} · mejor ${formatTime(best)}`);
     }
     if (type === 'finish' && kart.isPlayer) { finishDelay = 1.4; audio.fanfare(); spawnConfetti(); }
   };
@@ -262,6 +266,16 @@ ui.bind({
 });
 document.getElementById('set-quality').value = settings.quality;
 document.getElementById('set-sound').checked = settings.sound;
+// Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
+const volEl = document.getElementById('set-vol');
+const musicEl = document.getElementById('set-music');
+const vibeEl = document.getElementById('set-vibe');
+volEl.value = Math.round((settings.vol ?? 0.8) * 100);
+musicEl.value = Math.round((settings.music ?? 0.55) * 100);
+vibeEl.checked = settings.vibe !== false;
+volEl.addEventListener('input', (e) => { settings.vol = e.target.value / 100; saveSettings(); audio.setMaster(settings.vol); });
+musicEl.addEventListener('input', (e) => { settings.music = e.target.value / 100; saveSettings(); audio.setMusic(settings.music); });
+vibeEl.addEventListener('change', (e) => { settings.vibe = e.target.checked; saveSettings(); });
 ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
 ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
 
@@ -362,7 +376,7 @@ function updateRace(dt) {
     pinp = driverMap.get(player).update(dt, track, player._progress, raceTime);
     if (pinp.usedItem) useItem(player);
   } else {
-    pinp = input.frame();
+    pinp = input.frame(dt);
     if (input.takeItem() && player.item) useItem(player);
   }
   player.update(dt, pinp, false);
@@ -448,6 +462,7 @@ function updateRace(dt) {
           audio.thud();
           shakeT = 0.35;
           a.hitCooldown = 0.4; b.hitCooldown = 0.4;
+          if (settings.vibe !== false) navigator.vibrate?.(60);
           if (particles) particles.emit((a.pos.x + b.pos.x) / 2, 0.6, (a.pos.z + b.pos.z) / 2,
             8, 0xffa63d, { spread: 4.5, up: 3.5, life: 0.4, grav: 9, jitter: 0.6 });
         }
@@ -512,7 +527,18 @@ function updateRace(dt) {
       state = 'results';
       audio.setEngine(false, 0, false, false);
       if (isTouch) ui.show('touch', false);
-      ui.showResults(`${pos}º`, formatTime(player.finishTime));
+      addRace({ pos, laps: LAPS });
+      const best = getBest(TRACK_INDEX);
+      ui.showRaceResults({
+        posStr: `${pos}º`,
+        timeStr: formatTime(player.finishTime),
+        standings: order.map((k) => ({
+          name: k.name, colorCss: k.colorCss, isPlayer: k.isPlayer,
+          finished: k.finished, timeStr: k.finished ? formatTime(k.finishTime) : null
+        })),
+        bestLapStr: best ? formatTime(best) : null,
+        medal: best ? medalFor(TRACK_INDEX, best) : null
+      });
     }
   }
 }

@@ -37,7 +37,8 @@ export class AudioFX {
 
     // Cadena maestra: ganancia → compresor → altavoz
     this.master = ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.55 : 0;
+    this.master.gain.value = 0;
+    this._applyMaster();
     this.comp = ctx.createDynamicsCompressor();
     this.comp.threshold.value = -16;
     this.comp.knee.value = 20;
@@ -57,7 +58,7 @@ export class AudioFX {
 
     // Bus de música (volumen bajo, con reverb)
     this.musicGain = ctx.createGain();
-    this.musicGain.gain.value = 0.5;
+    this.musicGain.gain.value = 0.55 * (this._music ?? 0.55);
     this.musicGain.connect(this.master);
 
     // Buffer de ruido blanco reutilizable
@@ -249,7 +250,17 @@ export class AudioFX {
 
   setEnabled(v) {
     this.enabled = v;
-    if (this.master) this.master.gain.value = v ? 0.55 : 0;
+    this._applyMaster();
+  }
+
+  // Buses de volumen: general (master) y música; se aplican ya si el audio está iniciado
+  setMaster(v) { this._vol = v; this._applyMaster(); }
+  setMusic(v) {
+    this._music = v;
+    if (this.musicGain) this.musicGain.gain.setTargetAtTime(0.55 * v, this.ctx.currentTime, 0.05);
+  }
+  _applyMaster() {
+    if (this.master) this.master.gain.value = this.enabled ? 0.62 * (this._vol ?? 0.8) : 0;
   }
 
   setEngine(on, speed01, drifting, boosting, charge = 0, throttle = 0) {
