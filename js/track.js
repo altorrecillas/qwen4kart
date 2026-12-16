@@ -1,7 +1,45 @@
 import * as THREE from 'three';
+import { mergeGeometries } from '../assets/utils/BufferGeometryUtils.js';
 import { TRACKS } from './tracks-data.js';
 
 const HALF = 8;         // semiancho del asfalto
+
+// Fusiona las mallas de un grupo en una por material (reduce draw calls).
+// Devuelve un grupo con las mallas fusionadas; null si algo falla (fallback).
+function mergeStatic(container) {
+  try {
+    container.updateMatrixWorld(true);
+    const buckets = new Map();
+    container.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      const key = o.material.type + ':' + o.material.color.getHex();
+      if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
+      buckets.get(key).geos.push(g);
+    });
+    const out = new THREE.Group();
+    for (const { mat, geos } of buckets.values()) {
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (!merged) return null;
+      const m = new THREE.Mesh(merged, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      out.add(m);
+    }
+    return out;
+  } catch { return null; }
+}
+
+// Fusiona in situ si se puede; si no, deja el grupo tal cual
+function bakeStatic(container) {
+  const baked = mergeStatic(container);
+  if (!baked) return false;
+  container.clear();
+  for (const m of baked.children) container.add(m);
+  return true;
+}
+
 
 function headingOf(t) { return Math.atan2(t.x, t.z); }
 
@@ -453,6 +491,10 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     placed++;
   }
   group.add(trees, rocks);
+  // Vegetación fusionada por material: ~4 draw calls en vez de ~200
+  bakeStatic(trees);
+  bakeStatic(rocks);
+  swayers.length = 0; // los árboles fusionados ya no se mecen
 
   // ---- Arbustos y flores ----
   const bushGeo = new THREE.IcosahedronGeometry(0.55, 0);
@@ -605,8 +647,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         c.scale.setScalar(sp.s);
         c.rotation.y = Math.random() * Math.PI * 2;
         trees.add(c);
-        swayers.push({ obj: c, phase: Math.random() * 6.28 });
       }
+      bakeStatic(trees); // GLB: también fusionado (fallback: sin fusionar)
     }
     if (modelRock) {
       rocks.clear();
@@ -616,6 +658,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         c.scale.setScalar(sp.s);
         rocks.add(c);
       }
+      bakeStatic(rocks);
     }
     if (modelPerson) {
       modelPerson.updateMatrixWorld(true);
