@@ -27,6 +27,7 @@ export class AudioFX {
     this._step = 0;
     this._nextNote = 0;
     this._timer = null;
+    this._envEnabled = true; // bus de entorno activable aparte (setEnvEnabled)
   }
 
   init() {
@@ -302,6 +303,117 @@ export class AudioFX {
     set(this.whine.frequency, 800 + speed01 * 700);
     set(this.chargeGain.gain, on && drifting && charge > 0.15 ? 0.05 : 0);
     set(this.chargeOsc.frequency, 240 + charge * 720);
+  }
+
+  // ---- Entorno del circuito: bordillos, off-road y público ----
+  // Todo pasa por un bus propio (envGain → master, ganancia por defecto 0.6).
+  // Las capas se crean UNA sola vez (lazy en el primer setEnv tras init()) y
+  // por frame solo se mueven gains y frecuencias de filtro con setTargetAtTime
+  // (sin clicks y sin crear nodos). Único buffer fuente: el ruido blanco del
+  // constructor, repartido por varias cadenas de filtro/gain.
+  setEnvEnabled(v) {
+    this._envEnabled = !!v;
+    if (this.envGain) this.envGain.gain.setTargetAtTime(v ? 0.6 : 0, this.ctx.currentTime, 0.05);
+  }
+
+  // Llamado por main.js cada frame: onTrack (bool), latAbs = desvío lateral en
+  // metros, half = semiancho de pista (8), speed en m/s, nearCrowd 0..1.
+  setEnv({ onTrack = true, latAbs = 0, half = 8, speed = 0, nearCrowd = 0 } = {}) {
+    if (!this.ctx) return;
+    if (!this.envGain) this._initEnv();
+    const t = this.ctx.currentTime;
+    const set = (p, v, k) => p.setTargetAtTime(v, t, k);
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    const v = Math.max(0, speed);
+    const v01 = clamp01(v / 30); // misma normalización que setEngine (30 m/s ≈ tope)
+
+    // BORDILLES: rozón al ir pegado al borde (ventana latAbs ∈ [half−1.6,
+    // half+0.4]) con velocidad > 6; rampa suave en los cantos de la ventana
+    const edge = Math.min(latAbs - (half - 1.6), (half + 0.4) - latAbs);
+    const win = onTrack ? clamp01(edge / 0.3) : 0;
+    set(this.curbGain.gain, 0.16 * win * clamp01((v - 6) / 5), 0.05);
+    set(this.curbFilter.frequency, 700 + v01 * 500, 0.1); // banda ~700–1200 Hz
+
+    // OFF-ROAD: rumor grave de grava/hierba fuera de pista con velocidad
+    set(this.offGain.gain, onTrack ? 0 : 0.12 * clamp01((v - 5) / 6), 0.12);
+    set(this.offFilter.frequency, 240 + v01 * 120, 0.15); // ≈300 Hz
+
+    // PÚBLICO: murmullo según cercanía a gradas y velocidad (0..0.14)
+    set(this.crowdGain.gain, 0.14 * clamp01(nearCrowd) * v01, 0.25);
+
+    // VIENTO: ya lo gestiona setEngine (windGain ligado a speed01, máx 0.05);
+    // aquí no se duplica.
+  }
+
+  _initEnv() {
+    const ctx = this.ctx;
+    // Bus de entorno: todas las capas del circuito pasan por aquí
+    this.envGain = ctx.createGain();
+    this.envGain.gain.value = this._envEnabled ? 0.6 : 0;
+    this.envGain.connect(this.master);
+
+    // Fuente única de ruido: el buffer blanco del constructor, en loop y con
+    // offset aleatorio para que las capas no marchen en fase
+    const src = () => {
+      const s = ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      s.loop = true;
+      s.start(0, Math.random() * 1.5);
+      return s;
+    };
+
+    // BORDILLES: ruido en banda (700–1200 Hz) que sube al rozar el borde
+    this.curbSrc = src();
+    this.curbFilter = ctx.createBiquadFilter();
+    this.curbFilter.type = 'bandpass';
+    this.curbFilter.frequency.value = 950;
+    this.curbFilter.Q.value = 1.1;
+    this.curbGain = ctx.createGain();
+    this.curbGain.gain.value = 0;
+    this.curbSrc.connect(this.curbFilter);
+    this.curbFilter.connect(this.curbGain);
+    this.curbGain.connect(this.envGain);
+
+    // OFF-ROAD: rumor grave (lowpass ~300 Hz) de grava/hierba
+    this.offSrc = src();
+    this.offFilter = ctx.createBiquadFilter();
+    this.offFilter.type = 'lowpass';
+    this.offFilter.frequency.value = 300;
+    this.offFilter.Q.value = 0.8;
+    this.offGain = ctx.createGain();
+    this.offGain.gain.value = 0;
+    this.offSrc.connect(this.offFilter);
+    this.offFilter.connect(this.offGain);
+    this.offGain.connect(this.envGain);
+
+    // PÚBLICO: murmullo = blanco pasado por un lowpass muy grave (pendiente
+    // ≈ browniano) + bandpass ~400 Hz, con vaivén lento e irregular (LFO de
+    // amplitud ±25%) para que el "gentío" respire sin sonar mecánico
+    this.crowdSrc = src();
+    this.crowdLp = ctx.createBiquadFilter();
+    this.crowdLp.type = 'lowpass';
+    this.crowdLp.frequency.value = 70;
+    this.crowdBp = ctx.createBiquadFilter();
+    this.crowdBp.type = 'bandpass';
+    this.crowdBp.frequency.value = 400;
+    this.crowdBp.Q.value = 1;
+    this.crowdWob = ctx.createGain(); // base 1; el LFO le suma el vaivén
+    this.crowdWob.gain.value = 1;
+    this.crowdGain = ctx.createGain();
+    this.crowdGain.gain.value = 0;
+    this.crowdLfo = ctx.createOscillator();
+    this.crowdLfo.type = 'sine';
+    this.crowdLfo.frequency.value = 0.15 + Math.random() * 0.2; // 0.15–0.35 Hz
+    this.crowdLfoGain = ctx.createGain();
+    this.crowdLfoGain.gain.value = 0.25;
+    this.crowdLfo.connect(this.crowdLfoGain);
+    this.crowdLfoGain.connect(this.crowdWob.gain);
+    this.crowdLfo.start();
+    this.crowdSrc.connect(this.crowdLp);
+    this.crowdLp.connect(this.crowdBp);
+    this.crowdBp.connect(this.crowdWob);
+    this.crowdWob.connect(this.crowdGain);
+    this.crowdGain.connect(this.envGain);
   }
 
   // ---- Música: scheduler con anticipación (lookahead) ----

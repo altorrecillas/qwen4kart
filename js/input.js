@@ -84,14 +84,32 @@ export class Input {
     if (k.has('ArrowLeft') || k.has('KeyA')) steer += 1;
     if (k.has('ArrowRight') || k.has('KeyD')) steer -= 1;
     steer = Math.max(-1, Math.min(1, steer));
-    // Rampa analógica: la dirección se desliza hacia el objetivo (sensación de volante)
-    this._steer += (steer - this._steer) * Math.min(1, 11 * dt);
 
     let throttle = 0;
     if (k.has('ArrowUp') || k.has('KeyW') || this.gasTouch) throttle = 1;
     else if (k.has('ArrowDown') || k.has('KeyS') || this.brakeTouch) throttle = -1;
 
-    const drift = k.has('Space') || this.driftTouch;
+    let drift = k.has('Space') || this.driftTouch;
+
+    // Gamepad: eje izquierdo = dirección (con zona muerta), gatillos = gas/freno,
+    // A = objeto, RB/LB o cross = derrape, Start = pausa
+    try {
+      const gp = navigator.getGamepads && navigator.getGamepads()[0];
+      if (gp) {
+        const ax = gp.axes[0] || 0;
+        if (Math.abs(ax) > 0.15) steer = -ax;
+        const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0;
+        if (rt > 0.1) throttle = 1;
+        else if (lt > 0.1) throttle = -1;
+        if (gp.buttons[0]?.pressed) this.itemQueued = true;
+        if (gp.buttons[1]?.pressed || gp.buttons[5]?.pressed || gp.buttons[4]?.pressed) drift = true;
+        if (gp.buttons[9]?.pressed && !this._startHeld) { document.getElementById('btn-pause')?.click(); }
+        this._startHeld = !!gp.buttons[9]?.pressed;
+      }
+    } catch { /* sin gamepad disponible */ }
+
+    // Rampa analógica: la dirección se desliza hacia el objetivo (sensación de volante)
+    this._steer += (steer - this._steer) * Math.min(1, 11 * dt);
     return { throttle, steer: this._steer, drift };
   }
 

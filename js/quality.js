@@ -5,6 +5,7 @@
 
 export const TIERS = {
   low: { prCap: 1.0, prMin: 0.55, px: 0.55e6, msaa: false, shadow: 1024, shadowRange: 90, fogFar: 260, particles: false, decor: 'low' },
+  medium: { prCap: 1.5, prMin: 0.6, px: 1.2e6, msaa: true, shadow: 1024, shadowRange: 100, fogFar: 320, particles: true, decor: 'high' },
   high: { prCap: 2.0, prMin: 0.75, px: 2.4e6, msaa: true, shadow: 2048, shadowRange: 110, fogFar: 420, particles: true, decor: 'high' },
 };
 
@@ -42,7 +43,7 @@ export function detectTier(params) {
   let forced = params && params.get('q');
   try {
     if (forced === 'auto') { localStorage.removeItem(STORE); forced = null; }
-    else if ((forced === 'low' || forced === 'high')) { localStorage.setItem(STORE, forced); }
+    else if ((forced === 'low' || forced === 'medium' || forced === 'high')) { localStorage.setItem(STORE, forced); }
     else forced = localStorage.getItem(STORE);
   } catch { /* almacenamiento bloqueado: solo cuenta la URL */ }
   const info = gpuInfo();

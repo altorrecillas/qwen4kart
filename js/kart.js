@@ -323,6 +323,7 @@ export class Kart {
     if (!locked && !this.finished) {
       const n = nearest(track, this.pos, this.hint);
       this.hint = n.i;
+      this.lat = n.lat;
       this.offTrack = Math.abs(n.lat) > track.HALF + 1.2;
       const s = n.i / track.N * track.L;
       if (s > track.L * 0.4 && s < track.L * 0.6) this._half = true;

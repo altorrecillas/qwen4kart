@@ -228,8 +228,8 @@ export class UI {
   // grosores de línea y los radios de puntos no escalen con el zoom.
   drawMinimap(karts) {
     const ctx = this.miniCtx;
-    const S = 140, AX = S / 2, AY = 32; // ancla del jugador: arriba, centrado
-    const F = 0.78; // zoom: cabe más vuelta girada dentro del lienzo
+    const S = 140, AX = S / 2, AY = 50; // ancla del jugador: zona superior, centrado
+    const F = 0.7; // zoom: cabe la vuelta girada dentro del lienzo
     ctx.clearRect(0, 0, S, S);
     if (!this.miniPath || !this.miniMap) return;
     const player = karts.find(k => k.isPlayer);

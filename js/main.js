@@ -37,6 +37,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 // ---------- Renderer / escena ----------
 const ui = new UI();
 const gauge = new Gauge(document.getElementById('gauge-canvas'));
+const speedFx = document.getElementById('speedfx');
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({
@@ -49,7 +50,7 @@ try {
 }
 renderer.setPixelRatio(pixelRatioCap());
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = Q.tier === 'high';
+renderer.shadowMap.enabled = Q.shadow > 0;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // imagen de película (gavacircuit)
 renderer.toneMappingExposure = 1.15;
@@ -68,7 +69,7 @@ const hemi = new THREE.HemisphereLight(THEME.sky, THEME.hemiGround ?? 0x3e7a46, 
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(THEME.sun ?? 0xfff2d6, 2.4);
 sun.position.copy(sunDir).multiplyScalar(160);
-sun.castShadow = Q.tier === 'high';
+sun.castShadow = Q.shadow > 0;
 sun.shadow.mapSize.set(Q.shadow, Q.shadow);
 sun.shadow.camera.left = -Q.shadowRange;
 sun.shadow.camera.right = Q.shadowRange;
@@ -552,6 +553,14 @@ function updateRace(dt) {
   audio.setEngine(true, Math.min(1, Math.abs(player.speed) / 30), player.drifting,
     player.boostTimer > 0, player.drifting ? Math.min(player.charge / 1.3, 1) : 0,
     player.spinTimer > 0 ? 0 : pinp.throttle);
+  audio.setEnv({
+    onTrack: !player.offTrack, latAbs: Math.abs(player.lat), half: track.HALF,
+    speed: Math.abs(player.speed), nearCrowd: track.crowdNear ? track.crowdNear(player.pos) : 0
+  });
+  // Líneas de velocidad (solo tier con partículas): aparecen a partir de ~20 km/h de más
+  speedFx.style.opacity = Q.particles
+    ? Math.min(0.75, Math.max(0, (Math.abs(player.speed) - 20) / 16) * 0.6 + (player.boostTimer > 0 ? 0.3 : 0))
+    : 0;
 
   // Fin de la carrera del jugador
   if (finishDelay > 0) {

@@ -371,8 +371,10 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     return crowd;
   }
 
+  const standSpots = [];
   for (const [si, side] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
     const stand = new THREE.Group();
+    standSpots.push(new THREE.Vector3(pts[si].x, 0, pts[si].z));
     for (let r = 0; r < 3; r++) {
       const h = 1.6 + r * 1.5;
       const step = new THREE.Mesh(new THREE.BoxGeometry(26, h, 2.6), stepMat);
@@ -623,7 +625,16 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
 
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
-    applyModels, updateDecor, setStartLights, headingOf
+    applyModels, updateDecor, setStartLights, headingOf,
+    // 0..1 según cercanía a una grada (para el murmullo del público)
+    crowdNear(pos) {
+      let m = 0;
+      for (const s of standSpots) {
+        const d = Math.hypot(pos.x - s.x, pos.z - s.z);
+        m = Math.max(m, THREE.MathUtils.clamp(1 - (d - 18) / 42, 0, 1));
+      }
+      return m;
+    }
   };
 }
 
