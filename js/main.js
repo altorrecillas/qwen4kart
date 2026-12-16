@@ -230,6 +230,8 @@ let ghostRec = null;    // GhostRecorder de la vuelta en curso
 let ghost = null;       // GhostPlayer de la mejor vuelta (null si no hay)
 let ghostMesh = null;   // mesh semitransparente (se crea una vez)
 let ghostT = 0;         // reloj de la vuelta para grabar/reproducir
+let ghostAhead = 0;     // 1: fantasma delante, -1: jugador delante, 0: lejos
+let ghostToastCd = 0;   // cooldown de los avisos de pase
 
 function placeGrid() {
   for (let k = 0; k < karts.length; k++) {
@@ -271,6 +273,8 @@ function startRace() {
   bestSectors = getSectors(TRACK_INDEX);
   // Fantasma: grabación fresca + reproducción de la mejor vuelta guardada
   ghostT = 0;
+  ghostAhead = 0;
+  ghostToastCd = 0;
   ghostRec = new GhostRecorder();
   ghostRec.reset();
   const gData = loadGhost(TRACK_INDEX);
@@ -568,10 +572,23 @@ function updateRace(dt) {
   // Fantasma: grabar la vuelta en curso y reproducir la mejor guardada
   if (ghostRec && !player.finished) {
     ghostT += dt;
+    ghostToastCd = Math.max(0, ghostToastCd - dt);
     ghostRec.sample(player.pos, player.heading, player.drifting, ghostT);
     if (ghost) {
       const gp = ghost.at(ghostT);
-      if (gp) ghostMesh.setPose(gp.x, gp.z, gp.h);
+      if (gp) {
+        ghostMesh.setPose(gp.x, gp.z, gp.h);
+        // Aviso de pase cuando el fantasma y el jugador se cruzan de posición
+        const dx = gp.x - player.pos.x, dz = gp.z - player.pos.z;
+        if (dx * dx + dz * dz < 100) {
+          const st = dx * Math.sin(player.heading) + dz * Math.cos(player.heading) > 0 ? 1 : -1;
+          if (ghostAhead !== 0 && st !== ghostAhead && ghostToastCd === 0) {
+            ui.toast(st === 1 ? '👻 ¡El fantasma te pasa!' : '👻 ¡Retomaste al fantasma!');
+            ghostToastCd = 6;
+          }
+          ghostAhead = st;
+        } else ghostAhead = 0;
+      }
     }
   }
   if (chevrons) chevrons.update(player.hint);
