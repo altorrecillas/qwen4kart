@@ -1,5 +1,5 @@
 // Service Worker: precache del shell + cache-first con actualización en segundo plano
-const VERSION = 'karts-gp-v1.8.1';
+const VERSION = 'karts-gp-v1.9.0';
 const PRECACHE = [
   './',
   './index.html',

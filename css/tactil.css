@@ -29,7 +29,7 @@
 /* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
 @media (pointer: coarse) and (orientation: portrait) {
   .tactil {
-    --tb: clamp(56px, 17vw, 100px);
+    --tb: clamp(60px, 18vw, 108px);
     --tl: calc(env(safe-area-inset-left, 0px) + .8rem);
     --tr: calc(env(safe-area-inset-right, 0px) + .8rem);
     --tbm: calc(env(safe-area-inset-bottom, 0px) + .9rem);
@@ -53,11 +53,37 @@
   #hud-stand .st { font-size: 11px; padding: 2px 7px 2px 5px; }
   #toast { top: 36%; font-size: 15px; }
   #turbo-wrap { width: 110px; }
+
+  /* Menú vertical compacto: cabe entero sin scroll */
+  .menu-card { padding: 12px 10px; max-width: 560px; }
+  .checker-strip { display: none; }
+  .menu-card h1 { font-size: clamp(28px, 8.6vw, 40px); }
+  .tagline { margin: 6px 0 12px; font-size: 13px; }
+  .sec { margin: 10px 0 6px; }
+  .menu-card .big { padding: 11px 30px; font-size: 18px; }
+  .track-card { padding: 7px 6px 6px; gap: 4px; }
+  .track-card .tmap { height: 44px; }
+  .drv, .chips button { padding: 7px 11px; font-size: 12.5px; }
+  .hint { display: none; }
+  .version { margin-top: 8px; }
+  .menu-actions button { padding: 9px 10px; font-size: 13px; }
+}
+
+/* Verticales muy bajas (p. ej. 360x640): apretar un punto más para no scrollear */
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
+  .tagline { display: none; }
+  .sec { margin: 6px 0 4px; }
+  .menu-card .big { padding: 9px 24px; font-size: 16px; }
+  .menu-actions { margin-top: 8px; }
+  .track-card { padding: 5px 5px 4px; gap: 3px; }
+  .track-card .tmap { height: 36px; }
+  .drv, .chips button { padding: 6px 9px; font-size: 12px; }
+  .menu-card .row { margin-top: 7px; gap: 7px; }
 }
 
 /* Horizontal muy baja (móvil apaisado pequeño): compactar un punto */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) {
-  .tactil { --tb: clamp(52px, 16vh, 96px); }
+  .tactil { --tb: clamp(56px, 17vh, 100px); }
   .menu-card { padding: 10px 16px; }
   .menu-card h1 { font-size: 34px; }
   .tagline { margin: 6px 0 10px; font-size: 13px; }
@@ -66,4 +92,11 @@
   .menu-card .big { padding: 10px 26px; font-size: 17px; }
   #sel-mode { padding: 7px 12px; }
   .menu-card .row { margin-top: 7px; gap: 7px; }
+  /* Ajustes compactos para que también quepa sin scroll */
+  .panel { gap: 6px; }
+  .panel h2 { font-size: 20px; margin: 0; }
+  .panel label { font-size: 13.5px; gap: 8px; }
+  .panel .hint { display: none; }
+  .panel .sec { margin: 2px 0 0; }
+  .set-field { gap: 4px; }
 }

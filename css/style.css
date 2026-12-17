@@ -182,8 +182,28 @@ button:active { transform: scale(.95); }
               linear-gradient(180deg, rgba(8,11,20,.55), rgba(8,11,20,.85));
   overflow-y: auto;
 }
-.menu-card { text-align: center; padding: 24px; max-width: 640px; margin: auto; }
+.menu-card {
+  display: grid; grid-template-columns: 1fr; gap: 2px;
+  text-align: center; padding: 24px; max-width: 640px; margin: auto;
+}
+.menu-col { display: flex; flex-direction: column; }
+.menu-actions { margin-top: 12px; }
+.menu-actions button { flex: 1; }
+.menu-hint { grid-column: 1 / -1; }
 .menu-card h1 { font-size: clamp(42px, 9vw, 74px); letter-spacing: 2px; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
+
+/* Menú a dos columnas (escritorio, tablet y móvil apaisado): todo a la vista
+   sin scroll — izq: identidad + JUGAR; dcha: piloto/circuito/modo */
+@media (min-width: 720px) {
+  .menu-card {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    gap: 12px 30px; max-width: 920px; align-items: center;
+  }
+  .menu-card h1 { font-size: clamp(34px, 4.4vw, 52px); white-space: nowrap; }
+  .menu-left { justify-content: center; }
+  .menu-right { text-align: left; }
+  .menu-hint { margin-top: 10px; }
+}
 .menu-card h1 span { color: #ffd54d; }
 .tagline { opacity: .85; margin: 10px 0 24px; font-size: 15px; }
 .hint { opacity: .6; font-size: 12.5px; margin-top: 18px; line-height: 1.7; }
@@ -198,6 +218,9 @@ button:active { transform: scale(.95); }
 .panel h2 { font-size: 26px; }
 .panel label { display: flex; gap: 10px; align-items: center; font-size: 16px; }
 select, input { font: inherit; }
+.set-field { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.set-field .row { margin-top: 0; }
+.set-l { font-size: 11.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
 
 /* ---------- Resultados: tarjeta de podium ---------- */
 #results { background: rgba(8, 11, 20, .72); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
@@ -240,7 +263,7 @@ select, input { font: inherit; }
 /* ---------- Táctil (estilo gavacircuit: botones de cristal, safe-area) ---------- */
 #touch { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
 .tactil {
-  --tb: clamp(56px, 17vh, 120px);
+  --tb: clamp(62px, 18vh, 132px);
   --tl: calc(env(safe-area-inset-left, 0px) + 1rem);
   --tr: calc(env(safe-area-inset-right, 0px) + 1rem);
   --tbm: calc(env(safe-area-inset-bottom, 0px) + 1rem);
@@ -296,20 +319,20 @@ select, input { font: inherit; }
 }
 .tc-mano {
   left: var(--tl); bottom: var(--tbm);
-  width: calc(var(--tb) * .82); height: calc(var(--tb) * .82); border-radius: 50%;
+  width: var(--tb); height: var(--tb); border-radius: 50%;
   border-color: rgba(242, 179, 61, .8);
   background: linear-gradient(180deg, rgba(242, 179, 61, .30), rgba(242, 179, 61, .08));
 }
 .tc-item {
-  left: var(--tl); bottom: calc(var(--tbm) + var(--tb) * .82 + .8rem);
-  width: calc(var(--tb) * 1.06); height: calc(var(--tb) * .62); flex-direction: row; gap: .35rem;
+  left: var(--tl); bottom: calc(var(--tbm) + var(--tb) * 1.0 + .8rem);
+  width: calc(var(--tb) * 1.06); height: calc(var(--tb) * .72); flex-direction: row; gap: .35rem;
   border-color: rgba(178, 102, 255, .8);
   background: linear-gradient(180deg, rgba(178, 102, 255, .30), rgba(178, 102, 255, .08));
 }
 .tc-item .ico { width: 1.5rem; height: 1.5rem; }
 .tc-item.on { background: rgba(178, 102, 255, .55); border-color: #b266ff; }
 .tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .6rem; }
-.tc-mini { position: static; width: clamp(40px, 10vh, 60px); height: clamp(40px, 10vh, 60px); border-radius: 50%; border-width: 1.5px; }
+.tc-mini { position: static; width: clamp(44px, 11vh, 66px); height: clamp(44px, 11vh, 66px); border-radius: 50%; border-width: 1.5px; }
 
 #fatal {
   position: fixed; inset: 0; z-index: 20; background: #0b1020;
@@ -351,7 +374,7 @@ select, input { font: inherit; }
   #btn-pause { display: none; } /* pausa táctil arriba a la derecha (.tc-mini) */
   #speed-box {
     font-size: 22px;
-    bottom: calc(clamp(56px, 17vh, 120px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(clamp(62px, 18vh, 132px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));
   }
   #minimap {
     bottom: auto; width: 100px; height: 100px;

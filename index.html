@@ -53,53 +53,56 @@
   <!-- Menú principal -->
   <div id="menu">
     <div class="menu-card">
-      <div class="checker-strip" aria-hidden="true"></div>
-      <h1>🏁 KARTS <span>GP</span></h1>
-      <p class="tagline">Carreras arcade 3D · 4 pilotos · objetos, derrapes y rebufo</p>
-      <button id="btn-play" class="big">▶ JUGAR</button>
-
-      <div class="sec"><span class="sec-t">🏎️ Piloto</span></div>
-      <div class="row" id="driver-select"></div>
-
-      <div class="sec"><span class="sec-t">🗺️ Circuito</span></div>
-      <div id="track-select"></div>
-
-      <div class="sec"><span class="sec-t">🎮 Modo</span></div>
-      <div class="row chips" id="mode-chips">
-        <button data-mode="carrera">🏁 Carrera</button>
-        <button data-mode="copa">🏆 Copa</button>
-        <button data-mode="elim">💀 Eliminación</button>
-        <button data-mode="derrape">💨 Derrape</button>
+      <div class="menu-col menu-left">
+        <div class="checker-strip" aria-hidden="true"></div>
+        <h1>🏁 KARTS <span>GP</span></h1>
+        <p class="tagline">Carreras arcade 3D · 4 pilotos · objetos, derrapes y rebufo</p>
+        <button id="btn-play" class="big">▶ JUGAR</button>
+        <div class="row menu-actions">
+          <button id="btn-settings">⚙ Ajustes</button>
+          <button id="btn-fs">⛶ Pantalla completa</button>
+        </div>
+        <p class="version">Karts GP · v1.9.0</p>
       </div>
-      <div class="row chips" id="laps-chips">
-        <button data-laps="2">2 vueltas</button>
-        <button data-laps="3">3 vueltas</button>
-        <button data-laps="5">5 vueltas</button>
-      </div>
+      <div class="menu-col menu-right">
+        <div class="sec"><span class="sec-t">🏎️ Piloto</span></div>
+        <div class="row" id="driver-select"></div>
 
-      <div class="row">
-        <button id="btn-settings">⚙ Ajustes</button>
-        <button id="btn-fs">⛶ Pantalla completa</button>
+        <div class="sec"><span class="sec-t">🗺️ Circuito</span></div>
+        <div id="track-select"></div>
+
+        <div class="sec"><span class="sec-t">🎮 Modo</span></div>
+        <div class="row chips" id="mode-chips">
+          <button data-mode="carrera">🏁 Carrera</button>
+          <button data-mode="copa">🏆 Copa</button>
+          <button data-mode="elim">💀 Eliminación</button>
+          <button data-mode="derrape">💨 Derrape</button>
+        </div>
+        <div class="row chips" id="laps-chips">
+          <button data-laps="2">2 vueltas</button>
+          <button data-laps="3">3 vueltas</button>
+          <button data-laps="5">5 vueltas</button>
+        </div>
       </div>
-      <p class="hint">
+      <p class="hint menu-hint">
         Teclado: ↑/W acelerar · ↓/S frenar · ←→/AD girar · ESPACIO derrapar (suelta para mini-turbo) · SHIFT/C objeto · ESC pausa<br>
-        Móvil: desliza el dedo a izq/der para girar · pedales GAS / FRENO · DERRAPE (curva ámbar) · 🎁 OBJETO · pausa arriba a la derecha
+        Móvil: desliza el dedo a izq/der para girar · pedales GAS / FRENO · DERRAPE (mantener/auto/pulsación en ⚙ Ajustes) · 🎁 OBJETO · pausa arriba a la derecha
       </p>
-      <p class="version">Karts GP · v1.8.1</p>
     </div>
   </div>
 
   <!-- Ajustes -->
   <div id="settings" class="panel hidden">
     <h2>⚙ Ajustes</h2>
-    <label>Gráficos
-      <select id="set-quality">
-        <option value="auto">Auto (según el dispositivo)</option>
-        <option value="high">Alto</option>
-        <option value="medium">Medio</option>
-        <option value="low">Bajo</option>
-      </select>
-    </label>
+    <div class="set-field">
+      <span class="set-l">Gráficos</span>
+      <div class="row chips" id="set-quality-chips">
+        <button data-q="auto">Auto</button>
+        <button data-q="high">Alto</button>
+        <button data-q="medium">Medio</button>
+        <button data-q="low">Bajo</button>
+      </div>
+    </div>
     <label>Dificultad
       <select id="set-difficulty">
         <option value="facil">Fácil</option>
@@ -121,6 +124,13 @@
       <input type="range" id="set-sens" min="4" max="18" value="11">
     </label>
     <label>Vibración al chocar <input type="checkbox" id="set-vibe" checked></label>
+    <div class="sec"><span class="sec-t">💨 Derrape</span></div>
+    <div class="row chips" id="drift-chips">
+      <button data-drift="mantener">✊ Mantener</button>
+      <button data-drift="auto">🌀 Auto</button>
+      <button data-drift="pulso">👆 Pulsación</button>
+    </div>
+    <p class="hint">Mantener: sostén el botón ámbar al girar (clasico) · Auto: derrapa solo al girar el dedo · Pulsacion: un toque activa el derrape y otro lo suelta</p>
     <p class="hint">Cambiar la calidad recargará el juego.</p>
     <button id="btn-settings-back">← Volver</button>
   </div>
@@ -163,6 +173,7 @@
     </div>
     <div class="tc tc-mano" data-ctl="drift" aria-label="Derrapar">
       <svg class="ico" viewBox="0 0 24 24"><path d="M4 18 C9 18 9 6 14 6 M14 6 L10 4 M14 6 L12 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>DERRAPE</span>
     </div>
     <div class="tc tc-item" data-ctl="item" aria-label="Usar objeto">
       <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9 V20 M4 13 H20 M12 9 C9 9 7 7 8 5 C9 3 12 4 12 9 M12 9 C15 9 17 7 16 5 C15 3 12 4 12 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>

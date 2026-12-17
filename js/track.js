@@ -513,7 +513,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
 
   // ---- Decoración: árboles y rocas (con hueco alrededor de la pista) ----
   const clearOfTrack = (x, z, margin) => {
-    for (let i = 0; i < N; i += 3) {
+    for (let i = 0; i < N; i++) {
       const dx = x - pts[i].x, dz = z - pts[i].z;
       if (dx * dx + dz * dz < (HALF + margin) * (HALF + margin)) return false;
     }
@@ -595,8 +595,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const side = Math.random() < 0.5 ? 1 : -1;
       const off = HALF + 1.9 + Math.random() * 26;
       const p = pts[i], nn = nrm[i];
-      d.position.set(p.x + nn.x * side * off + (Math.random() - 0.5) * 3, 0,
-                     p.z + nn.z * side * off + (Math.random() - 0.5) * 3);
+      const x = p.x + nn.x * side * off + (Math.random() - 0.5) * 3;
+      const z = p.z + nn.z * side * off + (Math.random() - 0.5) * 3;
+      // En circuitos plegados el offset puede caer sobre OTRO tramo: validar
+      if (!clearOfTrack(x, z, 1.8)) continue;
+      d.position.set(x, 0, z);
       d.rotation.y = Math.random() * 6.28;
       d.scale.set(0.8 + Math.random() * 0.8, 0.7 + Math.random() * 0.9, 0.8 + Math.random() * 0.8);
       d.updateMatrix();

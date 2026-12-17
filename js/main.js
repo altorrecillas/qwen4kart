@@ -412,23 +412,29 @@ ui.bind({
   quality: (v) => { settings.quality = v; saveSettings(); location.reload(); },
   sound: (v) => { settings.sound = v; saveSettings(); audio.setEnabled(v); }
 });
-document.getElementById('set-quality').value = settings.quality;
+// Chips de calidad en Ajustes (pintado; el click lo cablea ui.js -> cb.quality)
+const qBtns = [...document.querySelectorAll('#set-quality-chips button')];
+const qPaint = () => qBtns.forEach((x) => x.classList.toggle('active', x.dataset.q === settings.quality));
+qPaint();
 document.getElementById('set-sound').checked = settings.sound;
 // Selector de modo y vueltas (chips del menú): se guardan y leen al pulsar Jugar
 settings.mode ??= 'carrera';
 settings.laps ??= 3;
-const wireChips = (wrapId, attr, key, conv = (v) => v) => {
+settings.driftMode ??= 'mantener';
+input.driftMode = settings.driftMode;
+const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
   const wrap = document.getElementById(wrapId);
   const btns = [...wrap.querySelectorAll('button')];
   const paint = () => btns.forEach((b) => b.classList.toggle('active', conv(b.dataset[attr]) === settings[key]));
   paint();
   btns.forEach((b) => b.addEventListener('click', () => {
-    settings[key] = conv(b.dataset[attr]); saveSettings(); paint();
+    settings[key] = conv(b.dataset[attr]); saveSettings(); paint(); cb(settings[key]);
     if (navigator.vibrate) navigator.vibrate(8);
   }));
 };
 wireChips('mode-chips', 'mode', 'mode');
 wireChips('laps-chips', 'laps', 'laps', (v) => +v);
+wireChips('drift-chips', 'drift', 'driftMode', (v) => v, (v) => { input.driftMode = v; });
 document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
 document.getElementById('set-difficulty').addEventListener('change', (e) => {
   settings.difficulty = e.target.value;
@@ -919,6 +925,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, get state() { return state; } };
+window.__dbg = { karts, player, track, input, get state() { return state; } };
 
 animate();

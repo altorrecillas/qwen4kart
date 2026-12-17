@@ -6,6 +6,7 @@ export class Input {
     this.gasTouch = false;
     this.brakeTouch = false;
     this.driftTouch = false;
+    this.driftMode = 'mantener'; // mantener | auto | pulso (ajuste táctil)
     this.itemQueued = false;
     this.cameraQueued = false;
     this.steerRate = 11;      // sensibilidad de dirección (ajuste)
@@ -19,7 +20,11 @@ export class Input {
       if (e.code === 'KeyV') this.cameraQueued = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.gasTouch = false; this.brakeTouch = false; this.driftTouch = false; this.steerTouch = 0; });
+    addEventListener('blur', () => {
+      this.keys.clear(); this.gasTouch = false; this.brakeTouch = false;
+      this.driftTouch = false; this.steerTouch = 0;
+      document.querySelectorAll('[data-ctl="drift"].on').forEach((el) => el.classList.remove('on'));
+    });
     addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -75,7 +80,25 @@ export class Input {
 
     press('gas', (v) => { this.gasTouch = v; });
     press('brake', (v) => { this.brakeTouch = v; });
-    press('drift', (v) => { this.driftTouch = v; });
+    // Derrape: mantener (sostener), pulso (un toque activa, otro suelta)
+    for (const el of all('drift')) {
+      el.addEventListener('pointerdown', (e) => {
+        if (this.driftMode === 'pulso') {
+          this.driftTouch = !this.driftTouch;
+          el.classList.toggle('on', this.driftTouch);
+        } else {
+          el.classList.add('on');
+          this.driftTouch = true;
+        }
+        e.preventDefault();
+      });
+      const offDrift = (e) => {
+        if (this.driftMode !== 'pulso') { this.driftTouch = false; el.classList.remove('on'); }
+        e.preventDefault();
+      };
+      el.addEventListener('pointerup', offDrift);
+      el.addEventListener('pointercancel', offDrift);
+    }
 
     for (const el of all('item')) {
       el.addEventListener('pointerdown', (e) => {
@@ -116,6 +139,8 @@ export class Input {
     else if (k.has('ArrowDown') || k.has('KeyS') || this.brakeTouch) throttle = -1;
 
     let drift = k.has('Space') || this.driftTouch;
+    // Auto: al girar con fuerza el kart derrapa solo (sin pulsar nada)
+    if (this.driftMode === 'auto' && Math.abs(steer) > 0.25) drift = true;
 
     // Gamepad: eje izquierdo = dirección (con zona muerta), gatillos = gas/freno,
     // A = objeto, RB/LB o cross = derrape, Start = pausa

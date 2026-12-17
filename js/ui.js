@@ -55,7 +55,9 @@ export class UI {
     $('btn-fs').addEventListener('click', cb.fullscreen);
     $('btn-settings').addEventListener('click', () => { this.show('menu', false); this.show('settings', true); });
     $('btn-settings-back').addEventListener('click', () => { this.show('settings', false); this.show('menu', true); });
-    $('set-quality').addEventListener('change', (e) => cb.quality(e.target.value));
+    // Calidad en chips (el cableado con settings vive en main.js; aqui solo el callback)
+    document.querySelectorAll('#set-quality-chips button').forEach((x) =>
+      x.addEventListener('click', () => cb.quality(x.dataset.q)));
     $('set-sound').addEventListener('change', (e) => cb.sound(e.target.checked));
   }
 
