@@ -1,5 +1,6 @@
-// Service Worker: precache del shell + cache-first con actualización en segundo plano
-const VERSION = 'karts-gp-v1.9.1';
+// Service Worker: precache del shell + cache-first para assets;
+// la NAVEGACIÓN va red-primero para que el HTML nunca quede mezclado con JS viejo
+const VERSION = 'karts-gp-v1.9.2';
 const PRECACHE = [
   './',
   './index.html',
@@ -45,9 +46,15 @@ const PRECACHE = [
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(VERSION)
-      .then((cache) => Promise.allSettled(PRECACHE.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting())
+    caches.open(VERSION).then(async (cache) => {
+      // 2 intentos por archivo: un 503 del CDN durante el despliegue no rompe el precache
+      for (const url of PRECACHE) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try { await cache.add(url); break; }
+          catch { if (attempt === 0) await new Promise((r) => setTimeout(r, 1500)); }
+        }
+      }
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -67,6 +74,19 @@ self.addEventListener('fetch', (e) => {
   const isAsset = sameOrigin || url.hostname.includes('unpkg.com');
   if (!isAsset) return;
 
+  // Navegación: red primero (HTML siempre de la última versión publicada)
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req).then((res) => {
+        const copy = res.clone();
+        caches.open(VERSION).then((cache) => cache.put('./index.html', copy));
+        return res;
+      }).catch(() => caches.match('./index.html').then((c) => c || Response.error()))
+    );
+    return;
+  }
+
+  // Assets: cache-first con relleno desde la red
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const network = fetch(req).then((res) => {

@@ -422,8 +422,12 @@ settings.mode ??= 'carrera';
 settings.laps ??= 3;
 settings.driftMode ??= 'mantener';
 input.driftMode = settings.driftMode;
+// Tarjetas de piloto/circuito PRIMERO (antes que cualquier cableado de ajustes)
+ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
+ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
 const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
   const wrap = document.getElementById(wrapId);
+  if (!wrap) return; // tolerante: un HTML viejo no debe vaciar el menú
   const btns = [...wrap.querySelectorAll('button')];
   const paint = () => btns.forEach((b) => b.classList.toggle('active', conv(b.dataset[attr]) === settings[key]));
   paint();
@@ -463,8 +467,6 @@ vibeEl.addEventListener('change', (e) => { settings.vibe = e.target.checked; sav
 fovEl.addEventListener('input', (e) => { settings.fov = +e.target.value; saveSettings(); });
 sensEl.addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); input.steerRate = settings.sens; });
 input.steerRate = settings.sens ?? 11;
-ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
-ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
 
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { });
