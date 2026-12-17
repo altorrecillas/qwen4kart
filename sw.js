@@ -1,6 +1,6 @@
 // Service Worker: precache del shell + cache-first para assets;
 // la NAVEGACIÓN va red-primero para que el HTML nunca quede mezclado con JS viejo
-const VERSION = 'karts-gp-v1.10.0';
+const VERSION = 'karts-gp-v1.11.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -24,6 +24,16 @@ const PRECACHE = [
   './js/tracks-data.js',
   './assets/lib/three.module.js',
   './assets/addons/GLTFLoader.js',
+  './assets/addons/postprocessing/EffectComposer.js',
+  './assets/addons/postprocessing/RenderPass.js',
+  './assets/addons/postprocessing/ShaderPass.js',
+  './assets/addons/postprocessing/UnrealBloomPass.js',
+  './assets/addons/postprocessing/OutputPass.js',
+  './assets/addons/postprocessing/Pass.js',
+  './assets/addons/postprocessing/MaskPass.js',
+  './assets/addons/shaders/CopyShader.js',
+  './assets/addons/shaders/LuminosityHighPassShader.js',
+  './assets/addons/shaders/OutputShader.js',
   './assets/utils/BufferGeometryUtils.js',
   './assets/models/tree.glb',
   './assets/models/rock.glb',

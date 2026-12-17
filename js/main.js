@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createTrack } from './track.js';
 import { createSky } from './sky.js';
 import { ROSTER, TRACKS } from './tracks-data.js';
@@ -78,6 +83,44 @@ sun.shadow.camera.left = -Q.shadowRange;
 sun.shadow.camera.right = Q.shadowRange;
 sun.shadow.camera.top = Q.shadowRange;
 sun.shadow.camera.bottom = -Q.shadowRange;
+
+// ---------- Post-proceso (tier alto/medio): bloom + gradación ----------
+// Bloom sutil para sol, llamas de turbo y pilotos; gradación con viñeta y saturación.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.30 }, uSat: { value: 1.12 } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float uVig;
+    uniform float uSat;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      float d = distance(vUv, vec2(0.5));
+      c.rgb *= 1.0 - smoothstep(0.42, 0.86, d) * uVig;
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, uSat);
+      gl_FragColor = c;
+    }`,
+};
+let composer = null, bloomPass = null;
+const BLOOM_BASE = 0.34;
+if (Q.tier !== 'low') {
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    if (Q.tier === 'high') {
+      // Bloom solo en tier de referencia: los tier medio (Intel/iGPU) no pagan mips extra
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), BLOOM_BASE, 0.5, 0.85);
+      composer.addPass(bloomPass);
+    }
+    composer.addPass(new ShaderPass(GradeShader));
+    composer.addPass(new OutputPass());
+  } catch { composer = null; bloomPass = null; }
+}
+const renderFrame = () => { if (composer) composer.render(); else renderer.render(scene, camera); };
 sun.shadow.camera.far = 420;
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
@@ -966,7 +1009,7 @@ function animate() {
   governor.update(rawDt * 1000, performance.now());
 
   if (paused) {
-    renderer.render(scene, camera);
+    renderFrame();
     return;
   }
 
@@ -1000,13 +1043,19 @@ function animate() {
   }
 
   updateCamera(dt);
-  renderer.render(scene, camera);
+  // El bloom respira con el turbo: golpe de luz al acelerar
+  if (bloomPass) {
+    const target = BLOOM_BASE + (player.boostTimer > 0 ? 0.28 : 0) + (player.spinTimer > 0 ? 0.1 : 0);
+    bloomPass.strength += (target - bloomPass.strength) * Math.min(1, dt * 5);
+  }
+  renderFrame();
 }
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (composer) composer.setSize(innerWidth, innerHeight);
   governor.setCap(pixelRatioCap());
 });
 

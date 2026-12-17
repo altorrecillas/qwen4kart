@@ -4,6 +4,20 @@ import { nearest } from './track.js';
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 
+// Resplandor radial blanco (se tiñe por material): pilotos traseros
+const KART_GLOW = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,255,255,1)');
+  rg.addColorStop(0.4, 'rgba(255,255,255,.45)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
 // Sombra de contacto ( Mancha de suelo que ancla el kart al piso )
 let blobTex = null;
 function getBlobTex() {
@@ -176,6 +190,18 @@ export class Kart {
     this.shieldMesh.visible = false;
     this.parts.body.add(this.shieldMesh);
     this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
+    // Pilotos traseros: resplandor rojo que sube al frenar o derrapar (el bloom lo recoge)
+    this.tailGlow = [];
+    for (const sx of [-0.55, 0.55]) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: KART_GLOW, color: 0xff3030, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0.22,
+      }));
+      s.scale.setScalar(0.8);
+      s.position.set(sx, 0.66, -1.42);
+      this.parts.body.add(s);
+      this.tailGlow.push(s);
+    }
     this.pos = new THREE.Vector3();
     this.heading = 0;
     this.speed = 0;
@@ -391,6 +417,13 @@ export class Kart {
     if (p.flame.visible) {
       const k = 0.8 + Math.random() * 0.5;
       p.flame.scale.set(k, k, k);
+    }
+    // Pilotos traseros: encendidos al frenar o derrapar, pulso suave en derrape
+    const tailOn = inp.throttle < -0.1 || this.drifting;
+    for (const s of this.tailGlow) {
+      const target = tailOn ? (this.drifting ? 0.95 : 0.8) : 0.22;
+      s.material.opacity += (target - s.material.opacity) * Math.min(1, 10 * dt);
+      s.scale.setScalar(0.8 + (tailOn && this.drifting ? Math.sin(this.wheelSpin * 2) * 0.12 : 0));
     }
   }
 

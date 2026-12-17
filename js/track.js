@@ -512,6 +512,107 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     for (const off of [-8, 0, 8]) obstacles.push({ x: sx + hx * off, z: sz + hz * off, r: 5.5 });
   }
 
+  // ---- Vida del circuito: vallas, neumáticos, comisarios, pylones y parrilla ----
+  const SPONSORS = ['KARTS GP', 'GARRAF', 'MONTMELÓ', 'TURBO MAX', 'GP ESPAÑA', 'ALTORRECILLAS'];
+  const boardMats = SPONSORS.map((s) => new THREE.MeshLambertMaterial({ map: bannerTexture(s), side: THREE.DoubleSide }));
+  const boardGeo = new THREE.PlaneGeometry(6, 1.15);
+  const postGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.8, 5);
+  const boardPostMat = new THREE.MeshLambertMaterial({ color: 0x3a4150 });
+  for (let k = 0; k < 14; k++) {
+    const i = Math.floor(((k + 0.5) / 14) * N);
+    const side = k % 2 ? 1 : -1;
+    const p = pts[i], n = nrm[i];
+    const bx = p.x + n.x * side * (HALF + 2.5), bz = p.z + n.z * side * (HALF + 2.5);
+    const board = new THREE.Mesh(boardGeo, boardMats[k % boardMats.length]);
+    board.position.set(bx, 0.85, bz);
+    board.rotation.y = headingOf({ x: -side * n.x, z: -side * n.z });
+    group.add(board);
+    for (const off of [-2.6, 2.6]) {
+      const post = new THREE.Mesh(postGeo, boardPostMat);
+      post.position.set(bx + tan[i].x * off, 0.4, bz + tan[i].z * off);
+      group.add(post);
+    }
+  }
+  // Muro de neumáticos en el exterior de las curvas más cerradas
+  const tireGeo = new THREE.TorusGeometry(0.52, 0.24, 7, 12);
+  const tireMat = new THREE.MeshLambertMaterial({ color: 0x23262c });
+  const tireMatW = new THREE.MeshLambertMaterial({ color: 0xd8d8d2 });
+  let lastCorner = -1e9;
+  const cornerIdx = [];
+  for (let i = 0; i < N; i++) {
+    if (Math.abs(curv[i]) < 0.02) continue;
+    if (i - lastCorner < N / 9) continue;
+    cornerIdx.push(i); lastCorner = i;
+    if (cornerIdx.length >= 7) break;
+  }
+  for (const i of cornerIdx) {
+    const side = -Math.sign(curv[i]) || 1;
+    const p = pts[i], n = nrm[i];
+    const cx = p.x + n.x * side * (HALF + 2.2), cz = p.z + n.z * side * (HALF + 2.2);
+    for (let layer = 0; layer < 2; layer++) {
+      for (let t = 0; t < 4; t++) {
+        const tire = new THREE.Mesh(tireGeo, (i + t) % 5 === 0 ? tireMatW : tireMat);
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(cx + tan[i].x * (t - 1.5) * 1.05, 0.26 + layer * 0.46, cz + tan[i].z * (t - 1.5) * 1.05);
+        group.add(tire);
+      }
+    }
+    obstacles.push({ x: cx, z: cz, r: 2.4 });
+  }
+  // Comisarios con bandera amarilla en tres puntos
+  for (const f of [0.2, 0.55, 0.88]) {
+    const i = Math.floor(f * N);
+    const side = f > 0.5 ? -1 : 1;
+    const p = pts[i], n = nrm[i];
+    const m = makeFlag(0xffd54d);
+    m.scale.setScalar(0.55);
+    m.position.set(p.x + n.x * side * (HALF + 3.4), 0, p.z + n.z * side * (HALF + 3.4));
+    group.add(m);
+  }
+  // Pylones de iluminación en las esquinas del mapa (lámparas emisivas: las pilla el bloom)
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  for (const [lx, lz] of [[285, 150], [-285, 150], [285, -150], [-285, -150]]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 26, 8), new THREE.MeshLambertMaterial({ color: 0x4a5261 }));
+    pole.position.set(lx, 13, lz);
+    group.add(pole);
+    const head = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(7, 2, 0.6), new THREE.MeshLambertMaterial({ color: 0x2b3140 }));
+    head.add(frame);
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+      const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), lampMat);
+      lamp.position.set(-2.6 + c * 1.75, 0.5 - r * 1.0, 0.35);
+      head.add(lamp);
+    }
+    head.position.set(lx, 26, lz);
+    head.rotation.y = headingOf({ x: -lx, z: -lz });
+    group.add(head);
+  }
+  // Parrilla de salida pintada en el asfalto (detrás de la línea, como placeGrid)
+  {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(240,240,240,.9)';
+    g.lineWidth = 6;
+    for (let s = 0; s < 4; s++) {
+      const x = 18 + (s % 2) * 118, y = 14 + s * 58;
+      g.strokeRect(x, y, 104, 44);
+      g.fillStyle = 'rgba(240,240,240,.85)';
+      g.font = 'bold 30px system-ui, sans-serif';
+      g.fillText(String(s + 1), x + 44, y + 33);
+    }
+    const gt = new THREE.CanvasTexture(c);
+    gt.colorSpace = THREE.SRGBColorSpace;
+    const grid = new THREE.Mesh(
+      new THREE.PlaneGeometry(11, 19),
+      new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false })
+    );
+    grid.rotation.x = -Math.PI / 2;
+    grid.rotation.z = headingOf(tan[0]);
+    grid.position.set(pts[0].x - tan[0].x * 16, 0.035, pts[0].z - tan[0].z * 16);
+    group.add(grid);
+  }
+
   // ---- Decoración: árboles y rocas (con hueco alrededor de la pista) ----
   const clearOfTrack = (x, z, margin) => {
     for (let i = 0; i < N; i++) {
