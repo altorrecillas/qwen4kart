@@ -244,13 +244,13 @@ select, input { font: inherit; }
   border-color: #ff3b2e; box-shadow: 0 0 28px rgba(255, 59, 46, .55); transform: scale(.93);
 }
 .tc-mano {
-  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: calc(var(--tbm) + var(--tb) * 1.06 + .8rem);
+  right: var(--tr); bottom: calc(var(--tbm) + var(--tb) * 1.75 + .8rem);
   width: calc(var(--tb) * .82); height: calc(var(--tb) * .82); border-radius: 50%;
   border-color: rgba(242, 179, 61, .8);
   background: linear-gradient(180deg, rgba(242, 179, 61, .30), rgba(242, 179, 61, .08));
 }
 .tc-item {
-  right: var(--tr); bottom: calc(var(--tbm) + var(--tb) * 1.75 + .8rem);
+  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: calc(var(--tbm) + var(--tb) * 1.06 + .8rem);
   width: calc(var(--tb) * 1.06); height: calc(var(--tb) * .62); flex-direction: row; gap: .35rem;
   border-color: rgba(178, 102, 255, .8);
   background: linear-gradient(180deg, rgba(178, 102, 255, .30), rgba(178, 102, 255, .08));

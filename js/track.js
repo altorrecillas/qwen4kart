@@ -47,12 +47,24 @@ function trackTexture(L) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#3a3f47'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1100; i++) {
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.09)';
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  // Asfalto procedural: grano por píxel + vetas + manchas + banda de goma
+  // (caucho oscuro de dos marcas de neumáticos sobre la trazada), estilo juego
+  const img = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const i = (y * 256 + x) * 4;
+      const grain = (Math.random() - 0.5) * 26;
+      const streak = Math.sin(x * 1.77) * 3 + Math.cos(x * 0.49) * 2;
+      const patch = Math.sin(x * Math.PI / 64) * Math.cos(y * Math.PI / 128) * 5;
+      const d1 = Math.abs(x - 96), d2 = Math.abs(x - 160);
+      const rubber = Math.max(Math.pow(Math.max(0, 1 - d1 / 26), 2), Math.pow(Math.max(0, 1 - d2 / 26), 2)) * 15;
+      const v = 62 + grain + streak + patch - rubber;
+      img.data[i] = v; img.data[i + 1] = v + 2; img.data[i + 2] = v + 5; img.data[i + 3] = 255;
+    }
   }
-  g.fillStyle = '#e8e8e8';
+  g.putImageData(img, 0, 0);
+  // Líneas blancas de borde y central discontinua amarilla
+  g.fillStyle = 'rgba(232,232,232,.92)';
   g.fillRect(7, 0, 6, 256);
   g.fillRect(243, 0, 6, 256);
   g.fillStyle = '#f6c945';
@@ -61,7 +73,7 @@ function trackTexture(L) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1, Math.max(1, Math.round(L / 14)));
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
