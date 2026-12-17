@@ -617,11 +617,24 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   // ---- Colinas lejanas y nubes ----
   const hillMat = new THREE.MeshLambertMaterial({ color: theme.hill ?? 0x3f7a46 });
   for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
-    const r = 280 + Math.random() * 60;
-    const h = 30 + Math.random() * 45;
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(35 + Math.random() * 40, h, 7), hillMat);
-    hill.position.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r);
+    // Colocación con hueco real: el cono (radio 35-75) nunca pisa la calzada
+    let hx = 0, hz = 0, hr = 0, hh = 0, ok = false;
+    for (let tries = 0; tries < 60 && !ok; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 280 + Math.random() * 60;
+      hr = 35 + Math.random() * 40;
+      hh = 30 + Math.random() * 45;
+      hx = Math.cos(a) * r; hz = Math.sin(a) * r;
+      ok = true;
+      const minD = hr + HALF + 14;
+      for (let j = 0; j < N; j++) {
+        const dx = hx - pts[j].x, dz = hz - pts[j].z;
+        if (dx * dx + dz * dz < minD * minD) { ok = false; break; }
+      }
+    }
+    if (!ok) continue;
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), hillMat);
+    hill.position.set(hx, hh / 2 - 2, hz);
     group.add(hill);
   }
   const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });

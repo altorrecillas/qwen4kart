@@ -168,6 +168,14 @@ export class Kart {
     this.isPlayer = isPlayer;
     this.name = name;
     this.parts = buildKartMesh(color, accent, lPlate);
+    // Anillo de escudo (visible al usar el objeto, se apaga al bloquear un golpe)
+    this.shieldMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(1.7, 0.07, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.65 }));
+    this.shieldMesh.rotation.x = Math.PI / 2;
+    this.shieldMesh.visible = false;
+    this.parts.body.add(this.shieldMesh);
+    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
     this.pos = new THREE.Vector3();
     this.heading = 0;
     this.speed = 0;
@@ -179,6 +187,7 @@ export class Kart {
     this.spinTimer = 0;
     this.spinAngle = 0;
     this.item = null;
+    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
     this.laps = 0;       // líneas de meta cruzadas
     this.prevS = 0;
     this._half = false;      // ha pasado por el punto medio (evita vueltas fantasma)
@@ -247,6 +256,7 @@ export class Kart {
     this.spinTimer = 0;
     this.spinAngle = 0;
     this.item = null;
+    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
     this.laps = 0;
     this.hint = hint;
     this.offTrack = false;
@@ -280,11 +290,17 @@ export class Kart {
 
       const boosting = this.boostTimer > 0;
       if (boosting) this.boostTimer -= dt;
+      if (this.slowT > 0) this.slowT -= dt;
+      // Triple turbo: encadena boosts al agotarse el actual
+      if (this.boostTimer <= 0 && this.tripleLeft > 0) {
+        this.tripleLeft--; this.boostTimer = 1.2; this.onEvent('miniTurbo', this);
+      }
 
       // Rebufo: menos resistencia y más empuje si vas pegado al kart de delante
       const draftB = this.inDraft ? 1.25 : 1;
-      const maxS = (this.offTrack ? 12 : 30) * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1);
-      if (inp.throttle > 0) this.speed += 20 * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle;
+      const slowF = this.slowT > 0 ? 0.62 : 1;   // rayo: motor y tope reducidos
+      const maxS = (this.offTrack ? 12 : 30) * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF;
+      if (inp.throttle > 0) this.speed += 20 * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
       else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * dt * -inp.throttle;
       this.speed -= this.speed * (this.offTrack ? 0.9 : 0.25) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, -9, maxS);
@@ -367,6 +383,7 @@ export class Kart {
     this._pitch += (pitchTarget - this._pitch) * Math.min(1, 6 * dt);
     p.body.rotation.x = this._pitch;
     p.body.position.y = this.boostTimer > 0 ? (Math.random() - 0.5) * 0.05 : 0;
+    p.body.scale.setScalar(this.slowT > 0 ? 0.8 : 1); // rayo: kart encogido
     // Cabeza: rebote suave al rodar
     p.head.position.y = this._headBaseY + Math.sin(this.wheelSpin * 0.7) * 0.02 * spd01;
 
@@ -378,6 +395,7 @@ export class Kart {
   }
 
   spinOut() {
+    if (this.shieldT > 0) { this.shieldT = 0; this.shieldMesh.visible = false; return false; }
     if (this.spinTimer > 0) return false;
     this.spinTimer = 1.15;
     this.speed *= 0.35;

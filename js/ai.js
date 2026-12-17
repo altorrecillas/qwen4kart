@@ -52,12 +52,24 @@ export class AIDriver {
     if (k.speed > limit + 2) throttle = this.brake;
     else if (k.speed > limit) throttle = 0.3;
 
-    // Uso de objetos
+    // Uso de objetos con criterio: defensivos si el jugador pega detrás,
+    // ofensivos si va delante, turbo en rectas
     this.itemTimer -= dt;
     let usedItem = false;
     if (k.item && this.itemTimer <= 0) {
-      this.itemTimer = this.itemCd[0] + Math.random() * (this.itemCd[1] - this.itemCd[0]);
-      usedItem = true;
+      const gapP = playerProgress - k._progress; // >0: el jugador va delante
+      let use = false;
+      if (k.item === 'escudo' || k.item === 'turbo3') use = true;
+      else if (k.item === 'rayo') use = gapP > -15 && gapP < 90;
+      else if (k.item === 'turbo') {
+        let mx = 0;
+        for (let j = 2; j < 28; j++) mx = Math.max(mx, track.limit[(i + j) % track.N]);
+        use = mx > 24 || gapP > 45;
+      } else use = gapP < -6 || Math.random() < 0.35; // banana: se suelta con alguien detrás
+      if (use) {
+        this.itemTimer = this.itemCd[0] + Math.random() * (this.itemCd[1] - this.itemCd[0]);
+        usedItem = true;
+      }
     }
 
     return { throttle, steer, drift: false, usedItem };

@@ -143,9 +143,26 @@ function removeBanana(b) {
 
 function useItem(kart) {
   if (!kart.item) return;
-  if (kart.item === 'turbo') {
+  const it = kart.item;
+  if (it === 'turbo') {
     kart.boostTimer = Math.max(kart.boostTimer, 1.7);
     if (kart.isPlayer) { audio.boost(); ui.toast('🚀 ¡TURBO!'); }
+  } else if (it === 'turbo3') {
+    kart.tripleLeft = 3;
+    kart.boostTimer = Math.max(kart.boostTimer, 1.2);
+    if (kart.isPlayer) { audio.boost(); ui.toast('🚀×3 ¡TRIPLE!'); }
+  } else if (it === 'rayo') {
+    for (const o of karts) {
+      if (o === kart || o.finished) continue;
+      if (o.shieldT > 0) { o.shieldT = 0; o.shieldMesh.visible = false; continue; }
+      o.slowT = 3.2;
+    }
+    audio.boost();
+    if (kart.isPlayer) ui.toast('⚡ ¡RAYO!');
+  } else if (it === 'escudo') {
+    kart.shieldT = 1; // se guarda hasta bloquear un golpe
+    kart.shieldMesh.visible = true;
+    if (kart.isPlayer) ui.toast('🛡️ ESCUDO');
   } else {
     spawnBanana(kart);
   }
@@ -647,7 +664,13 @@ function updateRace(dt) {
       if (kart.item || kart.finished) continue;
       const dx = kart.pos.x - box.x, dz = kart.pos.z - box.z;
       if (dx * dx + dz * dz < 3.4) {
-        kart.item = Math.random() < 0.55 ? 'turbo' : 'banana';
+        // Reparto por posición: los de delante defienden, los de detrás atacan
+        const ord = standings();
+        const f = karts.length > 1 ? ord.indexOf(kart) / (karts.length - 1) : 0;
+        const pool = f < 0.34 ? ['banana', 'escudo', 'turbo']
+          : f < 0.7 ? ['turbo', 'turbo3', 'banana']
+            : ['turbo3', 'rayo', 'turbo'];
+        kart.item = pool[(Math.random() * pool.length) | 0];
         box.taken = true;
         box.respawnAt = raceTime + 5;
         box.mesh.visible = false;
@@ -664,10 +687,12 @@ function updateRace(dt) {
       if (kart === b.owner || kart.finished || kart.spinTimer > 0) continue;
       const dx = kart.pos.x - b.x, dz = kart.pos.z - b.z;
       if (dx * dx + dz * dz < 2.6) {
-        kart.spinOut();
+        const spun = kart.spinOut();
         removeBanana(b);
-        if (kart.isPlayer) { audio.banana(); ui.toast('🍌 ¡Oh, no!'); }
-        else audio.thud();
+        if (kart.isPlayer) {
+          if (spun) { audio.banana(); ui.toast('🍌 ¡Oh, no!'); }
+          else ui.toast('🛡️ ¡Bloqueado!');
+        } else audio.thud();
         break;
       }
     }
@@ -932,6 +957,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, get state() { return state; } };
 
 animate();

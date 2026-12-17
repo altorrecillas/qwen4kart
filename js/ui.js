@@ -176,7 +176,7 @@ export class UI {
 
   item(name) {
     const slot = $('item-slot');
-    const icons = { turbo: '🚀', banana: '🍌' };
+    const icons = { turbo: '🚀', turbo3: '🚀×3', banana: '🍌', rayo: '⚡', escudo: '🛡️' };
     slot.textContent = icons[name] || '—';
     slot.classList.toggle('empty', !name);
     // En táctil el slot viejo está oculto: el indicador vive en el botón OBJETO
