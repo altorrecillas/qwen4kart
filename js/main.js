@@ -477,6 +477,8 @@ gltf.load('./assets/models/rock.glb', (g) => { glb.rock = g.scene; swapModels();
 gltf.load('./assets/models/person.glb', (g) => { glb.person = g.scene; swapModels(); }, undefined, () => { });
 // Arco de meta de Blender: sustituye la estructura procedural (banner/luces se quedan)
 gltf.load('./assets/models/arch.glb', (g) => track.useArch(g.scene), undefined, () => { });
+// Grada F1 de Blender: sustituye las banquinas procedurales (público se queda)
+gltf.load('./assets/models/stand.glb', (g) => track.useStand(g.scene), undefined, () => { });
 // Karts de Blender: sustituyen la malla procedural cuando cargan
 gltf.load('./assets/models/kart.glb', (g) => {
   for (const k of karts) {

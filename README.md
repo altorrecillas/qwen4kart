@@ -71,6 +71,7 @@ Los modelos GLB se generan con el script (requiere Blender en PATH):
 blender -b -P scripts/blender_assets.py
 blender -b -P scripts/blender_kart.py   # kart 3D (preview en /tmp/opencode/kart_preview.png)
 blender -b -P scripts/blender_arch.py   # arco de meta (arch.glb)
+blender -b -P scripts/blender_stand.py  # grada F1 (stand.glb)
 ```
 
 Exporta `tree.glb`, `rock.glb`, `person.glb` (el público de las gradas) y `kart.glb`

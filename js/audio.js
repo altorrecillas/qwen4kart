@@ -270,30 +270,36 @@ export class AudioFX {
     const set = (param, v) => param.setTargetAtTime(v, t, 0.07);
     const real = this._samples.garraf_carga && this._samples.garraf_retencion;
 
-    // Motor real: carga (acelerando) ⇄ retención (frenando), pitch según velocidad
-    const base = on ? (real ? 0.5 + speed01 * 0.45 : 0.32 + speed01 * 0.5) : 0;
-    const rate = 0.75 + speed01 * 1.15;
+    // ---- RPM suavizada: el motor tiene inercia (no salta con el jitter de la
+    // física). A tope sube en ~1 s hasta zona roja y baja más lento al soltar.
+    const w = Math.max(0, Math.min(1, throttle));
+    const target = on ? Math.min(1, Math.max(speed01, 0.16 + w * (0.34 + speed01 * 0.5))) : 0;
+    this._rpm = (this._rpm ?? 0) + (target - (this._rpm ?? 0)) * (target > (this._rpm ?? 0) ? 0.085 : 0.12);
+    const rpm = this._rpm;
+
+    // Motor real: samples a ritmo CONSTANTE (el bucle no se nota); la carga y la
+    // retención se cruzan solo por throttle, sin modular el pitch
     if (real) {
-      const w = Math.max(0, Math.min(1, throttle)); // 0..1 acelerando
+      const bed = 0.34;
       if (this.garraf_carga) {
-        set(this.garraf_carga.gain.gain, base * (0.1 + 0.9 * w));
-        set(this.garraf_carga.src.playbackRate, rate * (1 + 0.08 * w));
+        set(this.garraf_carga.gain.gain, on ? bed * (0.2 + 0.8 * w) * (0.35 + rpm * 0.65) : 0);
+        this.garraf_carga.src.playbackRate.setTargetAtTime(1, t, 0.25);
       }
       if (this.garraf_retencion) {
-        set(this.garraf_retencion.gain.gain, base * (0.1 + 0.9 * (1 - w)));
-        set(this.garraf_retencion.src.playbackRate, rate * 0.9);
+        set(this.garraf_retencion.gain.gain, on ? bed * (0.2 + 0.8 * (1 - w)) * (0.35 + rpm * 0.65) : 0);
+        this.garraf_retencion.src.playbackRate.setTargetAtTime(1, t, 0.25);
       }
     }
-    // Síntesis: refuerzo grave (baja volumen si hay samples reales)
-    set(this.engGain.gain, on ? (real ? 0.012 : 0.05) + speed01 * (real ? 0.02 : 0.075) : 0);
-    const f = 42 + speed01 * 150 + (boosting ? 32 : 0);
+    // Síntesis: reves continuas guiadas por el RPM suavizado
+    set(this.engGain.gain, on ? (real ? 0.05 : 0.06) + rpm * (real ? 0.05 : 0.10) : 0);
+    const f = 46 + rpm * 195 + (boosting ? 30 : 0);
     set(this.engOsc.frequency, f);
     set(this.engOsc2.frequency, f * 1.007);
     set(this.engSub.frequency, f * 0.5 + 2);
-    set(this.engFilter.frequency, 250 + speed01 * 2600);
-    set(this.engNoiseGain.gain, on ? 0.008 + speed01 * 0.03 : 0);
-    set(this.engNoiseFilter.frequency, 350 + speed01 * 700);
-    set(this.lfoGain.gain, 3 + speed01 * 8);
+    set(this.engFilter.frequency, 300 + rpm * 2600);
+    set(this.engNoiseGain.gain, on ? 0.008 + rpm * 0.03 : 0);
+    set(this.engNoiseFilter.frequency, 350 + rpm * 700);
+    set(this.lfoGain.gain, 3 + rpm * 8);
     set(this.windGain.gain, on ? speed01 * 0.05 : 0);
     set(this.windFilter.frequency, 300 + speed01 * 900);
     // Derrape real si hay FLAC

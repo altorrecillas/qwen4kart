@@ -405,10 +405,10 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const col = new THREE.Color();
     let n = 0;
     for (let r = 0; r < rows; r++) {
-      const topY = 1.6 + r * 1.5;
+      const topY = 0.55 * (r + 1);
       for (let i = 0; i < perRow; i++) {
-        const x = -10.5 + (21 / (perRow - 1)) * i + (Math.random() - 0.5) * 0.7;
-        const z = r * 2.6 + (Math.random() - 0.5) * 0.5;
+        const x = -11.5 + (23 / (perRow - 1)) * i + (Math.random() - 0.5) * 0.7;
+        const z = r * 1.05 + 0.55 + (Math.random() - 0.5) * 0.4;
         members.push({
           x, y: topY, z,
           phase: Math.random() * 6.28,
@@ -434,30 +434,35 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   const standSpots = [];
+  const standStructs = []; // estructuras sustituibles por el GLB de Blender
   for (const [si, side] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
     const stand = new THREE.Group();
+    const struct = new THREE.Group();
+    stand.add(struct);
+    standStructs.push(struct);
     standSpots.push(new THREE.Vector3(pts[si].x, 0, pts[si].z));
-    for (let r = 0; r < 3; r++) {
-      const h = 1.6 + r * 1.5;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(26, h, 2.6), stepMat);
-      step.position.set(0, h / 2, r * 2.6);
+    // fallback procedural (mismo diseño que stand.glb: 8 filas de 0.55×1.05)
+    for (let r = 0; r < 8; r++) {
+      const h = 0.55 * (r + 1);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(26, h, 1.05), stepMat);
+      step.position.set(0, h / 2, r * 1.05 + 0.525);
       step.castShadow = true;
-      stand.add(step);
+      struct.add(step);
     }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(27, 0.5, 9.5), roofMat);
-    roof.position.set(0, 7.3, 2.6);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(27.6, 0.25, 11.8), roofMat);
+    roof.position.set(0, 7.15, 4.3);
     roof.castShadow = true;
-    stand.add(roof);
-    for (const [cx, cz] of [[-12.6, -1.6], [12.6, -1.6], [-12.6, 6.8], [12.6, 6.8]]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 7.3, 6), postMat);
-      post.position.set(cx, 3.65, cz);
-      stand.add(post);
+    struct.add(roof);
+    for (const [cx, cz] of [[-9.5, 9.8], [9.5, 9.8]]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 7.4, 8), postMat);
+      post.position.set(cx, 3.7, cz);
+      struct.add(post);
     }
-    // Banderas en las esquinas delanteras
-    const f1 = makeFlag(0xef4444); f1.position.set(-13.8, 0, 7.6);
-    const f2 = makeFlag(0xffd54d); f2.position.set(13.8, 0, 7.6); f2.rotation.y = Math.PI;
+    // Banderas en las esquinas traseras
+    const f1 = makeFlag(0xef4444); f1.position.set(-13.8, 0, 9.6);
+    const f2 = makeFlag(0xffd54d); f2.position.set(13.8, 0, 9.6); f2.rotation.y = Math.PI;
     stand.add(f1, f2);
-    buildCrowd(stand, 3, quality === 'low' ? 8 : 12);
+    buildCrowd(stand, 8, quality === 'low' ? 12 : 18);
 
     const p = pts[si], n = nrm[si];
     const sx = p.x + n.x * side * (HALF + 11);
@@ -706,9 +711,19 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     archStruct.add(c);
   }
 
+  // Sustituye las gradas procedurales por el GLB de Blender (público y
+  // banderas se quedan; el GLB trae banquinas, roof y estructura)
+  function useStand(model) {
+    if (!model) return;
+    for (const struct of standStructs) {
+      struct.clear();
+      struct.add(model.clone(true));
+    }
+  }
+
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
-    applyModels, useArch, updateDecor, setStartLights, headingOf,
+    applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
     // 0..1 según cercanía a una grada (para el murmullo del público)
     crowdNear(pos) {
       let m = 0;
