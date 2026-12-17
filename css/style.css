@@ -307,7 +307,8 @@ select, input { font: inherit; }
   border-color: #3ddc84; box-shadow: 0 0 28px rgba(61, 220, 132, .55); transform: scale(.95);
 }
 .tc-freno {
-  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: var(--tbm);
+  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem + var(--tb) + .9rem);
+  bottom: var(--tbm);
   width: calc(var(--tb) * 1.06); height: calc(var(--tb) * 1.06); border-radius: 50%;
   border: 2.5px solid rgba(255, 59, 46, .85);
   background: linear-gradient(180deg, rgba(255, 59, 46, .32), rgba(255, 59, 46, .10));
@@ -317,8 +318,9 @@ select, input { font: inherit; }
   background: linear-gradient(180deg, rgba(255, 59, 46, .68), rgba(255, 59, 46, .36));
   border-color: #ff3b2e; box-shadow: 0 0 28px rgba(255, 59, 46, .55); transform: scale(.93);
 }
+/* Derrape junto al acelerador: sueltas GAS y pulsas DERRAPE con el mismo pulgar */
 .tc-mano {
-  left: var(--tl); bottom: var(--tbm);
+  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: var(--tbm);
   width: var(--tb); height: var(--tb); border-radius: 50%;
   border-color: rgba(242, 179, 61, .8);
   background: linear-gradient(180deg, rgba(242, 179, 61, .30), rgba(242, 179, 61, .08));
