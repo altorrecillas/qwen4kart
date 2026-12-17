@@ -73,6 +73,10 @@ button:active { transform: scale(.95); }
   transition: border-color .12s, color .12s, box-shadow .12s;
 }
 .drv:hover, .chips button:hover { border-color: rgba(255,213,77,.5); }
+.drv { flex-direction: column; align-items: flex-start; gap: 5px; border-radius: 14px; padding: 8px 13px; }
+.drv-top { display: inline-flex; align-items: center; gap: 8px; }
+.drv-stats { display: flex; flex-direction: column; gap: 2px; width: 62px; }
+.drv-stats i { display: block; height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,213,77,.55), #ffd54d); }
 .drv.active, .chips button.active {
   border-color: #ffd54d; color: #ffd54d;
   box-shadow: 0 0 0 1px #ffd54d inset, 0 4px 16px rgba(255,213,77,.2);

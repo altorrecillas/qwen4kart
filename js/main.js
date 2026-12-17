@@ -156,7 +156,7 @@ ui.setTrack(track);
 const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200) : null;
 
 const karts = ROSTER.map((r, i) => {
-  const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name);
+  const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
   kart.colorCss = '#' + r.body.toString(16).padStart(6, '0');
   kart.bindTrack(track);
   scene.add(kart.parts.group);
@@ -405,7 +405,11 @@ function startRace() {
     try {
       const saved = localStorage.getItem('karts-copa');
       copa = saved ? Copa.load(saved) : new Copa(names, { laps: LAPS, pruebas: 3 });
-      if (copa.isOver()) { localStorage.removeItem('karts-copa'); copa = new Copa(names, { laps: LAPS, pruebas: 3 }); }
+      // Copa guardada de otra versión (p. ej. 4 pilotos): descartar si no cuadra el roster
+      if (copa.isOver() || copa.pilots.length !== karts.length) {
+        try { localStorage.removeItem('karts-copa'); } catch { /* sin almacenamiento */ }
+        copa = new Copa(names, { laps: LAPS, pruebas: 3 });
+      }
     } catch { copa = new Copa(names, { laps: LAPS, pruebas: 3 }); }
   } else copa = null;
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
@@ -967,7 +971,9 @@ function updateRace(dt) {
       // Extras del modo: clasificación de copa o puntuación de derrape
       let extraHtml = '';
       if (mode === 'copa' && copa) {
-        for (const k of order) copa.record(karts.indexOf(k) + 1);
+        try { for (const k of order) copa.record(karts.indexOf(k) + 1); } catch { copa = null; }
+      }
+      if (mode === 'copa' && copa) {
         try {
           if (copa.isOver()) localStorage.removeItem('karts-copa');
           else localStorage.setItem('karts-copa', copa.serial());
@@ -975,6 +981,15 @@ function updateRace(dt) {
         const rows = copa.standings().map((s, i) =>
           `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="drv">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
         extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ` · prueba ${copa.pruebasJugadas + 1}/${copa.pruebas}: ${TRACKS[(TRACK_INDEX + 1) % TRACKS.length].name}`}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
+      }
+      if (mode === 'elim' && elim && !elim.isOver()) {
+        // Con 8 pilotos y max 5 vueltas puede que quede mas de un vivo al
+        // terminar el jugador: gana el que mas ha progresado
+        const vivos = karts.filter((k) => !k.finished);
+        if (vivos.length) {
+          const w = vivos.reduce((a, b) => (a._progress > b._progress ? a : b));
+          extraHtml = `<div class="copa-head">🏆 ${w.name} gana la eliminatoria</div>`;
+        }
       }
       if (mode === 'derrape' && driftPts) {
         const st = driftPts.state();

@@ -46,8 +46,9 @@ export class AIDriver {
     // Goma elástica asimétrica: catch-up al jugador / se frena si va demasiado delante
     const gap = (playerProgress - k._progress) / 100;
     const band = THREE.MathUtils.clamp(gap, -this.dn, this.up);
-    // El grip del clima (lluvia 0.72) baja la velocidad admisible en curva
-    limit *= (1 + band) * this.skill * (k.grip ?? 1);
+    // El grip del clima (lluvia 0.72) y las stats del piloto (agarre) bajan
+    // la velocidad admisible en curva, alineando el limite con la fisica real
+    limit *= (1 + band) * this.skill * (k.grip ?? 1) * (k.stats?.grip ?? 1);
 
     let throttle = 1;
     if (k.speed > limit + 2) throttle = this.brake;

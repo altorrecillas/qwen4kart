@@ -111,10 +111,17 @@ export class UI {
   buildDrivers(roster, activeIdx, cb) {
     const box = this.el('driver-select');
     box.innerHTML = '';
+    // Stats del piloto como mini-barras (velocidad, aceleracion, agarre)
     roster.forEach((r, i) => {
       const b = document.createElement('button');
       b.className = 'drv';
-      b.innerHTML = `<span class="drv-ico" style="--c:#${r.body.toString(16).padStart(6, '0')}"></span><span>${r.name}</span>`;
+      const s = r.stats ?? {};
+      const num = (v) => (Number.isFinite(v) ? v : 1);
+      const bar = (v) => Math.max(12, Math.min(100, Math.round(((num(v) - 0.9) / 0.16) * 100)));
+      b.innerHTML = `<span class="drv-top"><span class="drv-ico" style="--c:#${r.body.toString(16).padStart(6, '0')}"></span><span>${r.name}</span></span>`
+        + `<span class="drv-stats"><i style="width:${bar(s.speed)}%" title="Velocidad"></i>`
+        + `<i style="width:${bar(s.acc)}%" title="Aceleración"></i>`
+        + `<i style="width:${bar(s.grip)}%" title="Agarre"></i></span>`;
       b.addEventListener('click', () => cb(i));
       box.appendChild(b);
     });

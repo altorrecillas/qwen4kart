@@ -178,9 +178,16 @@ function makeLPlate() {
 }
 
 export class Kart {
-  constructor(color, isPlayer = false, accent = null, lPlate = false, name = '') {
+  constructor(color, isPlayer = false, accent = null, lPlate = false, name = '', stats = null) {
     this.isPlayer = isPlayer;
     this.name = name;
+    // Stats del piloto: velocidad punta / aceleracion / agarre en giro y freno
+    const st = stats ?? {};
+    this.stats = {
+      speed: Number.isFinite(st.speed) ? st.speed : 1,
+      acc: Number.isFinite(st.acc) ? st.acc : 1,
+      grip: Number.isFinite(st.grip) ? st.grip : 1,
+    };
     this.parts = buildKartMesh(color, accent, lPlate);
     // Anillo de escudo (visible al usar el objeto, se apaga al bloquear un golpe)
     this.shieldMesh = new THREE.Mesh(
@@ -345,9 +352,9 @@ export class Kart {
       // Rebufo: menos resistencia y más empuje si vas pegado al kart de delante
       const draftB = this.inDraft ? 1.25 : 1;
       const slowF = this.slowT > 0 ? 0.62 : 1;   // rayo: motor y tope reducidos
-      const maxS = (this.offTrack ? 12 : 30) * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF;
-      if (inp.throttle > 0) this.speed += 20 * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
-      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * this.grip * dt * -inp.throttle;
+      const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF;
+      if (inp.throttle > 0) this.speed += 20 * this.stats.acc * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
+      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * this.grip * this.stats.grip * dt * -inp.throttle;
       this.speed -= this.speed * (this.offTrack ? 0.9 : 0.25) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, -9, maxS);
 
@@ -365,7 +372,7 @@ export class Kart {
         this.charge = 0;
       }
 
-      const turn = this.steer * 2.15 * this.grip *
+      const turn = this.steer * 2.15 * this.grip * this.stats.grip *
         THREE.MathUtils.clamp(Math.abs(this.speed) / 9, 0, 1) *
         (this.drifting ? 1.5 : 1);
       this.heading += turn * dt * Math.sign(this.speed || 1);

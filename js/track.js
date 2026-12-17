@@ -594,29 +594,33 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     head.rotation.y = headingOf({ x: -lx, z: -lz });
     group.add(head);
   }
-  // Parrilla de salida pintada en el asfalto (detrás de la línea, como placeGrid)
+  // Parrilla de salida pintada en el asfalto. placeGrid usa indices de muestra
+  // (N-6-k*3, ~3 muestras = ~4.8 m, de ~9.5 a ~45.5 m detras de la meta):
+  // el decal cubre ese tramo en metros reales, filas near->far con el 1..8
   {
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
+    c.width = 256; c.height = 1024;
     const g = c.getContext('2d');
     g.strokeStyle = 'rgba(240,240,240,.9)';
-    g.lineWidth = 6;
-    for (let s = 0; s < 4; s++) {
-      const x = 18 + (s % 2) * 118, y = 14 + s * 58;
-      g.strokeRect(x, y, 104, 44);
+    g.lineWidth = 5;
+    for (let s = 0; s < 8; s++) {
+      // fila s=0 (pole) abajo = near; pitch 118 px ~ 4.8 m a 24 px/m
+      // paridad espejada: el k par (lat +3.5) cae en la columna de la derecha
+      const x = s % 2 ? 48 : 178, y = 1024 - 60 - s * 118 - 44;
+      g.strokeRect(x, y, 70, 44);
       g.fillStyle = 'rgba(240,240,240,.85)';
-      g.font = 'bold 30px system-ui, sans-serif';
-      g.fillText(String(s + 1), x + 44, y + 33);
+      g.font = 'bold 26px system-ui, sans-serif';
+      g.fillText(String(s + 1), x + 26, y + 31);
     }
     const gt = new THREE.CanvasTexture(c);
     gt.colorSpace = THREE.SRGBColorSpace;
     const grid = new THREE.Mesh(
-      new THREE.PlaneGeometry(11, 19),
+      new THREE.PlaneGeometry(11, 42),
       new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false })
     );
     grid.rotation.x = -Math.PI / 2;
     grid.rotation.z = headingOf(tan[0]);
-    grid.position.set(pts[0].x - tan[0].x * 16, 0.035, pts[0].z - tan[0].z * 16);
+    grid.position.set(pts[0].x - tan[0].x * 27, 0.035, pts[0].z - tan[0].z * 27);
     group.add(grid);
   }
 
