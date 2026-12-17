@@ -534,7 +534,15 @@ for (const kart of karts) {
       ghostT = 0;
       if (mode === 'elim') eliminationRound();
       if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
-      else if (record) ui.toast(`🏆 ¡RÉCORD! ${formatTime(lt)}${medalTxt}`);
+      else if (record) {
+        ui.toast(`🏆 ¡RÉCORD! ${formatTime(lt)}${medalTxt}`);
+        if (kart.isPlayer) {
+          if (settings.vibe !== false) navigator.vibrate?.([60, 40, 90]);
+          // Chispas doradas en el kart para celebrar sin tapar la pista
+          if (particles) particles.emit(kart.pos.x, 2.2, kart.pos.z, 26, 0xffd54d,
+            { spread: 3.5, up: 5, life: 0.8, grav: 9, jitter: 0.7 });
+        }
+      }
       else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)} · mejor ${formatTime(best)}`);
     }
     if (type === 'finish' && kart.isPlayer) { finishDelay = 1.4; audio.fanfare(); spawnConfetti(); }

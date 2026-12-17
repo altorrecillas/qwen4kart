@@ -136,11 +136,14 @@ export function lapLength(trackId) {
 // de cada circuito. Plata ≈ ritmo del mejor piloto de la IA; oro = superarlo
 // ~6% (vuelta casi perfecta); bronce = 14% holgado (buena conducción).
 // Clave = nombre del circuito (sobrevive a reordenaciones). Sin dato → L/VEL.
+// Referencia: vuelta limpia en contrarreloj con la mejor IA (skill 1.05),
+// medida con 2 vueltas. Oro = superarla ~3% (casi perfecto), plata ≈ su
+// ritmo, bronce = 18% holgado.
 const MEDALS = {
-  'Autodromo di Monza': { oro: 66.5, plata: 70.5, bronce: 80.5 },  // rectas largas, la más rápida
-  'Silverstone': { oro: 85, plata: 90, bronce: 103 },              // lluvia, agarre 0.72
-  'Spa-Francorchamps': { oro: 77, plata: 82, bronce: 93.5 },       // elevarda y ritmo alto, atardecer
-  'Circuit de Catalunya': { oro: 73.5, plata: 78, bronce: 89 },    // nocturno, curvas lentas
+  'Autodromo di Monza': { oro: 46, plata: 48.5, bronce: 55.5 },    // rectas largas, la más rápida
+  'Silverstone': { oro: 58.5, plata: 62, bronce: 71 },             // lluvia, agarre 0.72
+  'Spa-Francorchamps': { oro: 52.3, plata: 55.5, bronce: 63.5 },   // elevarda, atardecer
+  'Circuit de Catalunya': { oro: 51, plata: 54.2, bronce: 62 },    // nocturno, curvas lentas
 };
 
 // Tiempos de referencia en segundos: calibration por circuito o estimación
