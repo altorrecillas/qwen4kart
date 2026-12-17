@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 
 // Piloto IA: sigue la línea de carrera con anticipación según la velocidad,
-// frena antes de curvas y tiene un poco de "goma elástico" para que la carrera sea reñida.
+// frena antes de curvas y tiene "goma elástico" regulable por dificultad.
+// opts: { skill, up, dn, wander, brake, itemCd:[min,max] }
 export class AIDriver {
-  constructor(kart, seed = Math.random() * 100, skill = 1) {
+  constructor(kart, seed = Math.random() * 100, skill = 1, opts = null) {
     this.kart = kart;
     this.seed = seed;
     this.skill = skill;
-    this.bandMul = 1;      // fuerza de la goma elástica (según dificultad)
-    this.itemTimer = 1 + Math.random() * 2;
+    const o = opts || {};
+    this.up = o.up ?? 0.16;        // acelerón cuando el jugador va delante (catch-up)
+    this.dn = o.dn ?? 0.10;        // frenón cuando la IA va delante (catch-down)
+    this.wander = o.wander ?? 2.2; // desvío de línea en metros (0 = línea óptima)
+    this.brake = o.brake ?? -0.5;  // freno al pasarse del límite
+    this.itemCd = o.itemCd ?? [1.5, 4];
+    this.itemTimer = this.itemCd[0] + Math.random() * (this.itemCd[1] - this.itemCd[0]);
   }
 
   update(dt, track, playerProgress, now) {
@@ -19,7 +25,7 @@ export class AIDriver {
     const la = THREE.MathUtils.clamp(Math.round(Math.abs(k.speed) * 1.1), 7, 26);
     const ti = (i + la) % track.N;
     const target = track.pts[ti];
-    const wander = Math.sin(now * 0.6 + this.seed) * 2.2;
+    const wander = Math.sin(now * 0.6 + this.seed) * this.wander;
     const n = track.nrm[ti];
     const tx = target.x + n.x * wander;
     const tz = target.z + n.z * wander;
@@ -37,20 +43,20 @@ export class AIDriver {
       if (lim < limit) limit = lim;
     }
 
-    // Goma elástica: si va muy lejos del jugador, se ajusta (según dificultad)
+    // Goma elástica asimétrica: catch-up al jugador / se frena si va demasiado delante
     const gap = (playerProgress - k._progress) / 100;
-    const band = THREE.MathUtils.clamp(gap, -0.12 * this.bandMul, 0.22 * this.bandMul);
+    const band = THREE.MathUtils.clamp(gap, -this.dn, this.up);
     limit *= (1 + band) * this.skill;
 
     let throttle = 1;
-    if (k.speed > limit + 2) throttle = -0.5;
+    if (k.speed > limit + 2) throttle = this.brake;
     else if (k.speed > limit) throttle = 0.3;
 
     // Uso de objetos
     this.itemTimer -= dt;
     let usedItem = false;
     if (k.item && this.itemTimer <= 0) {
-      this.itemTimer = 1.5 + Math.random() * 2.5;
+      this.itemTimer = this.itemCd[0] + Math.random() * (this.itemCd[1] - this.itemCd[0]);
       usedItem = true;
     }
 

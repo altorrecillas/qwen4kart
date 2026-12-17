@@ -94,20 +94,23 @@ const karts = ROSTER.map((r, i) => {
   return kart;
 });
 const driverMap = new Map();
-// Dificultad: escala el skill de la IA y la fuerza de su goma elástica
+// Dificultad: skill de la IA, goma elástica asimétrica (catch-up/catch-down),
+// precisión de línea, agresividad de frenada y frecuencia de objetos
 const DIFF = {
-  facil: { skill: 0.86, band: 0.6 },
-  normal: { skill: 1.0, band: 1.0 },
-  dificil: { skill: 1.07, band: 1.4 }
+  facil:   { skill: 0.80, up: 0.08, dn: 0.18, wander: 3.4, brake: -0.35, itemCd: [2.5, 5.5] },
+  normal:  { skill: 0.97, up: 0.15, dn: 0.10, wander: 2.2, brake: -0.55, itemCd: [1.5, 4.0] },
+  dificil: { skill: 1.10, up: 0.28, dn: 0.04, wander: 0.9, brake: -0.85, itemCd: [0.8, 2.2] }
 };
 const diff = DIFF[settings.difficulty] || DIFF.normal;
-karts.forEach((k, i) => {
-  const drv = new AIDriver(k, undefined, ROSTER[i].skill * diff.skill);
-  drv.bandMul = diff.band;
-  driverMap.set(k, drv);
-});
 let playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
 let player = karts[playerIdx];
+karts.forEach((k, i) => {
+  const drv = new AIDriver(k, undefined, ROSTER[i].skill * diff.skill, diff);
+  driverMap.set(k, drv);
+});
+// El piloto automático de pruebas (auto=1) usa un skill base FIJO: así las
+// pruebas miden la dificultad real de la IA, no una escala que se cancela
+driverMap.get(player).skill = ROSTER[playerIdx].skill;
 
 // ---------- Objetos (cajas) y bananas ----------
 const boxMat = new THREE.MeshLambertMaterial({ color: 0xffd54d, transparent: true, opacity: 0.85, emissive: 0x6b4d00 });
@@ -446,8 +449,10 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
   // Se aplica en caliente a la IA de la parrilla
   const d = DIFF[e.target.value] || DIFF.normal;
   driverMap.forEach((drv, k) => {
+    if (k === player) return; // el piloto base de pruebas no cambia
     drv.skill = ROSTER[karts.indexOf(k)].skill * d.skill;
-    drv.bandMul = d.band;
+    drv.up = d.up; drv.dn = d.dn; drv.wander = d.wander;
+    drv.brake = d.brake; drv.itemCd = d.itemCd;
   });
 });
 // Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
