@@ -414,6 +414,11 @@ function startRace() {
   } else copa = null;
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
+  // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
+  for (const k of karts) {
+    k.ttOut = mode === 'tt' && k !== player;
+    k.parts.group.visible = !k.ttOut;
+  }
   // Sectores: estado fresco y mejores guardadas del circuito
   sectorIdx = 0;
   sectorStart = 0;
@@ -433,7 +438,7 @@ function startRace() {
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
-  for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = true; box.popAt = -10; }
+  for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = mode !== 'tt'; box.popAt = -10; }
   placeGrid();
   raceTime = 0;
   countdown = 3.9;
@@ -445,7 +450,7 @@ function startRace() {
   ui.toRace();
   if (isTouch) ui.show('touch', true);
   ui.item(null);
-  const modeTxt = { carrera: '🏁 ¡Carrera!', copa: '🏆 Copa · prueba en curso', elim: '💀 ¡Eliminación! El último cae cada vuelta', derrape: '💨 ¡Encadena derrapes para puntos!' }[mode];
+  const modeTxt = { carrera: '🏁 ¡Carrera!', copa: '🏆 Copa · prueba en curso', elim: '💀 ¡Eliminación! El último cae cada vuelta', derrape: '💨 ¡Encadena derrapes para puntos!', tt: '⏱ Contrarreloj · bate a tu fantasma' }[mode];
   if (modeTxt) ui.toast(modeTxt);
   audio.init();
   audio.resume();
@@ -717,6 +722,14 @@ function updateRace(dt) {
     camMode = (camMode + 1) % 3;
     ui.toast(['📷 Cámara cerca', '📷 Cámara lejos', '📷 Cabina'][camMode]);
   }
+  // Re-centrado manual (tecla R / botón táctil ↺): siempre disponible, con cooldown
+  if (input.takeRespawn()) {
+    if (!player.finished && player.rescueCd <= 0 && player.respawnT <= 0) {
+      player.respawn();
+      player.rescueCd = 2.5;
+      ui.toast('↺ Re-centrado en pista');
+    }
+  }
 
   // Jugador (manual o IA en modo auto)
   let pinp;
@@ -729,12 +742,14 @@ function updateRace(dt) {
   }
   player.update(dt, pinp, false);
 
-  // Resto de la parrilla (IA)
-  for (const [kart, drv] of driverMap) {
-    if (kart === player) continue;
-    const out = drv.update(dt, track, player._progress, raceTime);
-    kart.update(dt, out, false);
-    if (out.usedItem) useItem(kart);
+  // Resto de la parrilla (IA): en contrarreloj nadie más corre
+  if (mode !== 'tt') {
+    for (const [kart, drv] of driverMap) {
+      if (kart === player) continue;
+      const out = drv.update(dt, track, player._progress, raceTime);
+      kart.update(dt, out, false);
+      if (out.usedItem) useItem(kart);
+    }
   }
   for (const kart of karts) kart._raceTime = raceTime;
   for (const kart of karts) kartFx(kart, dt);
@@ -796,6 +811,7 @@ function updateRace(dt) {
     const sc = pop >= 1 ? 1 : 0.35 + 0.65 * (1 - Math.pow(1 - pop, 3)) + Math.sin(pop * Math.PI) * 0.16;
     box.grp.scale.setScalar(sc);
     box.grp.position.y = 1.15 + Math.sin(raceTime * 2.2 + box.phase) * 0.16;
+    if (!box.grp.visible) continue;   // TT: cajas ocultas, nadie recoge
     for (const kart of karts) {
       if (kart.item || kart.finished) continue;
       const dx = kart.pos.x - box.x, dz = kart.pos.z - box.z;
@@ -850,9 +866,11 @@ function updateRace(dt) {
   if (player.inDraft && !player._wasDraft) ui.toast('💨 ¡REBUFO!');
   player._wasDraft = player.inDraft;
 
-  // Colisiones entre karts
+  // Colisiones entre karts (en TT el resto no corre: no colisiona)
   for (let i = 0; i < karts.length; i++) {
+    if (karts[i].ttOut) continue;
     for (let j = i + 1; j < karts.length; j++) {
+      if (karts[j].ttOut) continue;
       const a = karts[i], b = karts[j];
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
       const d2 = dx * dx + dz * dz;
@@ -886,29 +904,32 @@ function updateRace(dt) {
         kart.pos.x = ob.x + (dx / d) * rr;
         kart.pos.z = ob.z + (dz / d) * rr;
         kart.speed *= 0.45;
+        kart._obTouch = true; // para el rescate por atasco (re-centrado)
         if (kart.isPlayer && kart.hitCooldown <= 0) { audio.thud(); shakeT = 0.4; kart.hitCooldown = 0.4; }
       }
     }
   }
 
-  // Rescate si se quedan atascados fuera de la pista
+  // Re-centrado automático: ~1.6 s lento y atrapado (pegado a un obstáculo
+  // estático o fuera de pista) → reaparece suave en el punto más cercano de la
+  // pista con pop-in. Cooldown de 2.5 s entre recuperaciones
   for (const kart of karts) {
     if (kart.finished) continue;
-    if (kart.offTrack && Math.abs(kart.speed) < 2) kart.stuckTimer += dt;
+    kart.rescueCd = Math.max(0, kart.rescueCd - dt);
+    const trapped = kart.offTrack || kart._obTouch;
+    if (trapped && Math.abs(kart.speed) < 1.5 && kart.spinTimer <= 0 && kart.respawnT <= 0) kart.stuckTimer += dt;
     else kart.stuckTimer = 0;
-    if (kart.stuckTimer > 2.5) {
-      const i = kart.hint;
-      kart.pos.set(track.pts[i].x, 0, track.pts[i].z);
-      kart.heading = track.headingOf(track.tan[i]);
-      kart.speed = 0;
-      kart.latV = 0;
+    if (kart.stuckTimer > 1.6 && kart.rescueCd <= 0) {
+      kart.respawn();
       kart.stuckTimer = 0;
-      if (kart.isPlayer) ui.toast('↩ ¡De vuelta a la pista!');
+      kart.rescueCd = 2.5;
+      if (kart.isPlayer) ui.toast('↺ Re-centrado en pista');
     }
+    kart._obTouch = false;
   }
 
-  // HUD
-  const order = standings();
+  // HUD (en contrarreloj solo el jugador cuenta)
+  const order = standings().filter((k) => !k.ttOut);
   const pos = order.indexOf(player) + 1;
   if (prevPos > 0 && pos < prevPos) {
     const over = order.slice(pos - 1, prevPos - 1).map((k) => k.name);
@@ -916,7 +937,7 @@ function updateRace(dt) {
     if (names) ui.toast(`⚡ ¡Adelantado a ${names}!`);
   }
   prevPos = pos;
-  ui.pos(`${pos}º/${karts.length}`);
+  ui.pos(`${pos}º/${order.length}`);
   const lapTxt = `Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`;
   ui.lap(state === 'race' && !player.finished && raceTime > 1 ? `${lapTxt} · ${formatTime(raceTime - lapStart)}` : lapTxt);
   // Eliminación: avisar cuando el jugador es el último de la clasificación
@@ -945,7 +966,7 @@ function updateRace(dt) {
     player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0),
     player.boostTimer > 0);
   ui.standings(order);
-  ui.drawMinimap(karts, itemBoxes);
+  ui.drawMinimap(order, itemBoxes);
   audio.setEngine(true, Math.min(1, Math.abs(player.speed) / 30), player.drifting,
     player.boostTimer > 0, player.drifting ? Math.min(player.charge / 1.3, 1) : 0,
     player.spinTimer > 0 ? 0 : pinp.throttle);
@@ -966,7 +987,7 @@ function updateRace(dt) {
       audio.setEngine(false, 0, false, false);
       if (ghostMesh) ghostMesh.group.visible = false;
       if (isTouch) ui.show('touch', false);
-      addRace({ pos, laps: LAPS });
+      if (mode !== 'tt') addRace({ pos, laps: LAPS });  // TT no cuenta victorias de puesto
       const best = getBest(TRACK_INDEX);
       // Extras del modo: clasificación de copa o puntuación de derrape
       let extraHtml = '';
@@ -996,9 +1017,9 @@ function updateRace(dt) {
         extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="drv">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="drv">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
       }
       ui.showRaceResults({
-        posStr: `${pos}º`,
+        posStr: mode === 'tt' ? '⏱' : `${pos}º`,
         timeStr: formatTime(player.finishTime),
-        standings: order.map((k) => ({
+        standings: mode === 'tt' ? null : order.map((k) => ({
           name: k.name, colorCss: k.colorCss, isPlayer: k.isPlayer,
           finished: k.finished, timeStr: k.finished ? formatTime(k.finishTime) : null
         })),

@@ -38,6 +38,18 @@ export class UI {
     this.miniCtx = $('minimap').getContext('2d');
     this.miniPath = null;
     this.toastTimer = 0;
+    // Botón táctil de re-centrado (↺) junto a cámara/pausa. El index.html no se
+    // toca (lo edita el coordinador): el botón se crea aquí con las mismas
+    // clases (.tc .tc-mini) y se cablea en input.bindTouch (data-ctl="respawn")
+    const arr = $('touch')?.querySelector('.tc-arr');
+    if (arr && !arr.querySelector('[data-ctl="respawn"]')) {
+      const b = document.createElement('div');
+      b.className = 'tc tc-mini';
+      b.dataset.ctl = 'respawn';
+      b.setAttribute('aria-label', 'Re-centrar en pista');
+      b.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><polyline points="2 4 2 10 8 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15a9 9 0 1 0 2.1 -9.4L2 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      arr.prepend(b);
+    }
   }
 
   el(id) { return $(id); }
@@ -208,7 +220,8 @@ export class UI {
   _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '' }) {
     const pos = esc(posStr);
     const n = parseInt(String(posStr).replace(/\D/g, ''), 10);
-    const lema = n === 1 ? '¡Victoria!' : n === 2 ? 'Segundo puesto' : n === 3 ? 'Tercer puesto' : 'Carrera terminada';
+    const lema = posStr === '⏱' ? '⏱ Contrarreloj'
+      : n === 1 ? '¡Victoria!' : n === 2 ? 'Segundo puesto' : n === 3 ? 'Tercer puesto' : 'Carrera terminada';
     const filas = (standings || []).map((s, i) => {
       const t = s.finished ? esc(s.timeStr ?? '—') : '—';
       return `<tr class="${s.isPlayer ? 'me' : ''}">

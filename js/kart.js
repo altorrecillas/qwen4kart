@@ -245,6 +245,9 @@ export class Kart {
     this.finished = false;
     this.finishTime = 0;
     this.stuckTimer = 0;
+    this.rescueCd = 0;      // cooldown entre re-centrados (evita spam)
+    this.respawnT = 0;      // animación de pop-in del re-centrado
+    this._obTouch = false;  // contacto con obstáculo estático en este frame
     this.hitCooldown = 0;
     this.inDraft = false;   // rebufo activo (lo calcula main.js)
     this._wasDraft = false;
@@ -315,6 +318,9 @@ export class Kart {
     this.offTrack = false;
     this.finished = false;
     this.stuckTimer = 0;
+    this.rescueCd = 0;
+    this.respawnT = 0;
+    this._obTouch = false;
     this.inDraft = false;
     this._pitch = 0;
     this._prevSpeed = 0;
@@ -354,9 +360,11 @@ export class Kart {
       const slowF = this.slowT > 0 ? 0.62 : 1;   // rayo: motor y tope reducidos
       const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF;
       if (inp.throttle > 0) this.speed += 20 * this.stats.acc * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
-      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * this.grip * this.stats.grip * dt * -inp.throttle;
+      // Marcha atrás: aceleración suave (8) y tope -8 m/s; nada de "correr hacia
+      // atrás" al mantener el freno pulsado de más
+      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 8) * this.grip * this.stats.grip * dt * -inp.throttle;
       this.speed -= this.speed * (this.offTrack ? 0.9 : 0.25) * dt;
-      this.speed = THREE.MathUtils.clamp(this.speed, -9, maxS);
+      this.speed = THREE.MathUtils.clamp(this.speed, -8, maxS);
 
       // Derrape y carga de mini-turbo
       const wantDrift = inp.drift && Math.abs(this.steer) > 0.25 && this.speed > 9 && !this.offTrack;
@@ -375,7 +383,10 @@ export class Kart {
       const turn = this.steer * 2.15 * this.grip * this.stats.grip *
         THREE.MathUtils.clamp(Math.abs(this.speed) / 9, 0, 1) *
         (this.drifting ? 1.5 : 1);
-      this.heading += turn * dt * Math.sign(this.speed || 1);
+      // El giro NO se invierte en marcha atrás: la cámara sigue el vector de
+      // movimiento (el kart se ve de frente al retroceder), así que girar a la
+      // izquierda debe curvar a la izquierda EN PANTALLA en ambas marchas
+      this.heading += turn * dt;
     } else {
       this.speed = 0;
     }
@@ -421,6 +432,12 @@ export class Kart {
     const p = this.parts;
     p.group.position.copy(this.pos);
     p.group.rotation.y = this.heading + this.spinAngle + (this.drifting ? this.steer * 0.35 : 0);
+    // Pop-in del re-centrado: escala 0.35 → 1 en ~0.55 s (nada de salto brusco)
+    if (this.respawnT > 0) {
+      this.respawnT -= dt;
+      const k = 1 - Math.max(0, this.respawnT) / 0.55;
+      p.group.scale.setScalar(0.35 + 0.65 * k * (2 - k));
+    } else if (p.group.scale.x !== 1) p.group.scale.setScalar(1);
 
     this.wheelSpin += this.speed / 0.36 * dt;
     for (const w of p.wheels) w.rotation.x = this.wheelSpin;
@@ -463,5 +480,23 @@ export class Kart {
     this.spinTimer = 1.15;
     this.speed *= 0.35;
     return true;
+  }
+
+  // Re-centrado suave: reaparece en el punto más cercano de la pista (lat 0),
+  // rumbo hacia adelante y con pop-in breve. Lo usa el rescate automático
+  // (atorado en obstáculos) y el manual (tecla R / botón táctil ↺)
+  respawn() {
+    const track = this._track;
+    if (!track) return;
+    const n = nearest(track, this.pos, this.hint);
+    const i = n.i, p = track.pts[i], t = track.tan[i];
+    this.pos.set(p.x, 0, p.z);
+    this.heading = Math.atan2(t.x, t.z);
+    this.speed = 0; this.latV = 0; this.steer = 0;
+    this.drifting = false; this.charge = 0; this.boostTimer = 0;
+    this.spinTimer = 0; this.spinAngle = 0;
+    this.hint = i;
+    this.prevS = i / track.N * track.L; // evita vueltas fantasma al reaparecer
+    this.respawnT = 0.55;
   }
 }

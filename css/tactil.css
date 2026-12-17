@@ -37,7 +37,8 @@
   .tc-item:not(.has) span { display: none; }    /* solo el icono del regalo (con objeto, emoji) */
   .tc span { font-size: .52rem; }
   #minimap {
-    top: calc(env(safe-area-inset-top, 0px) + 10.5rem);
+    /* 15rem: deja libre la clasificación de 8 pilotos (acaba ~14.2rem) */
+    top: calc(env(safe-area-inset-top, 0px) + 15rem);
     left: calc(10px + env(safe-area-inset-left, 0px)); right: auto; bottom: auto;
     transform: none;
     width: 86px; height: 86px;

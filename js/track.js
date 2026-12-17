@@ -195,10 +195,37 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const cross = t1.x * t2.z - t1.z * t2.x;
     const dot = t1.x * t2.x + t1.z * t2.z;
     const ang = Math.atan2(Math.abs(cross), dot);
-    curv.push(ang);
+    // Con signo: + si la curva gira hacia -nrm (para colocar muros en el exterior)
+    curv.push(Math.sign(cross) * ang);
     // Límite de velocidad por metro de arco (independiente del nº de muestras)
     limit.push(THREE.MathUtils.clamp(34 / (1 + (ang / spacing) * 7), 10, 30));
   }
+
+  // Radio y lado del centro de curvatura por muestra. Un offset lineal a lo
+  // largo de la normal se PLIEGA cuando supera el radio de curvatura (curvas
+  // muy cerradas: el borde interior se solapa y "se corta"). edgeOff limita el
+  // offset hacia el centro para que asfalto y bordillos sigan el borde real.
+  const curvR = [], curvSide = [];
+  for (let i = 0; i < N; i++) {
+    curvR.push(Infinity); curvSide.push(0);
+    const t1 = tan[(i - 1 + N) % N], t2 = tan[i];
+    const cross = t1.x * t2.z - t1.z * t2.x;
+    if (Math.abs(cross) < 1e-7) continue;
+    // Centro: intersección de las perpendiculares (normales) de ambos tangentes
+    const p1 = pts[(i - 1 + N) % N], p2 = pts[i];
+    const n1x = t1.z, n1z = -t1.x, n2x = t2.z, n2z = -t2.x;
+    const det = n1x * -n2z + n2x * n1z;
+    if (Math.abs(det) < 1e-9) continue;
+    const a = ((p2.x - p1.x) * -n2z + n2x * (p2.z - p1.z)) / det;
+    if (Number.isFinite(a)) { curvR[i] = Math.abs(a); curvSide[i] = Math.sign(a); }
+  }
+  // Offset efectivo: hacia el lado del centro se limita a (R - 0.35); en el
+  // lado exterior no hay plegamiento y se mantiene el offset nominal
+  const edgeOff = (i, side, d) => {
+    if (side !== curvSide[i]) return d;
+    const r = curvR[i] - 0.35;
+    return r < d ? Math.max(0, r) : d;
+  };
 
   const group = new THREE.Group();
   scene.add(group);
@@ -250,8 +277,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const idx = [];
   for (let i = 0; i <= N; i++) {
     const j = i % N, p = pts[j], n = nrm[j], v = i / N;
-    pos.set([p.x + n.x * HALF, 0.02, p.z + n.z * HALF,
-             p.x - n.x * HALF, 0.02, p.z - n.z * HALF], i * 6);
+    const oA = edgeOff(j, 1, HALF), oB = edgeOff(j, -1, HALF);
+    pos.set([p.x + n.x * oA, 0.02, p.z + n.z * oA,
+             p.x - n.x * oB, 0.02, p.z - n.z * oB], i * 6);
     uv.set([0, v, 1, v], i * 4);
     nrmAttr.set([0, 1, 0, 0, 1, 0], i * 6);
     if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -297,8 +325,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const base = vp / 3;
       for (let i = 0; i <= N; i++) {
         const j = i % N, p = pts[j], n = nrm[j], v = i / N;
-        cpos.set([p.x + n.x * side * HALF, 0.045, p.z + n.z * side * HALF,
-                  p.x + n.x * side * (HALF + cw), 0.045, p.z + n.z * side * (HALF + cw)], vp);
+        // Mismos samples que el asfalto; el offset se limita por curvatura para
+        // que la cinta siga el borde sin plegarse en curvas cerradas
+        const i0 = edgeOff(j, side, HALF), i1 = edgeOff(j, side, HALF + cw);
+        cpos.set([p.x + n.x * side * i0, 0.045, p.z + n.z * side * i0,
+                  p.x + n.x * side * i1, 0.045, p.z + n.z * side * i1], vp);
         cuv.set([0, v, 1, v], vu);
         vp += 6; vu += 4;
         if (i < N) {
@@ -553,7 +584,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     if (cornerIdx.length >= 7) break;
   }
   for (const i of cornerIdx) {
-    const side = -Math.sign(curv[i]) || 1;
+    // curv con signo: >0 = gira hacia -nrm → el exterior queda en +nrm
+    const side = Math.sign(curv[i]) || 1;
     const p = pts[i], n = nrm[i];
     const cx = p.x + n.x * side * (HALF + 2.2), cz = p.z + n.z * side * (HALF + 2.2);
     for (let layer = 0; layer < 2; layer++) {

@@ -389,9 +389,12 @@ select, input { font: inherit; }
     font-size: 22px;
     bottom: calc(clamp(62px, 18vh, 132px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));
   }
+  /* Clasificación compacta (8 pilotos caben sin tapar el minimapa) */
+  #hud-stand { gap: 3px; }
+  #hud-stand .st { font-size: 10.5px; padding: 2px 7px 2px 5px; }
   #minimap {
     bottom: auto; width: 100px; height: 100px;
-    top: calc(env(safe-area-inset-top, 0px) + 12.5rem);
+    top: calc(env(safe-area-inset-top, 0px) + 15.5rem);
   }
   #turbo-wrap { width: 130px; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
 }
