@@ -372,6 +372,7 @@ select, input { font: inherit; }
 /* Móvil táctil: el HUD se aparta de los nuevos botones grandes */
 @media (pointer: coarse) {
   #btn-pause { display: none; } /* pausa táctil arriba a la derecha (.tc-mini) */
+  #hud-right { display: none; } /* slot de objeto viejo: vive en el botón OBJETO táctil */
   #speed-box {
     font-size: 22px;
     bottom: calc(clamp(62px, 18vh, 132px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));

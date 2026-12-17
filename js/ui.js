@@ -179,6 +179,13 @@ export class UI {
     const icons = { turbo: '🚀', banana: '🍌' };
     slot.textContent = icons[name] || '—';
     slot.classList.toggle('empty', !name);
+    // En táctil el slot viejo está oculto: el indicador vive en el botón OBJETO
+    const btn = document.querySelector('.tc-item');
+    if (btn) {
+      btn.classList.toggle('has', !!name);
+      const lab = btn.querySelector('span');
+      if (lab) lab.textContent = name ? icons[name] : 'OBJETO';
+    }
   }
 
   // Puesto → clase de color del podium (1º oro, 2º plata, 3º bronce)
