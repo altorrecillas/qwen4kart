@@ -22,15 +22,66 @@ button {
   border-radius: 12px; padding: 10px 16px; cursor: pointer;
 }
 button:active { transform: scale(.95); }
-.big { font-size: 20px; font-weight: 800; background: #f59e0b; color: #141414; border: none; padding: 14px 34px; border-radius: 16px; }
+.big {
+  font-size: 20px; font-weight: 900; letter-spacing: .06em;
+  background: linear-gradient(180deg, #ffc233, #f59e0b 55%, #e08700); color: #141414;
+  border: none; padding: 14px 40px; border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(245,158,11,.35), inset 0 1px 0 rgba(255,255,255,.45);
+}
+.big:hover { box-shadow: 0 8px 30px rgba(245,158,11,.5), inset 0 1px 0 rgba(255,255,255,.45); }
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 #track-select button.active, #driver-select button.active { border-color: #ffd54d; color: #ffd54d; box-shadow: 0 0 0 1px #ffd54d inset; }
 #driver-select .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
-#sel-mode, #sel-laps {
-  font: inherit; color: #fff; flex: 1; min-width: 0;
-  background: #1c2740; border: 1px solid #33415e; border-radius: 12px;
-  padding: 10px 14px; cursor: pointer; appearance: none; text-align: center;
+
+/* ---------- Menú de selección (estilo menús de racing: tarjetas + chips) ---------- */
+.sec { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; }
+.sec::before, .sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25)); }
+.sec::after { background: linear-gradient(90deg, rgba(255,255,255,.25), transparent); }
+.sec-t { font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #ffd54d; opacity: .9; }
+
+.checker-strip {
+  height: 10px; border-radius: 5px; margin-bottom: 14px; opacity: .85;
+  background: repeating-conic-gradient(#e8e8e8 0% 25%, #16181d 0% 50%) 0 0 / 14px 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.4);
 }
+
+/* Tarjetas de circuito con mini-mapa SVG */
+#track-select { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.track-card {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 8px 8px; color: #cfd8ea;
+  background: linear-gradient(180deg, rgba(28,39,64,.9), rgba(15,20,36,.9));
+  border: 1.5px solid rgba(255,255,255,.14); border-radius: 14px;
+  transition: border-color .12s, color .12s, box-shadow .12s, transform .12s;
+}
+.track-card:hover { border-color: rgba(255,213,77,.5); }
+.track-card .tmap { width: 100%; height: 54px; }
+.track-card .tc-name { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; }
+.track-card.active {
+  color: #ffd54d; border-color: #ffd54d;
+  box-shadow: 0 0 0 1px #ffd54d inset, 0 6px 22px rgba(255,213,77,.18);
+  background: linear-gradient(180deg, rgba(56,48,20,.9), rgba(24,22,12,.92));
+}
+
+/* Chips (piloto, modo, vueltas) */
+.drv, .chips button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 700;
+  background: linear-gradient(180deg, rgba(28,39,64,.9), rgba(15,20,36,.9));
+  border: 1.5px solid rgba(255,255,255,.16); color: #cfd8ea;
+  transition: border-color .12s, color .12s, box-shadow .12s;
+}
+.drv:hover, .chips button:hover { border-color: rgba(255,213,77,.5); }
+.drv.active, .chips button.active {
+  border-color: #ffd54d; color: #ffd54d;
+  box-shadow: 0 0 0 1px #ffd54d inset, 0 4px 16px rgba(255,213,77,.2);
+}
+.drv-ico {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.7), transparent 45%), var(--c, #888);
+  box-shadow: 0 1px 4px rgba(0,0,0,.5), inset 0 -2px 3px rgba(0,0,0,.35);
+}
+.chips button { font-size: 13px; padding: 8px 13px; }
 .copa-head { text-align: center; font-weight: 700; margin: 10px 0 4px; color: #ffd54d; }
 /* Chip de sector (delta vs. mejor vuelta) */
 #sector-chip {
@@ -131,7 +182,7 @@ button:active { transform: scale(.95); }
               linear-gradient(180deg, rgba(8,11,20,.55), rgba(8,11,20,.85));
   overflow-y: auto;
 }
-.menu-card { text-align: center; padding: 24px; max-width: 560px; margin: auto; }
+.menu-card { text-align: center; padding: 24px; max-width: 640px; margin: auto; }
 .menu-card h1 { font-size: clamp(42px, 9vw, 74px); letter-spacing: 2px; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
 .menu-card h1 span { color: #ffd54d; }
 .tagline { opacity: .85; margin: 10px 0 24px; font-size: 15px; }
@@ -244,13 +295,13 @@ select, input { font: inherit; }
   border-color: #ff3b2e; box-shadow: 0 0 28px rgba(255, 59, 46, .55); transform: scale(.93);
 }
 .tc-mano {
-  right: var(--tr); bottom: calc(var(--tbm) + var(--tb) * 1.75 + .8rem);
+  left: var(--tl); bottom: var(--tbm);
   width: calc(var(--tb) * .82); height: calc(var(--tb) * .82); border-radius: 50%;
   border-color: rgba(242, 179, 61, .8);
   background: linear-gradient(180deg, rgba(242, 179, 61, .30), rgba(242, 179, 61, .08));
 }
 .tc-item {
-  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: calc(var(--tbm) + var(--tb) * 1.06 + .8rem);
+  left: var(--tl); bottom: calc(var(--tbm) + var(--tb) * .82 + .8rem);
   width: calc(var(--tb) * 1.06); height: calc(var(--tb) * .62); flex-direction: row; gap: .35rem;
   border-color: rgba(178, 102, 255, .8);
   background: linear-gradient(180deg, rgba(178, 102, 255, .30), rgba(178, 102, 255, .08));
@@ -273,6 +324,15 @@ select, input { font: inherit; }
 
 /* Móvil apaisado (p. ej. 844×390): la tarjeta debe caber sin scroll */
 @media (max-height: 430px) {
+  .menu-card { max-width: 760px; padding: 12px; }
+  .menu-card h1 { font-size: clamp(30px, 6vh, 44px); }
+  .checker-strip { display: none; }
+  .sec { margin: 8px 0 6px; }
+  #track-select { grid-template-columns: repeat(4, 1fr); }
+  .track-card .tmap { height: 40px; }
+  .track-card { padding: 6px 6px 5px; }
+  .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }
+  .hint { display: none; }
   .podio { width: min(94vw, 620px); padding: 12px 18px; border-radius: 16px; }
   .podio-lema { font-size: 12px; margin-bottom: 6px; }
   .podio-top { gap: 14px; margin-bottom: 8px; flex-wrap: nowrap; }

@@ -53,24 +53,30 @@
   <!-- Menú principal -->
   <div id="menu">
     <div class="menu-card">
+      <div class="checker-strip" aria-hidden="true"></div>
       <h1>🏁 KARTS <span>GP</span></h1>
       <p class="tagline">Carreras arcade 3D · 4 pilotos · objetos, derrapes y rebufo</p>
-      <button id="btn-play" class="big">▶ Jugar</button>
+      <button id="btn-play" class="big">▶ JUGAR</button>
+
+      <div class="sec"><span class="sec-t">🏎️ Piloto</span></div>
       <div class="row" id="driver-select"></div>
-      <div class="row" id="track-select"></div>
-      <div class="row">
-        <select id="sel-mode" aria-label="Modo de juego">
-          <option value="carrera">🏁 Carrera</option>
-          <option value="copa">🏆 Copa (3 pruebas)</option>
-          <option value="elim">💀 Eliminación</option>
-          <option value="derrape">💨 Puntos de derrape</option>
-        </select>
-        <select id="sel-laps" aria-label="Vueltas">
-          <option value="2">2 vueltas</option>
-          <option value="3" selected>3 vueltas</option>
-          <option value="5">5 vueltas</option>
-        </select>
+
+      <div class="sec"><span class="sec-t">🗺️ Circuito</span></div>
+      <div id="track-select"></div>
+
+      <div class="sec"><span class="sec-t">🎮 Modo</span></div>
+      <div class="row chips" id="mode-chips">
+        <button data-mode="carrera">🏁 Carrera</button>
+        <button data-mode="copa">🏆 Copa</button>
+        <button data-mode="elim">💀 Eliminación</button>
+        <button data-mode="derrape">💨 Derrape</button>
       </div>
+      <div class="row chips" id="laps-chips">
+        <button data-laps="2">2 vueltas</button>
+        <button data-laps="3">3 vueltas</button>
+        <button data-laps="5">5 vueltas</button>
+      </div>
+
       <div class="row">
         <button id="btn-settings">⚙ Ajustes</button>
         <button id="btn-fs">⛶ Pantalla completa</button>
@@ -79,7 +85,7 @@
         Teclado: ↑/W acelerar · ↓/S frenar · ←→/AD girar · ESPACIO derrapar (suelta para mini-turbo) · SHIFT/C objeto · ESC pausa<br>
         Móvil: desliza el dedo a izq/der para girar · pedales GAS / FRENO · DERRAPE (curva ámbar) · 🎁 OBJETO · pausa arriba a la derecha
       </p>
-      <p class="version">Karts GP · v1.5.2</p>
+      <p class="version">Karts GP · v1.5.3</p>
     </div>
   </div>
 

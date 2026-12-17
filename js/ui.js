@@ -59,12 +59,40 @@ export class UI {
     $('set-sound').addEventListener('change', (e) => cb.sound(e.target.checked));
   }
 
+  // Mini-mapa SVG del trazado (estilo "track outline" de los menús de racing:
+  // se dibuja la silueta real del circuito desde sus puntos de control)
+  trackOutlineSVG(ctrl) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const [x, y] of ctrl) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    const w = maxX - minX || 1, h = maxY - minY || 1;
+    const s = Math.min(56 / w, 40 / h); // encaja dentro del viewBox 68×52
+    const ox = (68 - w * s) / 2, oy = (52 - h * s) / 2;
+    const p = ctrl.map(([x, y]) => [ox + (x - minX) * s, oy + (y - minY) * s]);
+    const n = p.length;
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let d = `M ${mid(p[n - 1], p[0]).map(v => v.toFixed(1)).join(' ')}`;
+    for (let i = 0; i < n; i++) {
+      const a = p[i], b = p[(i + 1) % n], m = mid(a, b);
+      d += ` Q ${a[0].toFixed(1)} ${a[1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`;
+    }
+    const st = p[0];
+    return `<svg class="tmap" viewBox="0 0 68 52" aria-hidden="true">
+      <path d="${d} Z" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="6" stroke-linejoin="round"/>
+      <path d="${d} Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+      <circle cx="${st[0].toFixed(1)}" cy="${st[1].toFixed(1)}" r="2.6" fill="#fff"/>
+    </svg>`;
+  }
+
   buildTracks(defs, activeIdx, cb) {
     const box = this.el('track-select');
     box.innerHTML = '';
     defs.forEach((d, i) => {
       const b = document.createElement('button');
-      b.textContent = d.name;
+      b.className = 'track-card';
+      b.innerHTML = `${this.trackOutlineSVG(d.controls)}<span class="tc-name">${d.name}</span>`;
       b.addEventListener('click', () => cb(i));
       box.appendChild(b);
     });
@@ -81,7 +109,8 @@ export class UI {
     box.innerHTML = '';
     roster.forEach((r, i) => {
       const b = document.createElement('button');
-      b.innerHTML = `<span class="dot" style="background:#${r.body.toString(16).padStart(6, '0')}"></span>${r.name}`;
+      b.className = 'drv';
+      b.innerHTML = `<span class="drv-ico" style="--c:#${r.body.toString(16).padStart(6, '0')}"></span><span>${r.name}</span>`;
       b.addEventListener('click', () => cb(i));
       box.appendChild(b);
     });
