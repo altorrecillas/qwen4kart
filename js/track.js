@@ -435,7 +435,34 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
 
   const standSpots = [];
   const standStructs = []; // estructuras sustituibles por el GLB de Blender
-  for (const [si, side] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
+  // Distancia minima a la linea central (para no poner gradas sobre otro tramo)
+  const minTrackDist = (x, z) => {
+    let m = Infinity;
+    for (let i = 0; i < N; i++) {
+      const dx = pts[i].x - x, dz = pts[i].z - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < m) m = d2;
+    }
+    return Math.sqrt(m);
+  };
+  // Busca hueco libre: lado deseado, lado opuesto y desplazos a lo largo del circuito
+  const placeStand = (si0, side0) => {
+    const tries = [[si0, side0], [si0, -side0]];
+    for (let k = 1; k <= 40; k++) {
+      tries.push([(si0 + k * 7) % N, side0], [(si0 - k * 7 + N) % N, side0]);
+    }
+    for (const [si, side] of tries) {
+      const p = pts[si], n = nrm[si];
+      const x = p.x + n.x * side * (HALF + 11);
+      const z = p.z + n.z * side * (HALF + 11);
+      if (minTrackDist(x, z) >= HALF + 8) return { si, side, x, z };
+    }
+    return null;
+  };
+  for (const [si0, side0] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
+    const spot = placeStand(si0, side0);
+    if (!spot) continue;
+    const { si, x: sx, z: sz } = spot;
     const stand = new THREE.Group();
     const struct = new THREE.Group();
     stand.add(struct);
@@ -465,8 +492,6 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     buildCrowd(stand, 8, quality === 'low' ? 12 : 18);
 
     const p = pts[si], n = nrm[si];
-    const sx = p.x + n.x * side * (HALF + 11);
-    const sz = p.z + n.z * side * (HALF + 11);
     stand.position.set(sx, 0, sz);
     stand.rotation.y = headingOf(tan[si]);
     group.add(stand);
