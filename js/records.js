@@ -144,6 +144,7 @@ const MEDALS = {
   'Silverstone': { oro: 58.5, plata: 62, bronce: 71 },             // lluvia, agarre 0.72
   'Spa-Francorchamps': { oro: 52.3, plata: 55.5, bronce: 63.5 },   // elevarda, atardecer
   'Circuit de Catalunya': { oro: 51, plata: 54.2, bronce: 62 },    // nocturno, curvas lentas
+  'Circuito de Gava': { oro: 44.5, plata: 47, bronce: 54 },        // de casa, el mas rapido
 };
 
 // Tiempos de referencia en segundos: calibration por circuito o estimación
