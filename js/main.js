@@ -390,7 +390,7 @@ function startRace() {
   playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
   player = karts[playerIdx];
   karts.forEach((k, i) => { k.isPlayer = i === playerIdx; });
-  prevPos = karts.length;
+  prevPos = 0;   // 0 = primer frame de carrera: no dispara tostones de "adelantado"
   lapStart = 0;
   shakeT = 0;
   audio.rain(W.rain);   // lluvia sonora en circuitos mojados
@@ -460,6 +460,8 @@ function toMenu() {
   state = 'menu';
   paused = false;
   ui.toMenu();
+  // Si veníamos de una contrarreloj, la parrilla debe volver a verse en la órbita
+  for (const k of karts) { k.ttOut = false; k.parts.group.visible = true; }
   placeGrid();
 }
 
@@ -722,9 +724,10 @@ function updateRace(dt) {
     camMode = (camMode + 1) % 3;
     ui.toast(['📷 Cámara cerca', '📷 Cámara lejos', '📷 Cabina'][camMode]);
   }
-  // Re-centrado manual (tecla R / botón táctil ↺): siempre disponible, con cooldown
+  // Re-centrado manual (tecla R / botón táctil ↺): solo en carrera (no se
+  // encola desde pausa/countdown/resultados), con cooldown
   if (input.takeRespawn()) {
-    if (!player.finished && player.rescueCd <= 0 && player.respawnT <= 0) {
+    if (state === 'race' && !player.finished && player.rescueCd <= 0 && player.respawnT <= 0) {
       player.respawn();
       player.rescueCd = 2.5;
       ui.toast('↺ Re-centrado en pista');
@@ -914,9 +917,11 @@ function updateRace(dt) {
   // estático o fuera de pista) → reaparece suave en el punto más cercano de la
   // pista con pop-in. Cooldown de 2.5 s entre recuperaciones
   for (const kart of karts) {
+    const ob = kart._obTouch;
+    kart._obTouch = false;
     if (kart.finished) continue;
     kart.rescueCd = Math.max(0, kart.rescueCd - dt);
-    const trapped = kart.offTrack || kart._obTouch;
+    const trapped = kart.offTrack || ob;
     if (trapped && Math.abs(kart.speed) < 1.5 && kart.spinTimer <= 0 && kart.respawnT <= 0) kart.stuckTimer += dt;
     else kart.stuckTimer = 0;
     if (kart.stuckTimer > 1.6 && kart.rescueCd <= 0) {
@@ -925,7 +930,6 @@ function updateRace(dt) {
       kart.rescueCd = 2.5;
       if (kart.isPlayer) ui.toast('↺ Re-centrado en pista');
     }
-    kart._obTouch = false;
   }
 
   // HUD (en contrarreloj solo el jugador cuenta)
@@ -937,7 +941,7 @@ function updateRace(dt) {
     if (names) ui.toast(`⚡ ¡Adelantado a ${names}!`);
   }
   prevPos = pos;
-  ui.pos(`${pos}º/${order.length}`);
+  ui.pos(mode === 'tt' ? '' : `${pos}º/${order.length}`);
   const lapTxt = `Vuelta ${Math.max(1, Math.min(player.laps, LAPS))}/${LAPS}`;
   ui.lap(state === 'race' && !player.finished && raceTime > 1 ? `${lapTxt} · ${formatTime(raceTime - lapStart)}` : lapTxt);
   // Eliminación: avisar cuando el jugador es el último de la clasificación
@@ -965,8 +969,8 @@ function updateRace(dt) {
   gauge.set(Math.abs(player.speed) * 3.6, 160,
     player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0),
     player.boostTimer > 0);
-  ui.standings(order);
-  ui.drawMinimap(order, itemBoxes);
+  ui.standings(mode === 'tt' ? [] : order);
+  ui.drawMinimap(order, mode === 'tt' ? [] : itemBoxes);
   audio.setEngine(true, Math.min(1, Math.abs(player.speed) / 30), player.drifting,
     player.boostTimer > 0, player.drifting ? Math.min(player.charge / 1.3, 1) : 0,
     player.spinTimer > 0 ? 0 : pinp.throttle);
@@ -987,7 +991,8 @@ function updateRace(dt) {
       audio.setEngine(false, 0, false, false);
       if (ghostMesh) ghostMesh.group.visible = false;
       if (isTouch) ui.show('touch', false);
-      if (mode !== 'tt') addRace({ pos, laps: LAPS });  // TT no cuenta victorias de puesto
+      // TT sí cuenta como carrera jugada (pos 0 no suma victoria)
+      addRace({ pos: mode === 'tt' ? 0 : pos, laps: LAPS });
       const best = getBest(TRACK_INDEX);
       // Extras del modo: clasificación de copa o puntuación de derrape
       let extraHtml = '';
@@ -1050,7 +1055,12 @@ function updateCamera(dt) {
     let mdx = fwd.x * player.speed + rx * player.latV;
     let mdz = fwd.z * player.speed + rz * player.latV;
     const ml = Math.hypot(mdx, mdz);
-    if (ml > 2) { mdx /= ml; mdz /= ml; } else { mdx = fwd.x; mdz = fwd.z; }
+    if (ml > 1e-3) { mdx /= ml; mdz /= ml; } else { mdx = fwd.x; mdz = fwd.z; }
+    // Velocidad baja (p.ej. marcha atrás): fundido hacia el rumbo para que la
+    // cámara no dé un giro 180° brusco al cambiar el signo del movimiento
+    const cb = Math.min(1, Math.abs(player.speed) / 6);
+    mdx = mdx * cb + fwd.x * (1 - cb);
+    mdz = mdz * cb + fwd.z * (1 - cb);
     const back = CAM.back + Math.min(1, Math.abs(player.speed) / 30) * 2;
     _camPos.set(player.pos.x - mdx * back, CAM.y, player.pos.z - mdz * back);
     camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));

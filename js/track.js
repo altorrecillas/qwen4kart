@@ -12,7 +12,9 @@ function mergeStatic(container) {
     const buckets = new Map();
     container.traverse((o) => {
       if (!o.isMesh) return;
-      const g = o.geometry.clone();
+      // toNonIndexed: mergeGeometries exige indexación homogénea (mezcla
+      // indexed/no-indexed fallaba con el warning "index attribute")
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
       const key = o.material.type + ':' + o.material.color.getHex();
       if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });

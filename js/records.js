@@ -135,12 +135,12 @@ export function lapLength(trackId) {
 // dificultad normal) menos ~1.3 s de salida lanzada, ajustadas al carácter
 // de cada circuito. Plata ≈ ritmo del mejor piloto de la IA; oro = superarlo
 // ~6% (vuelta casi perfecta); bronce = 14% holgado (buena conducción).
-// Circuito sin dato → estimación por longitud/VEL (fallback).
+// Clave = nombre del circuito (sobrevive a reordenaciones). Sin dato → L/VEL.
 const MEDALS = {
-  0: { oro: 66.5, plata: 70.5, bronce: 80.5 },   // Monza: rectas largas, la más rápida
-  1: { oro: 85, plata: 90, bronce: 103 },        // Silverstone: lluvia, agarre 0.72
-  2: { oro: 77, plata: 82, bronce: 93.5 },       // Spa: elevarda y ritmo alto, atardecer
-  3: { oro: 73.5, plata: 78, bronce: 89 },       // Montmeló: nocturno, curvas lentas
+  'Autodromo di Monza': { oro: 66.5, plata: 70.5, bronce: 80.5 },  // rectas largas, la más rápida
+  'Silverstone': { oro: 85, plata: 90, bronce: 103 },              // lluvia, agarre 0.72
+  'Spa-Francorchamps': { oro: 77, plata: 82, bronce: 93.5 },       // elevarda y ritmo alto, atardecer
+  'Circuit de Catalunya': { oro: 73.5, plata: 78, bronce: 89 },    // nocturno, curvas lentas
 };
 
 // Tiempos de referencia en segundos: calibration por circuito o estimación
@@ -148,7 +148,8 @@ const MEDALS = {
 export function references(trackId) {
   const i = trackIndex(trackId);
   if (i < 0) return null;
-  if (MEDALS[i]) return { ...MEDALS[i] };
+  const m = MEDALS[TRACKS[i].name];
+  if (m) return { ...m };
   const L = trackLength(i);
   return { oro: L / VEL.oro, plata: L / VEL.plata, bronce: L / VEL.bronce };
 }
