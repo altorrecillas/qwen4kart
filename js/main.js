@@ -113,13 +113,62 @@ karts.forEach((k, i) => {
 driverMap.get(player).skill = ROSTER[playerIdx].skill;
 
 // ---------- Objetos (cajas) y bananas ----------
-const boxMat = new THREE.MeshLambertMaterial({ color: 0xffd54d, transparent: true, opacity: 0.85, emissive: 0x6b4d00 });
-const itemBoxes = track.itemSpots.map(s => {
-  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), boxMat);
-  mesh.position.set(s.x, 1.1, s.z);
-  mesh.castShadow = true;
-  scene.add(mesh);
-  return { mesh, x: s.x, z: s.z, taken: false, respawnAt: 0 };
+// Cajas estilo arcade: cubo translúcido con "?", núcleo brillante, halo aditivo,
+// flotación y pop-in al reaparecer
+function questionTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,166,32,.5)';
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(255,236,170,.95)';
+  g.lineWidth = 7;
+  g.strokeRect(5, 5, 118, 118);
+  g.fillStyle = '#fff8e6';
+  g.font = '900 84px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.shadowColor = 'rgba(120,60,0,.65)';
+  g.shadowBlur = 9;
+  g.fillText('?', 64, 70);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,214,96,.8)');
+  rg.addColorStop(0.5, 'rgba(255,170,40,.25)');
+  rg.addColorStop(1, 'rgba(255,170,40,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const boxMat = new THREE.MeshLambertMaterial({
+  map: questionTexture(), transparent: true, opacity: 0.95,
+  emissive: 0x7a4a00, emissiveIntensity: 0.6, depthWrite: false,
+});
+const boxGeo = new THREE.BoxGeometry(1.75, 1.75, 1.75);
+const coreGeo = new THREE.OctahedronGeometry(0.52, 0);
+const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+const glowMat = new THREE.SpriteMaterial({
+  map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+const itemBoxes = track.itemSpots.map((s, i) => {
+  const grp = new THREE.Group();
+  const mesh = new THREE.Mesh(boxGeo, boxMat);
+  const core = new THREE.Mesh(coreGeo, coreMat);
+  const glow = new THREE.Sprite(glowMat);
+  glow.scale.setScalar(4.8);
+  grp.add(mesh, core, glow);
+  grp.position.set(s.x, 1.15, s.z);
+  scene.add(grp);
+  return { grp, mesh, core, x: s.x, z: s.z, taken: false, respawnAt: 0, popAt: -10, phase: i * 1.7 };
 });
 
 const bananaGeo = new THREE.SphereGeometry(0.55, 8, 6);
@@ -305,7 +354,7 @@ function startRace() {
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
-  for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.mesh.visible = true; }
+  for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = true; box.popAt = -10; }
   placeGrid();
   raceTime = 0;
   countdown = 3.9;
@@ -654,12 +703,20 @@ function updateRace(dt) {
 
   // Cajas de objetos
   for (const box of itemBoxes) {
-    box.mesh.rotation.y += dt * 2;
-    box.mesh.rotation.x += dt * 1.3;
+    box.mesh.rotation.y += dt * 1.5;
+    box.mesh.rotation.x = Math.sin(raceTime * 1.1 + box.phase) * 0.22;
+    box.core.rotation.y -= dt * 2.6;
     if (box.taken) {
-      if (raceTime > box.respawnAt) { box.taken = false; box.mesh.visible = true; }
+      if (raceTime > box.respawnAt) {
+        box.taken = false; box.grp.visible = true; box.popAt = raceTime;
+      }
       continue;
     }
+    // Pop-in con desbordo al reaparecer + flotación suave
+    const pop = Math.min(1, (raceTime - box.popAt) / 0.35);
+    const sc = pop >= 1 ? 1 : 0.35 + 0.65 * (1 - Math.pow(1 - pop, 3)) + Math.sin(pop * Math.PI) * 0.16;
+    box.grp.scale.setScalar(sc);
+    box.grp.position.y = 1.15 + Math.sin(raceTime * 2.2 + box.phase) * 0.16;
     for (const kart of karts) {
       if (kart.item || kart.finished) continue;
       const dx = kart.pos.x - box.x, dz = kart.pos.z - box.z;
@@ -673,7 +730,8 @@ function updateRace(dt) {
         kart.item = pool[(Math.random() * pool.length) | 0];
         box.taken = true;
         box.respawnAt = raceTime + 5;
-        box.mesh.visible = false;
+        box.grp.visible = false;
+        if (particles) particles.emit(box.x, 1.2, box.z, 10, 0xffd54d, { spread: 2.2, up: 2.4, life: 0.6, grav: 4 });
         if (kart.isPlayer) { audio.pickup(); ui.item(kart.item); }
         break;
       }
@@ -913,6 +971,7 @@ function animate() {
   }
 
   elapsed += dt;
+  track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
   updateConfetti(dt);
   if (particles) particles.update(dt);

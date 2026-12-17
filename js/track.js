@@ -206,6 +206,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const swayers = [];   // árboles que se mecen con el viento
   const flags = [];     // banderas que ondean
   const crowds = [];    // públicos animados
+  let crowdEx = 0;      // emoción 0..1 (jugador cerca de la grada)
   let startLights = []; // luces de salida del arco
 
   // ---- Suelo (césped procedural: manchado + ruido, nada de color plano) ----
@@ -615,27 +616,59 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   // ---- Colinas lejanas y nubes ----
-  const hillMat = new THREE.MeshLambertMaterial({ color: theme.hill ?? 0x3f7a46 });
-  for (let i = 0; i < 14; i++) {
-    // Colocación con hueco real: el cono (radio 35-75) nunca pisa la calzada
-    let hx = 0, hz = 0, hr = 0, hh = 0, ok = false;
-    for (let tries = 0; tries < 60 && !ok; tries++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 280 + Math.random() * 60;
-      hr = 35 + Math.random() * 40;
-      hh = 30 + Math.random() * 45;
-      hx = Math.cos(a) * r; hz = Math.sin(a) * r;
-      ok = true;
-      const minD = hr + HALF + 14;
-      for (let j = 0; j < N; j++) {
-        const dx = hx - pts[j].x, dz = hz - pts[j].z;
-        if (dx * dx + dz * dz < minD * minD) { ok = false; break; }
+  // Montañas low-poly con relieve: conos con jitter + pico nevado + secundario,
+  // fusionados en 2 mallas (roca y nieve) para no gastar draw calls
+  {
+    const rockGeos = [], snowGeos = [];
+    const rnd = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+    for (let i = 0; i < 14; i++) {
+      // Hueco real: el cono (radio 35-75) nunca pisa la calzada
+      let hx = 0, hz = 0, hr = 0, hh = 0, ok = false;
+      for (let tries = 0; tries < 60 && !ok; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 280 + Math.random() * 60;
+        hr = 35 + Math.random() * 40;
+        hh = 30 + Math.random() * 45;
+        hx = Math.cos(a) * r; hz = Math.sin(a) * r;
+        ok = true;
+        const minD = hr + HALF + 14;
+        for (let j = 0; j < N; j++) {
+          const dx = hx - pts[j].x, dz = hz - pts[j].z;
+          if (dx * dx + dz * dz < minD * minD) { ok = false; break; }
+        }
+      }
+      if (!ok) continue;
+      const rand = rnd(i * 7919 + 13);
+      const peak = (cx, cz, radius, height, baseY) => {
+        const g = new THREE.ConeGeometry(radius, height, 9, 3);
+        const pos = g.attributes.position;
+        for (let v = 0; v < pos.count; v++) {
+          const y = pos.getY(v);
+          const f = (y + height / 2) / height; // 0 base, 1 pico
+          if (f > 0.02 && f < 0.98) {
+            pos.setX(v, pos.getX(v) + (rand() - 0.5) * radius * 0.3 * (1 - f * 0.5));
+            pos.setZ(v, pos.getZ(v) + (rand() - 0.5) * radius * 0.3 * (1 - f * 0.5));
+            pos.setY(v, y + (rand() - 0.5) * height * 0.06);
+          }
+        }
+        g.computeVertexNormals();
+        g.translate(cx, baseY + height / 2, cz);
+        return g;
+      };
+      rockGeos.push(peak(hx, hz, hr, hh, -2));
+      if (hh > 46) snowGeos.push(peak(hx, hz, hr * 0.34, hh * 0.34, -2 + hh * 0.66));
+      const sa = rand() * Math.PI * 2;
+      rockGeos.push(peak(hx + Math.cos(sa) * hr * 0.8, hz + Math.sin(sa) * hr * 0.8, hr * 0.55, hh * 0.55, -2));
+    }
+    if (rockGeos.length) {
+      const rockMat = new THREE.MeshLambertMaterial({ color: theme.hill ?? 0x3f7a46, flatShading: true });
+      const rockM = new THREE.Mesh(mergeGeometries(rockGeos, false), rockMat);
+      group.add(rockM);
+      if (snowGeos.length) {
+        const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff, flatShading: true });
+        group.add(new THREE.Mesh(mergeGeometries(snowGeos, false), snowMat));
       }
     }
-    if (!ok) continue;
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), hillMat);
-    hill.position.set(hx, hh / 2 - 2, hz);
-    group.add(hill);
   }
   const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   for (let i = 0; i < 10; i++) {
@@ -664,9 +697,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   // ---- Animación de decorados (llamada por frame desde main) ----
   function updateCrowd(crowd, t) {
     const d = crowd.dummy;
+    const ex = crowdEx; // emoción: el público se suelta cuando el jugador pasa cerca
     for (let i = 0; i < crowd.members.length; i++) {
       const m = crowd.members[i];
-      const bob = Math.abs(Math.sin(t * m.speed + m.phase)) * 0.16;
+      const bob = Math.abs(Math.sin(t * m.speed * (1 + ex * 0.5) + m.phase)) * (0.16 + ex * 0.16)
+        + ex * Math.max(0, Math.sin(t * m.speed * 0.45 + m.phase * 2)) * 0.22;
       d.position.set(m.x, m.y + bob, m.z);
       d.rotation.set(0, 0, 0);
       d.scale.setScalar(m.s);
@@ -676,7 +711,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       crowd.legsIM.setMatrixAt(i, d.matrix);
       // Brazo derecho levantado, agita con un vaivén rápido
       d.position.set(m.x + 0.34 * m.s, m.y + bob + 1.25 * m.s, m.z);
-      d.rotation.z = 2.4 + Math.sin(t * m.speed * 2.2 + m.phase) * 0.55;
+      d.rotation.z = 2.4 + Math.sin(t * m.speed * (2.2 + ex * 2) + m.phase) * (0.55 + ex * 0.35);
       d.updateMatrix();
       crowd.armsIM.setMatrixAt(i, d.matrix);
     }
@@ -776,6 +811,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
+    setCrowdExcite(v) { crowdEx = THREE.MathUtils.clamp(v, 0, 1); },
     // 0..1 según cercanía a una grada (para el murmullo del público)
     crowdNear(pos) {
       let m = 0;
