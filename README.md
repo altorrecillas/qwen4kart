@@ -7,6 +7,7 @@ Juego de karts arcade 3D estilo Mario Kart, hecho con **Three.js** y jugable dir
 - **4 modos de juego**: Carrera, **Copa** (3 pruebas que rotan de circuito con clasificación por puntos), **Eliminación** (cae el último de cada vuelta) y **Puntos de derrape** (combo por ángulo)
 - **4 pilotos** con nombre y colores propios (Camilo, Rafa, Alba e Ivan — con placa "L"); selector de vueltas (2/3/5) y **dificultad** (IA + goma elástica) en ajustes
 - **4 circuitos**: Valle Verde, Cañón Rojo y dos trazados reales del juego antiguo (**Gava Grand Circuit** y **Circuit de Catalunya**, escalados a longitud arcade)
+- **Circuit de Catalunya**: trazado fiel del **Montmeló (F1)**, geometría OSM proyectada a metros (~1250 m arcade) con tema mediterráneo
 - **Rebufo (slipstream)**, **derrape con mini-turbo** (barra de turbo + velocímetro de aguja), **objetos** 🚀/🍌 con cajas en el minimapa
 - **Récords y medallas** por circuito (oro/plata/bronce), **tiempos por sector con delta** y **fantasma** de tu mejor vuelta (kart semitransparente)
 - **Cámara** en 3 modos (cerca/lejos/**cabina**, tecla V o botón táctil) que sigue la dirección de movimiento; FOV y sensibilidad configurables
@@ -69,6 +70,7 @@ Los modelos GLB se generan con el script (requiere Blender en PATH):
 ```bash
 blender -b -P scripts/blender_assets.py
 blender -b -P scripts/blender_kart.py   # kart 3D (preview en /tmp/opencode/kart_preview.png)
+blender -b -P scripts/blender_arch.py   # arco de meta (arch.glb)
 ```
 
 Exporta `tree.glb`, `rock.glb`, `person.glb` (el público de las gradas) y `kart.glb`
