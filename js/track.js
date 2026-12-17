@@ -311,30 +311,35 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   // ---- Línea de meta ----
+  const startTex = checkerTexture();
+  startTex.wrapS = startTex.wrapT = THREE.RepeatWrapping;
+  startTex.repeat.set(2, 1); // cuadros de ~1 m
   const start = new THREE.Mesh(
     new THREE.PlaneGeometry(HALF * 2, 4),
-    new THREE.MeshLambertMaterial({ map: checkerTexture() })
+    new THREE.MeshLambertMaterial({ map: startTex })
   );
   start.rotation.x = -Math.PI / 2;
+  start.rotation.z = headingOf(tan[0]); // ancho de la franja cruzado con la pista
   start.position.set(pts[0].x, 0.04, pts[0].z);
-  start.rotation.z = -headingOf(tan[0]);
   group.add(start);
 
   // ---- Arco de meta con luces de salida ----
   const arch = new THREE.Group();
+  const archStruct = new THREE.Group(); // estructura sustituible por el GLB de Blender
+  arch.add(archStruct);
   const pillarMat = new THREE.MeshLambertMaterial({ color: 0xdfe6ee });
   const px = HALF + 1.6;
   for (const sx of [-1, 1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 7.5, 1.3), pillarMat);
     pillar.position.set(sx * px, 3.75, 0);
     pillar.castShadow = true;
-    arch.add(pillar);
+    archStruct.add(pillar);
   }
   const top = new THREE.Mesh(new THREE.BoxGeometry(px * 2 + 1.3, 1.7, 1.4),
     new THREE.MeshLambertMaterial({ color: 0x101828 }));
   top.position.y = 7.6;
   top.castShadow = true;
-  arch.add(top);
+  archStruct.add(top);
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(px * 2 + 1.2, 1.6),
     new THREE.MeshBasicMaterial({ map: bannerTexture('KARTS GP') }));
   banner.position.set(0, 7.6, 0.75);
@@ -692,9 +697,18 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
   }
 
+  // Sustituye la estructura del arco por el modelo GLB de Blender
+  // (conserva banner y luces procedurales; el GLB trae pilares y vigas)
+  function useArch(model) {
+    if (!model) return;
+    archStruct.clear();
+    const c = model.clone(true);
+    archStruct.add(c);
+  }
+
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
-    applyModels, updateDecor, setStartLights, headingOf,
+    applyModels, useArch, updateDecor, setStartLights, headingOf,
     // 0..1 según cercanía a una grada (para el murmullo del público)
     crowdNear(pos) {
       let m = 0;

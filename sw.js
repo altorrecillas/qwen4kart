@@ -1,5 +1,5 @@
 // Service Worker: precache del shell + cache-first con actualización en segundo plano
-const VERSION = 'karts-gp-v1.5.3';
+const VERSION = 'karts-gp-v1.6.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const PRECACHE = [
   './assets/models/rock.glb',
   './assets/models/person.glb',
   './assets/models/kart.glb',
+  './assets/models/arch.glb',
   './assets/audio/garraf_carga.flac',
   './assets/audio/garraf_retencion.flac',
   './assets/audio/derrape_arrastra.flac',
