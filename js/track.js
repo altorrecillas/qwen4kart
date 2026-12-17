@@ -261,7 +261,14 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   tg.setAttribute('normal', new THREE.BufferAttribute(nrmAttr, 3));
   tg.setIndex(idx);
-  const trackMesh = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ map: trackTexture(L) }));
+  const roadTex = trackTexture(L);
+  const roadDryMat = new THREE.MeshLambertMaterial({ map: roadTex });
+  // Mojado: estandar con roughness baja → reflejos del cielo (PMREM) en el asfalto
+  const roadWetMat = new THREE.MeshStandardMaterial({
+    map: roadTex, roughness: 0.22, metalness: 0.06, envMapIntensity: 1.5,
+    color: 0x868d97,
+  });
+  const trackMesh = new THREE.Mesh(tg, roadDryMat);
   trackMesh.receiveShadow = true;
   group.add(trackMesh);
 
@@ -913,6 +920,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
     setCrowdExcite(v) { crowdEx = THREE.MathUtils.clamp(v, 0, 1); },
+    // Asfalto mojado (lluvia): material especular con reflejos + cesped apagado
+    setWet(on) {
+      trackMesh.material = on ? roadWetMat : roadDryMat;
+      ground.material.color.setHex(on ? 0x7f8a76 : 0xffffff);
+    },
     // 0..1 según cercanía a una grada (para el murmullo del público)
     crowdNear(pos) {
       let m = 0;

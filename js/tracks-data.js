@@ -34,7 +34,8 @@ export const TRACKS = [
       [112.5, 122.6], [97.8, 122.8]
     ],
     // Verano italiano: cielo claro, praderas y bosque padano
-    theme: { sky: 0x8fc7ec, ground: 0x7ab35f, hill: 0x4e8a4e, tree: 0x2e7d32, sun: 0xfff3d0, hemiGround: 0x3e7a46 }
+    theme: { sky: 0x8fc7ec, ground: 0x7ab35f, hill: 0x4e8a4e, tree: 0x2e7d32, sun: 0xfff3d0, hemiGround: 0x3e7a46 },
+    weather: 'clear'
   },
   {
     name: 'Silverstone',
@@ -58,8 +59,9 @@ export const TRACKS = [
       [38.9, -108.6], [46, -96.7], [50.3, -83.2], [59, -71.9], [69.6, -62.4], [80.2, -53], [90.8, -43.5], [101.4, -34],
       [112, -24.5], [122.5, -15]
     ],
-    // Inglaterra: cielo mas gris, prados britanicos
-    theme: { sky: 0x9fb6cc, ground: 0x6aa75e, hill: 0x47784a, tree: 0x2f6b33, sun: 0xefe9da, hemiGround: 0x3e6b42 }
+    // Inglaterra: lluvia britanica clasica, cielo plomizo y asfalto mojado
+    theme: { sky: 0x9fb6cc, ground: 0x6aa75e, hill: 0x47784a, tree: 0x2f6b33, sun: 0xefe9da, hemiGround: 0x3e6b42 },
+    weather: 'rain'
   },
   {
     name: 'Spa-Francorchamps',
@@ -83,8 +85,9 @@ export const TRACKS = [
       [95.7, 6.8], [81.3, 2.2], [67.5, -3.7], [58, -15.1], [56.1, -30], [58.9, -44.6], [71.7, -52.2], [86.2, -56.5],
       [100.7, -60.7], [115.1, -65.3]
     ],
-    // Ardenas: bosques densos y cielo de verano belga
-    theme: { sky: 0x8ab9e0, ground: 0x4e8b52, hill: 0x2f6b3a, tree: 0x1f5c2e, sun: 0xf6efdd, hemiGround: 0x2f5f38 }
+    // Ardenas al atardecer: sol bajo y naranja, largas sombras
+    theme: { sky: 0x8ab9e0, ground: 0x4e8b52, hill: 0x2f6b3a, tree: 0x1f5c2e, sun: 0xf6efdd, hemiGround: 0x2f5f38 },
+    weather: 'dusk'
   },
   {
     name: 'Circuit de Catalunya',
@@ -110,7 +113,8 @@ export const TRACKS = [
       [139.4, -45.6], [152.9, -41], [166.5, -36.4], [177.3, -28.8], [176.4, -14.5], [175.3, -0.2], [185.2, 6.8],
       [187.4, 20], [187, 34.4], [180.6, 47], [168.5, 54.3], [154.2, 55.1], [139.9, 55.1], [125.5, 55], [111.2, 55], [96.8, 55]
     ],
-    // Tema mediterráneo soleado (Montmeló): cielo claro, campo seco dorado
-    theme: { sky: 0x8fc7ec, ground: 0xb0aa66, hill: 0x8f9550, tree: 0x5f7d38, sun: 0xfff3d0, hemiGround: 0x8f8a52 }
+    // Montmelo nocturno: luces de pista y estrellas sobre el campo seco
+    theme: { sky: 0x8fc7ec, ground: 0xb0aa66, hill: 0x8f9550, tree: 0x5f7d38, sun: 0xfff3d0, hemiGround: 0x8f8a52 },
+    weather: 'night'
   }
 ];

@@ -202,6 +202,21 @@ export class Kart {
       this.parts.body.add(s);
       this.tailGlow.push(s);
     }
+    // Faros (noche/atardecer/lluvia): conos aditivos hacia delante
+    this.lightsOn = false;
+    this.grip = 1;
+    this.beams = [];
+    const beamGeo = new THREE.ConeGeometry(0.55, 3.4, 8, 1, true);
+    for (const sx of [-0.5, 0.5]) {
+      const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+        color: 0xffeec2, transparent: true, opacity: 0.10,
+        depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      beam.rotation.x = Math.PI / 2;      // punta hacia +z (delante)
+      beam.position.set(sx, 0.5, 2.4);
+      this.parts.body.add(beam);
+      this.beams.push(beam);
+    }
     this.pos = new THREE.Vector3();
     this.heading = 0;
     this.speed = 0;
@@ -259,6 +274,11 @@ export class Kart {
     if (lPlate) body.add(makeLPlate());
     const blob = makeBlob();
     root.add(blob);
+    // Reparentar extras al clon GLB: escudo, pilotos y faros seguirian
+    // apuntando a mallas del grupo procedural descartado (quedan muertos)
+    body.add(this.shieldMesh);
+    for (const s of this.tailGlow) body.add(s);
+    for (const bm of this.beams) body.add(bm);
 
     this.parts = {
       group: root, body, wheels, frontPivots,
@@ -327,7 +347,7 @@ export class Kart {
       const slowF = this.slowT > 0 ? 0.62 : 1;   // rayo: motor y tope reducidos
       const maxS = (this.offTrack ? 12 : 30) * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF;
       if (inp.throttle > 0) this.speed += 20 * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
-      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * dt * -inp.throttle;
+      else if (inp.throttle < 0) this.speed -= (this.speed > 0.5 ? 26 : 10) * this.grip * dt * -inp.throttle;
       this.speed -= this.speed * (this.offTrack ? 0.9 : 0.25) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, -9, maxS);
 
@@ -345,7 +365,7 @@ export class Kart {
         this.charge = 0;
       }
 
-      const turn = this.steer * 2.15 *
+      const turn = this.steer * 2.15 * this.grip *
         THREE.MathUtils.clamp(Math.abs(this.speed) / 9, 0, 1) *
         (this.drifting ? 1.5 : 1);
       this.heading += turn * dt * Math.sign(this.speed || 1);
@@ -356,7 +376,7 @@ export class Kart {
     // Desplazamiento
     _fwd.set(Math.sin(this.heading), 0, Math.cos(this.heading));
     _right.set(Math.cos(this.heading), 0, -Math.sin(this.heading));
-    const latTarget = this.drifting ? -this.steer * 7 : 0;
+    const latTarget = this.drifting ? -this.steer * 7 * (0.55 + 0.45 * this.grip) : 0;
     this.latV += (latTarget - this.latV) * Math.min(1, 6 * dt);
     this.pos.addScaledVector(_fwd, this.speed * dt);
     this.pos.addScaledVector(_right, this.latV * dt);
@@ -420,11 +440,14 @@ export class Kart {
     }
     // Pilotos traseros: encendidos al frenar o derrapar, pulso suave en derrape
     const tailOn = inp.throttle < -0.1 || this.drifting;
+    const tailBase = this.lightsOn ? 0.55 : 0.22;
     for (const s of this.tailGlow) {
-      const target = tailOn ? (this.drifting ? 0.95 : 0.8) : 0.22;
+      const target = tailOn ? (this.drifting ? 0.95 : 0.8) : tailBase;
       s.material.opacity += (target - s.material.opacity) * Math.min(1, 10 * dt);
       s.scale.setScalar(0.8 + (tailOn && this.drifting ? Math.sin(this.wheelSpin * 2) * 0.12 : 0));
     }
+    // Faros: solo con clima que los exige
+    for (const b of this.beams) b.visible = this.lightsOn;
   }
 
   spinOut() {

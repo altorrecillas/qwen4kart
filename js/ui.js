@@ -91,10 +91,12 @@ export class UI {
   buildTracks(defs, activeIdx, cb) {
     const box = this.el('track-select');
     box.innerHTML = '';
+    const WICON = { clear: '☀️ Despejado', rain: '🌧️ Lluvia', dusk: '🌇 Atardecer', night: '🌙 Noche' };
     defs.forEach((d, i) => {
       const b = document.createElement('button');
       b.className = 'track-card';
-      b.innerHTML = `${this.trackOutlineSVG(d.controls)}<span class="tc-name">${d.name}</span>`;
+      b.innerHTML = `${this.trackOutlineSVG(d.controls)}<span class="tc-name">${d.name}</span>`
+        + (WICON[d.weather] ? `<span class="tc-w">${WICON[d.weather]}</span>` : '');
       b.addEventListener('click', () => cb(i));
       box.appendChild(b);
     });

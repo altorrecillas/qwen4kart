@@ -149,6 +149,20 @@ export class AudioFX {
     this.windGain.connect(this.master);
     this.windSrc.start();
 
+    // ---- Lluvia: chispeo agudo que sube con la velocidad (setEngine) ----
+    this.rainSrc = ctx.createBufferSource();
+    this.rainSrc.buffer = buf;
+    this.rainSrc.loop = true;
+    this.rainFilter = ctx.createBiquadFilter();
+    this.rainFilter.type = 'highpass';
+    this.rainFilter.frequency.value = 1400;
+    this.rainGain = ctx.createGain();
+    this.rainGain.gain.value = this._rainPending ? 0.14 : 0;
+    this.rainSrc.connect(this.rainFilter);
+    this.rainFilter.connect(this.rainGain);
+    this.rainGain.connect(this.master);
+    this.rainSrc.start();
+
     // ---- Silbido de turbo ----
     this.whine = ctx.createOscillator();
     this.whine.type = 'sine';
@@ -268,6 +282,8 @@ export class AudioFX {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const set = (param, v) => param.setTargetAtTime(v, t, 0.07);
+    // Lluvia: el chispeo sube con la velocidad y se corta en pausa/menu
+    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this._rainPending && on ? 0.06 + 0.12 * Math.min(1, speed01) : 0, t, 0.25);
     const real = this._samples.garraf_carga && this._samples.garraf_retencion;
 
     // ---- RPM suavizada: el motor tiene inercia (no salta con el jitter de la
@@ -533,6 +549,12 @@ export class AudioFX {
   }
 
   // ---- Efectos ----
+  rain(on) {
+    this._rainPending = on;
+    if (!this.ctx) return;   // sin ctx: init() aplicara el estado pendiente
+    this.rainGain.gain.setTargetAtTime(on ? 0.14 : 0, this.ctx.currentTime, 0.6);
+  }
+
   pickup() {
     this.blip(659, 0.07, 'triangle', 0.3);
     this.blip(988, 0.1, 'triangle', 0.28, 0.06);

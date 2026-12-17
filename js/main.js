@@ -19,6 +19,7 @@ import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from '.
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
 import { createChevrons } from './flechas.js';
+import { WEATHER, createRain } from './weather.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
@@ -26,6 +27,7 @@ const AUTO = params.has('auto');
 const TRACK_INDEX = THREE.MathUtils.clamp(parseInt(params.get('track'), 10) || 0, 0, TRACKS.length - 1);
 const TRACK = TRACKS[TRACK_INDEX];
 const THEME = TRACK.theme;
+const W = WEATHER[TRACK.weather] ?? WEATHER.clear;   // clima y hora del circuito
 // ---------- Ajustes persistidos ----------
 const settings = (() => {
   try { return { quality: 'auto', sound: true, track: 0, ...JSON.parse(localStorage.getItem('karts-settings') || '{}') }; }
@@ -61,21 +63,33 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = Q.shadow > 0;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // imagen de película (gavacircuit)
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = W.exposure ?? 1.15;
 const governor = new ResolutionGovernor(renderer, { cap: pixelRatioCap(), min: Q.prMin });
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(THEME.sky);
 
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 700);
 
-const sunDir = new THREE.Vector3(70, 110, 40).normalize();
-const sky = createSky(scene, renderer, THEME, sunDir);
-scene.fog = new THREE.Fog(sky.horizon.getHex(), 150, Q.fogFar);
+const sunDir = new THREE.Vector3(...(W.sunDir ?? [70, 110, 40])).normalize();
+// El domo del cielo consume un theme ajustado por el clima
+const skyTheme = {
+  ...THEME,
+  sky: W.sky ?? THEME.sky,
+  sun: W.sunColor ?? THEME.sun,
+  hemiGround: W.hemiGround ?? THEME.hemiGround,
+};
+const sky = createSky(scene, renderer, skyTheme, sunDir);
+scene.background = new THREE.Color(skyTheme.sky);
+sky.setNight(W.night ?? 0);
+scene.fog = new THREE.Fog(
+  W.fogColor ?? sky.horizon.getHex(),
+  W.fogNear ?? 150,
+  W.fogFar ?? Q.fogFar
+);
 
-const hemi = new THREE.HemisphereLight(THEME.sky, THEME.hemiGround ?? 0x3e7a46, 0.5);
+const hemi = new THREE.HemisphereLight(skyTheme.sky, skyTheme.hemiGround ?? 0x3e7a46, W.hemiInt ?? 0.5);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(THEME.sun ?? 0xfff2d6, 2.4);
+const sun = new THREE.DirectionalLight(W.sunColor ?? THEME.sun ?? 0xfff2d6, W.sunInt ?? 2.4);
 sun.position.copy(sunDir).multiplyScalar(160);
 sun.castShadow = Q.shadow > 0;
 sun.shadow.mapSize.set(Q.shadow, Q.shadow);
@@ -83,6 +97,15 @@ sun.shadow.camera.left = -Q.shadowRange;
 sun.shadow.camera.right = Q.shadowRange;
 sun.shadow.camera.top = Q.shadowRange;
 sun.shadow.camera.bottom = -Q.shadowRange;
+// Sol bajo (atardecer): sombras muy alargadas, frustum mas ancho para no cortarlas
+if (W.wideShadow) {
+  const r = Q.shadowRange * W.wideShadow;
+  sun.shadow.camera.left = -r;
+  sun.shadow.camera.right = r;
+  sun.shadow.camera.top = r;
+  sun.shadow.camera.bottom = -r;
+  sun.shadow.camera.updateProjectionMatrix();
+}
 
 // ---------- Post-proceso (tier alto/medio): bloom + gradación ----------
 // Bloom sutil para sol, llamas de turbo y pilotos; gradación con viñeta y saturación.
@@ -127,7 +150,10 @@ scene.add(sun, sun.target);
 
 // ---------- Mundo ----------
 const track = createTrack(scene, Q.tier, TRACK);
+track.setWet(W.rain);
 ui.setTrack(track);
+// Volumen de lluvia alrededor del jugador (count segun tier)
+const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200) : null;
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name);
@@ -354,6 +380,9 @@ function placeGrid() {
     kart._totalLaps = LAPS;
     kart._raceTime = 0;
     kart.reset(new THREE.Vector3(p.x + n.x * lat, 0, p.z + n.z * lat), track.headingOf(track.tan[idx]), idx);
+    // Clima: agarre (lluvia resbala) y faros encendidos
+    kart.grip = W.grip ?? 1;
+    kart.lightsOn = !!W.lights;
   }
 }
 
@@ -364,6 +393,9 @@ function startRace() {
   prevPos = karts.length;
   lapStart = 0;
   shakeT = 0;
+  audio.rain(W.rain);   // lluvia sonora en circuitos mojados
+  if (W.rain) ui.toast('🌧️ Asfalto mojado: agarre reducido');
+  else if ((W.night ?? 0) > 0.5) ui.toast('🌙 Noche: faros encendidos');
   // Modo de juego: instancia fresca (la copa se continúa si hay partida guardada)
   mode = settings.mode ?? 'carrera';
   elimWarned = false;
@@ -1018,6 +1050,17 @@ function animate() {
   track.updateDecor(elapsed);
   updateConfetti(dt);
   if (particles) particles.update(dt);
+  // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
+  if (rainFX) {
+    rainFX.update(dt, player.pos);
+    if (particles) {
+      for (const k of karts) {
+        if (!k.offTrack && k.speed > 8 && Math.random() < dt * 3) {
+          particles.emit(k.pos.x, 0.12, k.pos.z, 1, 0x9fb6c8, { spread: 0.7, up: 0.8, life: 0.3, grav: 6 });
+        }
+      }
+    }
+  }
   sky.update(camera.position);
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
   sun.position.copy(player.pos).addScaledVector(sunDir, 170);

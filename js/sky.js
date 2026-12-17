@@ -17,7 +17,8 @@ export function createSky(scene, renderer, theme, sunDir) {
       uHorizon: { value: horizon },
       uGround: { value: ground },
       uSunDir: { value: sunDir.clone().normalize() },
-      uSunColor: { value: sunColor }
+      uSunColor: { value: sunColor },
+      uNight: { value: 0 }
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -29,6 +30,7 @@ export function createSky(scene, renderer, theme, sunDir) {
     fragmentShader: /* glsl */`
       uniform vec3 uTop, uHorizon, uGround, uSunColor;
       uniform vec3 uSunDir;
+      uniform float uNight;
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
@@ -39,6 +41,11 @@ export function createSky(scene, renderer, theme, sunDir) {
         // disco de sol + halo
         float s = max(dot(d, uSunDir), 0.0);
         col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08);
+        // estrellas (solo de noche/atardecer): hash de celdas sobre la direccion
+        vec3 cell = floor(d * 230.0);
+        float hs = fract(sin(dot(cell, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+        float star = smoothstep(0.9975, 1.0, hs) * max(h, 0.02) * uNight;
+        col += vec3(0.9, 0.95, 1.0) * star * 1.25;
         gl_FragColor = vec4(col, 1.0);
       }`
   });
@@ -58,6 +65,7 @@ export function createSky(scene, renderer, theme, sunDir) {
 
   return {
     horizon,
+    setNight(v) { mat.uniforms.uNight.value = v; },
     update(camPos) { dome.position.copy(camPos); }
   };
 }
