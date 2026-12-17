@@ -452,17 +452,26 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       tries.push([(si0 + k * 7) % N, side0], [(si0 - k * 7 + N) % N, side0]);
     }
     for (const [si, side] of tries) {
-      const p = pts[si], n = nrm[si];
+      const p = pts[si], n = nrm[si], t = tan[si];
       const x = p.x + n.x * side * (HALF + 11);
       const z = p.z + n.z * side * (HALF + 11);
-      if (minTrackDist(x, z) >= HALF + 8) return { si, side, x, z };
+      // Toda la huella (ancho 26 a lo largo de la pista + fondo 10 hacia
+      // fuera) debe quedar fuera del asfalto de cualquier tramo
+      const ox = n.x * side * 10, oz = n.z * side * 10;
+      const corners = [
+        [x, z],
+        [x + t.x * 13, z + t.z * 13], [x - t.x * 13, z - t.z * 13],
+        [x + ox, z + oz],
+        [x + t.x * 13 + ox, z + t.z * 13 + oz], [x - t.x * 13 + ox, z - t.z * 13 + oz],
+      ];
+      if (corners.every(([px, pz]) => minTrackDist(px, pz) >= HALF + 3)) return { si, side, x, z };
     }
     return null;
   };
   for (const [si0, side0] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
     const spot = placeStand(si0, side0);
     if (!spot) continue;
-    const { si, x: sx, z: sz } = spot;
+    const { si, side, x: sx, z: sz } = spot;
     const stand = new THREE.Group();
     const struct = new THREE.Group();
     stand.add(struct);
@@ -491,9 +500,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     stand.add(f1, f2);
     buildCrowd(stand, 8, quality === 'low' ? 12 : 18);
 
-    const p = pts[si], n = nrm[si];
+    // Orientacion: el frente mira a la pista; el ancho (26 m) queda a lo
+    // largo del circuito y la profundidad (~10 m) hacia fuera (paralela)
+    const n = nrm[si];
     stand.position.set(sx, 0, sz);
-    stand.rotation.y = headingOf(tan[si]);
+    stand.rotation.y = headingOf({ x: n.x * side, z: n.z * side });
     group.add(stand);
     // 3 círculos a lo largo de la grada
     const hx = tan[si].x, hz = tan[si].z;
