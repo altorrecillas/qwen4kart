@@ -14,7 +14,7 @@ Juego de karts arcade 3D estilo Mario Kart, hecho con **Three.js** y jugable dir
 - **Gráficos**: ACES + cielo atmosférico PMREM, sombras dinámicas, niebla, GLB de Blender, vegetación fusionada (pocos draw calls), **3 tiers de calidad** (auto/medio/alto/bajo) + governor de resolución
 - **Sonido**: samples FLAC de gavacircuit (motor/derrape/golpes) + capas WebAudio (viento, turbo, música), audio de entorno (bordillos, público), buses de volumen y vibración
 - **Gamepad** (eje, gatillos, A objeto, RB derrape, Start pausa) y **PWA** instalable offline
-- **Móvil**: botones táctiles de cristal, layout vertical/apaisado, safe-areas, pantalla completa
+- **Móvil**: dirección **deslizando el dedo** (con pistas ◀▶ luminosas), pedales grandes GAS/FRENO con degradado, DERRAPE y 🎁, safe-areas, pantalla completa
 
 ## Jugar en local
 
@@ -33,7 +33,7 @@ Modo demo (la IA conduce al jugador): `http://localhost:8080/?auto=1&laps=1`
 |---|---|---|
 | Acelerar | ↑ / W | GAS |
 | Frenar / atrás | ↓ / S | — |
-| Girar | ← → / A D | joystick izquierdo |
+| Girar | ← → / A D | deslizar el dedo izq/der |
 | Derrape (mini-turbo) | ESPACIO | D |
 | Objeto | SHIFT / C | 🎁 |
 | Cámara (cerca/lejos/cabina) | V | 📷 |

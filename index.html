@@ -77,7 +77,7 @@
       </div>
       <p class="hint">
         Teclado: ↑/W acelerar · ↓/S frenar · ←→/AD girar · ESPACIO derrapar (suelta para mini-turbo) · SHIFT/C objeto · ESC pausa<br>
-        Móvil: ◀ ▶ girar · GAS / FRENO · DERRAPE (curva ámbar) · 🎁 OBJETO · pausa arriba a la derecha
+        Móvil: desliza el dedo a izq/der para girar · pedales GAS / FRENO · DERRAPE (curva ámbar) · 🎁 OBJETO · pausa arriba a la derecha
       </p>
       <p class="version">Karts GP · v1.5.0</p>
     </div>
@@ -142,11 +142,10 @@
   <!-- Controles táctiles -->
   <!-- Táctil (estilo gavacircuit): botones de cristal con icono y etiqueta -->
   <div id="touch" class="hidden tactil">
-    <div class="tc tc-dir" data-ctl="left" aria-label="Girar a la izquierda">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </div>
-    <div class="tc tc-dir" data-ctl="right" aria-label="Girar a la derecha">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M9 4 L17 12 L9 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <!-- Dirección por deslizamiento: arrastra el dedo a izq/der sobre la zona libre -->
+    <div class="tc-steer" data-ctl="steer" aria-label="Desliza el dedo para girar">
+      <div class="steer-hint l">◀</div>
+      <div class="steer-hint r">▶</div>
     </div>
     <div class="tc tc-gas" data-ctl="gas" aria-label="Acelerar">
       <svg class="ico" viewBox="0 0 24 24"><path d="M5 15 L12 7 L19 15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>

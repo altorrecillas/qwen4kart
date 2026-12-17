@@ -203,24 +203,57 @@ select, input { font: inherit; }
   transition: background-color .08s, transform .08s, border-color .08s;
 }
 .tc .ico { width: 44%; height: 44%; }
-.tc span { font: 700 .6rem system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+.tc span { font: 700 .62rem system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
 .tc.on { background: rgba(242, 179, 61, .55); border-color: #f2b33d; color: #fff; transform: scale(.94); }
-.tc-dir { bottom: var(--tbm); width: var(--tb); height: var(--tb); }
-.tc-dir[data-ctl="left"] { left: var(--tl); }
-.tc-dir[data-ctl="right"] { left: calc(var(--tl) + var(--tb) + .8rem); }
-.tc-gas { right: var(--tr); bottom: var(--tbm); width: var(--tb); height: calc(var(--tb) * 1.42); border-color: rgba(61, 220, 132, .75); }
-.tc-gas.on { background: rgba(61, 220, 132, .5); border-color: #3ddc84; }
-.tc-freno { right: calc(var(--tr) + var(--tb) + .8rem); bottom: var(--tbm); width: var(--tb); height: var(--tb); border-color: rgba(255, 59, 46, .75); }
-.tc-freno.on { background: rgba(255, 59, 46, .55); border-color: #ff3b2e; }
+
+/* Zona de dirección por deslizamiento: cubre la pantalla (los botones van encima) */
+.tc-steer {
+  position: absolute; inset: 0; pointer-events: auto; touch-action: none;
+  user-select: none; -webkit-user-select: none;
+}
+.steer-hint {
+  position: absolute; bottom: 26%; font-size: 34px; font-weight: 800;
+  color: rgba(255, 255, 255, .85); opacity: 0; transition: opacity .12s;
+  text-shadow: 0 0 18px rgba(242, 179, 61, .8); pointer-events: none;
+}
+.steer-hint.l { left: calc(env(safe-area-inset-left, 0px) + 4%); }
+.steer-hint.r { right: calc(env(safe-area-inset-right, 0px) + 4%); }
+.tc-steer.sl .steer-hint.l, .tc-steer.sr .steer-hint.r { opacity: 1; }
+
+/* Pedales grandes con degradado y glow */
+.tc-gas {
+  right: var(--tr); bottom: var(--tbm);
+  width: calc(var(--tb) * 1.06); height: calc(var(--tb) * 1.75); border-radius: 1.5rem;
+  border: 2.5px solid rgba(61, 220, 132, .85);
+  background: linear-gradient(180deg, rgba(61, 220, 132, .32), rgba(61, 220, 132, .10));
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.tc-gas.on {
+  background: linear-gradient(180deg, rgba(61, 220, 132, .68), rgba(61, 220, 132, .36));
+  border-color: #3ddc84; box-shadow: 0 0 28px rgba(61, 220, 132, .55); transform: scale(.95);
+}
+.tc-freno {
+  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: var(--tbm);
+  width: calc(var(--tb) * 1.06); height: calc(var(--tb) * 1.06); border-radius: 50%;
+  border: 2.5px solid rgba(255, 59, 46, .85);
+  background: linear-gradient(180deg, rgba(255, 59, 46, .32), rgba(255, 59, 46, .10));
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.tc-freno.on {
+  background: linear-gradient(180deg, rgba(255, 59, 46, .68), rgba(255, 59, 46, .36));
+  border-color: #ff3b2e; box-shadow: 0 0 28px rgba(255, 59, 46, .55); transform: scale(.93);
+}
 .tc-mano {
-  right: calc(var(--tr) + var(--tb) + .8rem); bottom: calc(var(--tbm) + var(--tb) + .8rem);
-  width: calc(var(--tb) * .8); height: calc(var(--tb) * .8); border-radius: 50%;
-  border-color: rgba(242, 179, 61, .75);
+  right: calc(var(--tr) + var(--tb) * 1.06 + .9rem); bottom: calc(var(--tbm) + var(--tb) * 1.06 + .8rem);
+  width: calc(var(--tb) * .82); height: calc(var(--tb) * .82); border-radius: 50%;
+  border-color: rgba(242, 179, 61, .8);
+  background: linear-gradient(180deg, rgba(242, 179, 61, .30), rgba(242, 179, 61, .08));
 }
 .tc-item {
-  right: var(--tr); bottom: calc(var(--tbm) + var(--tb) * 1.42 + .8rem);
-  width: var(--tb); height: calc(var(--tb) * .62); flex-direction: row; gap: .35rem;
-  border-color: rgba(178, 102, 255, .75);
+  right: var(--tr); bottom: calc(var(--tbm) + var(--tb) * 1.75 + .8rem);
+  width: calc(var(--tb) * 1.06); height: calc(var(--tb) * .62); flex-direction: row; gap: .35rem;
+  border-color: rgba(178, 102, 255, .8);
+  background: linear-gradient(180deg, rgba(178, 102, 255, .30), rgba(178, 102, 255, .08));
 }
 .tc-item .ico { width: 1.5rem; height: 1.5rem; }
 .tc-item.on { background: rgba(178, 102, 255, .55); border-color: #b266ff; }

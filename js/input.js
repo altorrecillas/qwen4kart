@@ -19,7 +19,7 @@ export class Input {
       if (e.code === 'KeyV') this.cameraQueued = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.gasTouch = false; this.brakeTouch = false; this.driftTouch = false; });
+    addEventListener('blur', () => { this.keys.clear(); this.gasTouch = false; this.brakeTouch = false; this.driftTouch = false; this.steerTouch = 0; });
     addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -42,11 +42,36 @@ export class Input {
       }
     };
 
-    // Dirección: botones izq/der (se pueden pulsar los dos; gana el último en sumarse)
-    const steer = { left: false, right: false };
-    const updSteer = () => { this.steerTouch = (steer.left ? 1 : 0) - (steer.right ? 1 : 0); };
-    press('left', (v) => { steer.left = v; updSteer(); });
-    press('right', (v) => { steer.right = v; updSteer(); });
+    // Dirección por deslizamiento: arrastra el dedo sobre la zona libre de la
+    // pantalla (los botones capturan su propio puntero por encima). El giro es
+    // proporcional al desplazamiento horizontal desde el punto de contacto.
+    const pad = root.querySelector('[data-ctl="steer"]');
+    if (pad) {
+      let steerId = null, steerX0 = 0;
+      const span = () => Math.max(44, innerWidth * 0.085); // px de arrastre para giro pleno
+      pad.addEventListener('pointerdown', (e) => {
+        if (steerId !== null) return; // solo un dedo gira
+        steerId = e.pointerId;
+        steerX0 = e.clientX;
+        pad.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      pad.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== steerId) return;
+        const dx = steerX0 - e.clientX; // dedo a la izquierda → giro a la izquierda (+)
+        this.steerTouch = Math.max(-1, Math.min(1, dx / span()));
+        pad.classList.toggle('sl', dx > 10);
+        pad.classList.toggle('sr', dx < -10);
+      });
+      const endSteer = (e) => {
+        if (e.pointerId !== steerId) return;
+        steerId = null;
+        this.steerTouch = 0;
+        pad.classList.remove('sl', 'sr');
+      };
+      pad.addEventListener('pointerup', endSteer);
+      pad.addEventListener('pointercancel', endSteer);
+    }
 
     press('gas', (v) => { this.gasTouch = v; });
     press('brake', (v) => { this.brakeTouch = v; });
