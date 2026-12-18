@@ -707,6 +707,7 @@ function startRace() {
     speedFX.vigOn = false;
     speedFX.vig.classList.remove('on');
   }
+  revT = 0;   // timing determinista del primer rev de la siguiente cuenta atrás
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
   lastCountText = '';
@@ -1502,11 +1503,15 @@ function animate() {
     if (revT <= 0 && particles) {
       revT = 0.1 + Math.random() * 0.18;
       for (const k of karts) {
+        if (k.ttOut) continue;   // contrarreloj: rivales ocultos, sin humo en el aire
         if (Math.random() < 0.45) {
           const fx = Math.sin(k.heading), fz = Math.cos(k.heading);
-          particles.emit(k.pos.x - fx * 1.35 + (Math.random() - 0.5) * 0.5, 0.7,
-            k.pos.z - fz * 1.35 + (Math.random() - 0.5) * 0.5, 2, 0xa8b0b8,
-            { spread: 0.9, up: 1.0, life: 0.55, grav: 1.5 });
+          const rx = fz, rz = -fx;                    // vector derecho del kart
+          const s = Math.random() < 0.5 ? 0.26 : -0.26;
+          // punta de los tubos de escape (±0.26, 0.78, −1.7): coincide con kart.js
+          particles.emit(k.pos.x + rx * s - fx * 1.7, 0.78,
+            k.pos.z + rz * s - fz * 1.7, 2, 0xbcc4cc,
+            { spread: 0.9, up: 1.05, life: 0.55, grav: 1.5 });
         }
       }
     }

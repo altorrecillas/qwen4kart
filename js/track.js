@@ -244,6 +244,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   scene.add(group);
   const obstacles = []; // colisiones de objetos estáticos (círculos XZ)
   const swayers = [];   // árboles que se mecen con el viento
+  let neonMat = null;   // cinta neón nocturna (pulso en updateDecor)
   const flags = [];     // banderas que ondean
   const crowds = [];    // públicos animados
   let crowdEx = 0;      // emoción 0..1 (jugador cerca de la grada)
@@ -561,6 +562,36 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       }));
       pool.renderOrder = 3;
       group.add(pool);
+    }
+    // Bordes neón: cintas aditivas a ambos lados de la calzada (look Tron
+    // nocturno); el pulso lo da updateDecor
+    {
+      const off = HALF + 0.35, wid = 0.55;
+      const posArr = [], idx = [];
+      let vi = 0;
+      const step = 2;
+      for (let i = 0; i < N; i += step) {
+        const j = (i + step) % N;
+        const p = pts[i], n = nrm[i], q = pts[j], m = nrm[j];
+        for (const s of [1, -1]) {
+          posArr.push(
+            p.x + n.x * off * s, 0.055, p.z + n.z * off * s,
+            p.x + n.x * (off + wid) * s, 0.055, p.z + n.z * (off + wid) * s,
+            q.x + m.x * (off + wid) * s, 0.055, q.z + m.z * (off + wid) * s,
+            q.x + m.x * off * s, 0.055, q.z + m.z * off * s
+          );
+          idx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
+          vi += 4;
+        }
+      }
+      const rg2 = new THREE.BufferGeometry();
+      rg2.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+      rg2.setIndex(idx);
+      neonMat = new THREE.MeshBasicMaterial({
+        color: 0x35d0ff, transparent: true, opacity: 0.4, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+      });
+      group.add(new THREE.Mesh(rg2, neonMat));
     }
   }
 
@@ -1162,6 +1193,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   function updateDecor(t) {
+    if (neonMat) neonMat.opacity = 0.32 + 0.14 * Math.sin(t * 2.2);
     for (const s of swayers) {
       s.obj.rotation.z = Math.sin(t * 0.9 + s.phase) * 0.035;
       s.obj.rotation.x = Math.cos(t * 0.7 + s.phase) * 0.025;
