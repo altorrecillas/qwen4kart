@@ -650,6 +650,7 @@ let revT = 0;            // reves de motor en la parrilla (cuenta atrás)
 let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
+let finA = 0;   // ángulo de la órbita cinematográfica de meta
 let menuAngle = 0.6;
 let countAngle = 0;   // órbita cinematográfica de la cuenta atrás
 let prevPos = 0;
@@ -739,7 +740,7 @@ function startRace() {
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
   skids.reset();
-  for (const k of karts) { k._wasDrift = false; k._skidAt = null; k._fxAcc = 0; }
+  for (const k of karts) { k._wasDrift = false; k._skidAt = null; k._fxAcc = 0; k._draftCd = 0; }
   for (const t of trails) t.reset();
   // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
   for (const k of karts) {
@@ -1505,6 +1506,14 @@ function updateCamera(dt) {
     camera.position.set(player.pos.x + Math.cos(countAngle) * 10.5, 5.2, player.pos.z + Math.sin(countAngle) * 10.5);
     camera.lookAt(player.pos.x, 1.2, player.pos.z);
     fovTarget = 62 + ((settings.fov ?? 66) - 66);   // respeta el ajuste de FOV
+  } else if (finishDelay > 0) {
+    // Meta: órbita cinematográfica lenta alrededor del kart (cámara lenta)
+    finA += dt * 0.7;
+    _camPos.set(player.pos.x + Math.cos(finA) * 9, 3.6, player.pos.z + Math.sin(finA) * 9);
+    camera.position.lerp(_camPos, 1 - Math.exp(-4 * dt));
+    _look.set(player.pos.x, 1.3, player.pos.z);
+    camera.lookAt(_look);
+    fovTarget = 58 + ((settings.fov ?? 66) - 66);
   } else {
     // Modos de cámara (tecla V / botón táctil): cerca, lejos y cabina
     const CAM = [
@@ -1696,7 +1705,7 @@ function animate() {
     for (const kart of karts) kart.update(dt, {}, true);
     audio.setEngine(true, 0.08, false, false);
   } else if (state === 'race') {
-    updateRace(dt);
+    updateRace(finishDelay > 0 ? dt * 0.35 : dt);   // cámara lenta de meta
     if (hiddenCountdown) { ui.countdown(null); hiddenCountdown = false; }
   }
 
@@ -1741,6 +1750,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { finishDelay = v; }, get state() { return state; } };
 
 animate();
