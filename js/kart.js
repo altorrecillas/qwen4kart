@@ -107,6 +107,23 @@ function paintMat(color) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 });
 }
 
+// Libera los recursos del kart procedural descartado al migrar a GLB.
+// NUNCA tocar: geometrías cacheadas (compartidas por los 8 karts) y blobTex
+// (textura de módulo que reutilizan los blobs nuevos).
+export function disposeProceduralKart(root) {
+  const shared = new Set(_rboxCache.values());
+  for (const g of [_wheelG, _treadG, _hubG]) if (g) shared.add(g);
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
+    if (!o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m.map && m.map !== blobTex) m.map.dispose();
+      m.dispose();
+    }
+  });
+}
+
 export function buildKartMesh(color, accent = null, lPlate = false) {
   const g = new THREE.Group();        // raíz: posición + giro (yaw)
   const body = new THREE.Group();     // cuerpo animado: balanceo (roll/pitch)

@@ -155,7 +155,7 @@ export class SkidMarks {
 // Bandada de aves lejanas: siluetas "V" que circulan alto y baten.
 // Una sola geometría instanciada (10 aves) — coste casi nulo, mucha vida.
 export class Birds {
-  constructor(scene, n = 10) {
+  constructor(scene, n = 10, color = 0x2a2f3a) {
     const g = new THREE.BufferGeometry();
     // ala izquierda + derecha como dos triángulos en V
     const v = new Float32Array([
@@ -164,8 +164,9 @@ export class Birds {
     ]);
     g.setAttribute('position', new THREE.BufferAttribute(v, 3));
     g.computeVertexNormals();
-    const mat = new THREE.MeshBasicMaterial({ color: 0x2a2f3a, side: THREE.DoubleSide, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false });
     this.mesh = new THREE.InstancedMesh(g, mat, n);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.n = n;
     this.d = new THREE.Object3D();

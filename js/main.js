@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createTrack } from './track.js';
 import { createSky } from './sky.js';
 import { ROSTER, TRACKS } from './tracks-data.js';
-import { Kart, setPaintClearcoat } from './kart.js';
+import { Kart, setPaintClearcoat, disposeProceduralKart } from './kart.js';
 import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
@@ -173,8 +173,8 @@ ui.setTrack(track);
 const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200) : null;
 // Laca clearcoat en las pinturas solo en tier alto (GPU de referencia)
 setPaintClearcoat(Q.tier === 'high');
-// Bandada de aves lejanas (no con lluvia)
-const birds = W.rain ? null : new Birds(scene, 10);
+// Bandada de aves lejanas (no con lluvia); de noche, silueta más clara
+const birds = W.rain ? null : new Birds(scene, 10, W.night >= 0.5 ? 0x6b7686 : 0x2a2f3a);
 // Tormenta: destellos de relámpago (luz direccional breve, doble pulso)
 const storm = !!W.storm;
 const boltLight = new THREE.DirectionalLight(0xdfe9ff, 0);
@@ -700,15 +700,9 @@ gltf.load('./assets/models/kart.glb', (g) => {
     const root = k.useModel(g.scene);
     if (!root) continue;
     scene.remove(old);
-    // liberar materiales/texturas del procedural descartado (las geometrías
-    // son compartidas por caché: NUNCA disposear aquí)
-    old.traverse((o) => {
-      if (!o.isMesh || !o.material) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (m.map) m.map.dispose();
-        m.dispose();
-      }
-    });
+    // liberar materiales/geometrías/texturas del procedural descartado
+    // (el helper respeta las geometrías y blobTex compartidos)
+    disposeProceduralKart(old);
     scene.add(root);
   }
 }, undefined, () => { });
@@ -1228,6 +1222,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, get state() { return state; } };
 
 animate();
