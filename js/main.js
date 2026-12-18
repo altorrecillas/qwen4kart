@@ -203,7 +203,7 @@ if (W.rain) {
   cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.8';
   document.body.appendChild(cv);
   const g = cv.getContext('2d');
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);   // clamp: lente 2D barata
   const size = () => {
     cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);   // coords en CSS px
@@ -448,6 +448,16 @@ function kartFx(kart, dt) {
       skids.add(kart.pos.x - fx * 1.05, kart.pos.z - fz * 1.05, kart.heading);
       kart._skidAt = { x: kart.pos.x, z: kart.pos.z };
     }
+    // Chispas de carga del turbo: naranjas desde el umbral mini, azules en
+    // el tramo "supers" (charge/1.3 del HUD), escupe desde los tubos de escape
+    if (kart.charge > 0.45 && particles && Math.random() < 0.55) {
+      const superT = kart.charge > 1.05;
+      for (const side of superT ? [-0.28, 0.28] : [0]) {
+        particles.emit(kart.pos.x - fx * 1.1 + rx * side, 0.35,
+          kart.pos.z - fz * 1.1 + rz * side, 1,
+          superT ? 0x6fc9ff : 0xffa63e, { spread: 1.4, up: 1.6, life: 0.3, grav: 5 });
+      }
+    }
   } else if (kart.offTrack && Math.abs(kart.speed) > 6 && particles) {
     for (const side of [-0.8, 0.8]) {
       const x = kart.pos.x - fx * 1.05 + rx * side;
@@ -603,7 +613,12 @@ function startRace() {
   raceTime = 0;
   leaderT = 0;
   fwT = 0;
-  if (lensFX) lensFX.slides.length = 0;
+  if (lensFX) {
+    lensFX.slides.length = 0;
+    lensFX.spawnT = 0.4;
+    lensFX.g.clearRect(0, 0, innerWidth, innerHeight);
+    lensFX.dirty = false;
+  }
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
   lastCountText = '';

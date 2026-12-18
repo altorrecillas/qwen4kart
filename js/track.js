@@ -31,8 +31,11 @@ function mergeStatic(container) {
       const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
       if (!merged) return null;
       const m = new THREE.Mesh(merged, mat);
-      m.castShadow = true;
-      m.receiveShadow = true;
+      // transparentes/aditivos (haces de luz, decals) NO proyectan sombra:
+      // una cuña sólida del cono sobre la pista quedaba dibujada al revés
+      const solid = !mat.transparent && mat.blending !== THREE.AdditiveBlending;
+      m.castShadow = solid;
+      m.receiveShadow = solid;
       out.add(m);
     }
     return out;
@@ -495,8 +498,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const shaftTex = new THREE.CanvasTexture(sc);
     shaftTex.colorSpace = THREE.SRGBColorSpace;
     const shaftMat = new THREE.MeshBasicMaterial({
-      map: shaftTex, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      map: shaftTex, transparent: true, depthWrite: false, toneMapped: false,
+      blending: THREE.AdditiveBlending, side: THREE.FrontSide,
     });
     const UP = new THREE.Vector3(0, 1, 0);
     const pools = [];
