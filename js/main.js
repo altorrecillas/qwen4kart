@@ -398,13 +398,53 @@ const nameTags = karts.map((k) => {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex, transparent: true, depthWrite: false, opacity: 0,
+    map: tex, transparent: true, depthWrite: false, opacity: 0, toneMapped: false,
   }));
   sp.scale.set(2.3, 0.58, 1);
   sp.visible = false;
   scene.add(sp);
   return sp;
 });
+
+// Rampas de turbo: chevrones aditivos sobre la calzada; cruzarlas da empuje
+// al jugador (recompensa arcade al estilo Mario Kart)
+const padTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(130,225,255,.95)';
+  g.lineWidth = 16; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.shadowColor = 'rgba(80,190,255,.8)'; g.shadowBlur = 10;
+  for (let i = 0; i < 3; i++) {
+    const y = 52 + i * 68;
+    g.beginPath();
+    g.moveTo(26, y + 36); g.lineTo(64, y); g.lineTo(102, y + 36);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const pads = [];
+{
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const si = Math.floor(track.N * (i + 0.5) / n);
+    const h = track.headingOf(track.tan[si]);
+    // chevrones apuntando al sentido de marcha: tras rotX(-90°) la púa de la
+    // textura va a −z; rotY(h+π) alinea −z con el forward (sin h, cos h)
+    const geo = new THREE.PlaneGeometry(3.4, 5.6);
+    geo.rotateX(-Math.PI / 2);
+    geo.rotateY(h + Math.PI);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      map: padTex, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.6,
+    }));
+    mesh.position.set(track.pts[si].x, 0.05, track.pts[si].z);
+    scene.add(mesh);
+    pads.push({ x: track.pts[si].x, z: track.pts[si].z, mesh, cd: 0, flash: 0 });
+  }
+}
 
 // ---------- Objetos (cajas) y bananas ----------
 // Cajas estilo arcade: cubo translúcido con "?", núcleo brillante, halo aditivo,
@@ -754,6 +794,7 @@ function toMenu() {
   state = 'menu';
   paused = false;
   ui.toMenu();
+  setPane(0);           // el asistente vuelve a la primera pantalla
   buildTrackCards();   // refresca badges de medalla conseguidos
   // Si veníamos de una contrarreloj, la parrilla debe volver a verse en la órbita
   for (const k of karts) { k.ttOut = false; k.parts.group.visible = true; }
@@ -866,7 +907,7 @@ ui.bind({
   pause: () => togglePause(),
   fullscreen: toggleFullscreen,
   track: (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; },
-  driver: (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); },
+  driver: (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); applyPaint(i); },
   quality: (v) => { settings.quality = v; saveSettings(); location.reload(); },
   sound: (v) => { settings.sound = v; saveSettings(); audio.setEnabled(v); }
 });
@@ -884,7 +925,36 @@ input.driftMode = settings.driftMode;
 // Reutilizable: toMenu() las repinta para refrescar los badges de medalla
 const buildTrackCards = () => ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
 buildTrackCards();
-ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
+ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); applyPaint(i); });
+
+// ---------- Asistente del menú: una pantalla cada vez (piloto → pintura → circuito → carrera) ----------
+const PANES = [...document.querySelectorAll('#menu .mpane')];
+const dotsBox = document.getElementById('menu-dots');
+const btnPrev = document.getElementById('btn-prev');
+const btnNext = document.getElementById('btn-next');
+PANES.forEach(() => dotsBox.appendChild(document.createElement('i')));
+let paneIdx = 0;
+function setPane(i) {
+  paneIdx = THREE.MathUtils.clamp(i, 0, PANES.length - 1);
+  PANES.forEach((p, j) => p.classList.toggle('active', j === paneIdx));
+  [...dotsBox.children].forEach((d, j) => d.classList.toggle('on', j === paneIdx));
+  btnPrev.disabled = paneIdx === 0;
+  btnNext.classList.toggle('hidden', paneIdx === PANES.length - 1);
+}
+btnPrev.addEventListener('click', () => setPane(paneIdx - 1));
+btnNext.addEventListener('click', () => setPane(paneIdx + 1));
+setPane(0);
+
+// ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
+const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
+settings.paint ??= 0;
+const applyPaint = (idx = settings.driver ?? playerIdx ?? 0) => {
+  karts[idx]?.parts.paintMat?.color.setHex(PAINTS[settings.paint] ?? PAINTS[0]);
+};
+ui.buildPaint(PAINTS, settings.paint, (i) => {
+  settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint();
+});
+applyPaint();
 const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
   const wrap = document.getElementById(wrapId);
   if (!wrap) return; // tolerante: un HTML viejo no debe vaciar el menú
@@ -1457,11 +1527,30 @@ function animate() {
       sp.visible = on;
       if (on) {
         sp.position.set(k.pos.x, 2.75, k.pos.z);
-        sp.material.opacity = Math.min(1, (42 - d) / 14) * 0.92;
+        // escala por distancia (cerca = más pequeña) + fundido <5.5 m para
+        // que una etiqueta gigante no tape la escena (revisor v1.47)
+        const sc = THREE.MathUtils.clamp(d / 12, 0.55, 1);
+        sp.scale.set(2.3 * sc, 0.58 * sc, 1);
+        sp.material.opacity = Math.min(1, (42 - d) / 14) * 0.92 *
+          THREE.MathUtils.clamp((d - 3.5) / 2, 0, 1);
       }
     }
   } else {
     for (const sp of nameTags) sp.visible = false;
+  }
+  // Rampas de turbo: pulso de los chevrones + cruce del jugador (cd 2 s por
+  // rampa; el flash del impacto decae con pd.flash)
+  for (const pd of pads) {
+    pd.cd = Math.max(0, pd.cd - dt);
+    pd.flash = Math.max(0, pd.flash - dt * 2.5);
+    pd.mesh.material.opacity = Math.min(1, 0.45 + 0.2 * Math.sin(elapsed * 3 + pd.x * 0.13) + pd.flash);
+    if (state === 'race' && pd.cd === 0 &&
+        Math.hypot(player.pos.x - pd.x, player.pos.z - pd.z) < 2.6) {
+      pd.cd = 2; pd.flash = 0.5;
+      player.boostTimer = Math.max(player.boostTimer, 0.9);
+      audio.boost(); ui.toast('💨 ¡RAMPA!');
+      if (settings.vibe !== false) navigator.vibrate?.(25);
+    }
   }
   track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
@@ -1608,6 +1697,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, get state() { return state; } };
 
 animate();

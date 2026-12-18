@@ -29,7 +29,7 @@
 /* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
 @media (pointer: coarse) and (orientation: portrait) {
   .tactil {
-    --tb: clamp(60px, 18vw, 108px);
+    --tb: clamp(68px, 20vw, 124px);
     --tl: calc(env(safe-area-inset-left, 0px) + .8rem);
     --tr: calc(env(safe-area-inset-right, 0px) + .8rem);
     --tbm: calc(env(safe-area-inset-bottom, 0px) + .9rem);
@@ -46,7 +46,7 @@
   /* Chips de vueltas más pequenos y camara/pausa mas discretas: sin choque en 360px */
   #hud-top { left: calc(8px + env(safe-area-inset-left, 0px)); }
   #hud-lap, #hud-pos { font-size: 11.5px; padding: 4px 8px; }
-  .tc-mini { width: 56px; height: 56px; }
+  .tc-mini { width: 60px; height: 60px; }
   #speed-box {
     top: calc(env(safe-area-inset-top, 0px) + 9.8rem);
     left: 50%; right: auto; bottom: auto;
@@ -61,24 +61,22 @@
   /* La aguja baja un poco: sin solapar los botones camara/pausa (.tc-arr) */
   #gauge-canvas { top: calc(env(safe-area-inset-top, 0px) + 5.4rem); }
 
-  /* Menú vertical compacto: cabe entero sin scroll */
-  .menu-card { padding: 12px 10px; max-width: 560px; }
+  /* Menú vertical compacto: cada pantalla del asistente cabe sin scroll */
+  .menu-card { padding: 12px 12px 10px; }
   .checker-strip { display: none; }
-  .menu-card h1 { font-size: clamp(28px, 8.6vw, 40px); }
-  .tagline { margin: 6px 0 12px; font-size: 13px; }
   .sec { margin: 10px 0 6px; }
-  .menu-card .big { padding: 11px 30px; font-size: 18px; }
+  .menu-card .big { padding: 12px 30px; font-size: 18px; }
   .track-card { padding: 7px 6px 6px; gap: 4px; }
   .track-card .tmap { height: 44px; }
   .drv, .chips button { padding: 7px 11px; font-size: 12.5px; }
   .hint { display: none; }
-  .version { margin-top: 8px; }
+  .version { margin-top: 6px; }
   .menu-actions button { padding: 9px 10px; font-size: 13px; }
+  .menu-foot .nav { min-width: 92px; padding: 9px 10px; font-size: 13px; }
 }
 
 /* Verticales muy bajas (p. ej. 360x640): apretar un punto más para no scrollear */
 @media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
-  .tagline { display: none; }
   .sec { margin: 6px 0 4px; }
   .menu-card .big { padding: 9px 24px; font-size: 16px; }
   .menu-actions { margin-top: 8px; }
@@ -90,14 +88,9 @@
 
 /* Horizontal muy baja (móvil apaisado pequeño): compactar un punto */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) {
-  .tactil { --tb: clamp(56px, 17vh, 100px); }
-  .menu-card { padding: 10px 16px; }
-  .menu-card h1 { font-size: 34px; }
-  .tagline { margin: 6px 0 10px; font-size: 13px; }
+  .tactil { --tb: clamp(64px, 19vh, 112px); }
   .hint { display: none; }
-  .menu-card button { padding: 7px 12px; }
-  .menu-card .big { padding: 10px 26px; font-size: 17px; }
-  #sel-mode { padding: 7px 12px; }
+  .menu-card button { padding: 8px 13px; }
   .menu-card .row { margin-top: 7px; gap: 7px; }
   /* Ajustes compactos para que también quepa sin scroll */
   .panel { gap: 6px; }

@@ -55,28 +55,34 @@
   <!-- Viñeta fuera de #hud: stacking propio (z2 < speedFX 3 < lente 4 < HUD 5) -->
   <div id="vig"></div>
 
-  <!-- Menú principal -->
+  <!-- Menú principal: asistente de 4 pantallas (piloto → pintura → circuito → carrera) -->
   <div id="menu">
     <div class="menu-card">
-      <div class="menu-col menu-left">
+      <header class="menu-head">
         <div class="checker-strip" aria-hidden="true"></div>
         <h1>🏁 KARTS <span>GP</span></h1>
-        <p class="tagline">Carreras arcade 3D · 8 pilotos · objetos, derrapes y rebufo</p>
-        <button id="btn-play" class="big">▶ JUGAR</button>
-        <div class="row menu-actions">
-          <button id="btn-settings">⚙ Ajustes</button>
-          <button id="btn-fs">⛶ Pantalla completa</button>
-        </div>
-        <p class="version">Karts GP · v1.47.0</p>
-      </div>
-      <div class="menu-col menu-right">
-        <div class="sec"><span class="sec-t">🏎️ Piloto</span></div>
-        <div class="row" id="driver-select"></div>
+        <div class="menu-dots" id="menu-dots" aria-hidden="true"></div>
+      </header>
 
+      <section class="mpane active" data-pane="0">
+        <div class="sec"><span class="sec-t">🏎️ Piloto</span></div>
+        <div id="driver-select"></div>
+        <p class="hint pane-hint">Cada piloto tiene velocidad, aceleración y agarre distintos.</p>
+      </section>
+
+      <section class="mpane" data-pane="1">
+        <div class="sec"><span class="sec-t">🎨 Pintura</span></div>
+        <div id="paint-select"></div>
+        <p class="hint pane-hint">Laca de la carrocería de tu kart: se aplica al momento.</p>
+      </section>
+
+      <section class="mpane" data-pane="2">
         <div class="sec"><span class="sec-t">🗺️ Circuito</span></div>
         <div id="track-select"></div>
+      </section>
 
-        <div class="sec"><span class="sec-t">🎮 Modo</span></div>
+      <section class="mpane" data-pane="3">
+        <div class="sec"><span class="sec-t">🎮 Carrera</span></div>
         <div class="row chips" id="mode-chips">
           <button data-mode="carrera">🏁 Carrera</button>
           <button data-mode="copa">🏆 Copa</button>
@@ -89,11 +95,20 @@
           <button data-laps="3">3 vueltas</button>
           <button data-laps="5">5 vueltas</button>
         </div>
-      </div>
-      <p class="hint menu-hint">
-        Teclado: ↑/W acelerar · ↓/S frenar · ←→/AD girar · ESPACIO derrapar (suelta para mini-turbo) · SHIFT/C objeto · ESC pausa<br>
-        Móvil: desliza el dedo a izq/der para girar · pedales GAS / FRENO · DERRAPE (mantener/auto/pulsación en ⚙ Ajustes) · 🎁 OBJETO · pausa arriba a la derecha
-      </p>
+        <button id="btn-play" class="big">▶ ¡A CARRERA!</button>
+        <p class="hint pane-hint">Teclado: ↑ acelerar · ↓ frenar · ←→ girar · ESPACIO derrapar · SHIFT objeto<br>
+          Móvil: desliza para girar · pedales GAS/FRENO · DERRAPE · 🎁 OBJETO</p>
+      </section>
+
+      <footer class="menu-foot">
+        <button id="btn-prev" class="nav">← Atrás</button>
+        <div class="row menu-actions">
+          <button id="btn-settings">⚙ Ajustes</button>
+          <button id="btn-fs">⛶</button>
+        </div>
+        <button id="btn-next" class="nav">Siguiente →</button>
+      </footer>
+      <p class="version">Karts GP · v1.48.0</p>
     </div>
   </div>
 

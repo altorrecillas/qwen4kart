@@ -401,7 +401,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         const j = i % N, p = pts[j], n = nrm[j], v = i / N;
         // Mismos samples que el asfalto; el offset se limita por curvatura para
         // que la cinta siga el borde sin plegarse en curvas cerradas
-        const i0 = edgeOff(j, side, HALF), i1 = edgeOff(j, side, HALF + cw);
+        const i0 = edgeOff(j, side, HALF), i1 = Math.max(edgeOff(j, side, HALF + cw), i0 + 0.15);
         cpos.set([p.x + n.x * side * i0, 0.045, p.z + n.z * side * i0,
                   p.x + n.x * side * i1, 0.045, p.z + n.z * side * i1], vp);
         cuv.set([0, v, 1, v], vu);

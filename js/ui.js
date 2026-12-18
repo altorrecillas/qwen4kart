@@ -138,6 +138,26 @@ export class UI {
     this.driverBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
   }
 
+  buildPaint(colors, activeIdx, cb) {
+    const box = this.el('paint-select');
+    box.innerHTML = '';
+    colors.forEach((hex, i) => {
+      const b = document.createElement('button');
+      b.className = 'sw';
+      b.style.background = '#' + hex.toString(16).padStart(6, '0');
+      b.setAttribute('aria-label', 'Pintura ' + (i + 1));
+      b.addEventListener('click', () => cb(i));
+      box.appendChild(b);
+    });
+    this.paintBtns = [...box.children];
+    this.setPaintActive(activeIdx);
+  }
+
+  setPaintActive(idx) {
+    if (!this.paintBtns) return;
+    this.paintBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+  }
+
   turbo(v) {
     this.el('turbo-fill').style.width = Math.round(v * 100) + '%';
   }

@@ -18,17 +18,23 @@ html, body {
 
 button {
   font: inherit; color: #fff;
-  background: #1c2740; border: 1px solid #33415e;
-  border-radius: 12px; padding: 10px 16px; cursor: pointer;
+  background: linear-gradient(180deg, #2b3a5f, #1c2740);
+  border: 1px solid #3a4a70;
+  border-radius: 14px; padding: 11px 18px; cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+  transition: transform .08s, box-shadow .18s, border-color .18s, filter .18s;
 }
+button:hover { border-color: rgba(255, 213, 77, .55); box-shadow: 0 4px 16px rgba(0, 0, 0, .4), 0 0 14px rgba(255, 213, 77, .18); }
 button:active { transform: scale(.95); }
+button:disabled { opacity: .4; pointer-events: none; }
 .big {
-  font-size: 20px; font-weight: 900; letter-spacing: .06em;
+  font-size: 21px; font-weight: 900; letter-spacing: .06em;
   background: linear-gradient(180deg, #ffc233, #f59e0b 55%, #e08700); color: #141414;
-  border: none; padding: 14px 40px; border-radius: 16px;
-  box-shadow: 0 6px 24px rgba(245,158,11,.35), inset 0 1px 0 rgba(255,255,255,.45);
+  border: none; padding: 16px 44px; border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(245, 158, 11, .45), inset 0 1px 0 rgba(255, 255, 255, .5);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .25);
 }
-.big:hover { box-shadow: 0 8px 30px rgba(245,158,11,.5), inset 0 1px 0 rgba(255,255,255,.45); }
+.big:hover { box-shadow: 0 10px 36px rgba(245, 158, 11, .6), inset 0 1px 0 rgba(255, 255, 255, .5); filter: brightness(1.05); }
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 #track-select button.active, #driver-select button.active { border-color: #ffd54d; color: #ffd54d; box-shadow: 0 0 0 1px #ffd54d inset; }
 #driver-select .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
@@ -46,7 +52,8 @@ button:active { transform: scale(.95); }
 }
 
 /* Tarjetas de circuito con mini-mapa SVG */
-#track-select { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+#track-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+#btn-play { margin-top: 16px; width: 100%; max-width: 430px; }
 .track-card {
   position: relative;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -226,35 +233,57 @@ button:active { transform: scale(.95); }
   position: fixed; inset: 0; z-index: 10;
   display: flex; align-items: center; justify-content: center;
   background: radial-gradient(1200px 700px at 50% 20%, rgba(59,130,246,.25), transparent),
-              linear-gradient(180deg, rgba(8,11,20,.55), rgba(8,11,20,.85));
+              linear-gradient(180deg, rgba(8,11,20,.45), rgba(8,11,20,.78));
   overflow-y: auto;
 }
 .menu-card {
-  display: grid; grid-template-columns: 1fr; gap: 2px;
-  text-align: center; padding: 24px; max-width: 640px; margin: auto;
+  width: min(94vw, 780px); margin: auto; padding: 18px 22px 14px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(26, 34, 56, .88), rgba(14, 19, 34, .88));
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 22px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
 }
-.menu-col { display: flex; flex-direction: column; }
-.menu-actions { margin-top: 12px; }
-.menu-actions button { flex: 1; }
-.menu-hint { grid-column: 1 / -1; }
-.menu-card h1 { font-size: clamp(42px, 9vw, 74px); letter-spacing: 2px; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
-
-/* Menú a dos columnas (escritorio, tablet y móvil apaisado): todo a la vista
-   sin scroll — izq: identidad + JUGAR; dcha: piloto/circuito/modo */
-@media (min-width: 720px) {
-  .menu-card {
-    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-    gap: 12px 30px; max-width: 920px; align-items: center;
-  }
-  .menu-card h1 { font-size: clamp(34px, 4.4vw, 52px); white-space: nowrap; }
-  .menu-left { justify-content: center; }
-  .menu-right { text-align: left; }
-  .menu-hint { margin-top: 10px; }
-}
+.menu-head { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.menu-card h1 { font-size: clamp(30px, 5.4vh, 46px); letter-spacing: 2px; text-shadow: 0 6px 30px rgba(0,0,0,.6); }
 .menu-card h1 span { color: #ffd54d; }
-.tagline { opacity: .85; margin: 10px 0 24px; font-size: 15px; }
+.menu-dots { display: flex; gap: 9px; }
+.menu-dots i {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: rgba(255,255,255,.22); transition: background .2s, box-shadow .2s, transform .2s;
+}
+.menu-dots i.on { background: #ffd54d; box-shadow: 0 0 10px rgba(255,213,77,.8); transform: scale(1.2); }
+
+/* Asistente: una pantalla visible cada vez (sin scroll), entrada con fade-slide */
+.mpane { display: none; }
+.mpane.active { display: block; animation: paneIn .22s ease; }
+@keyframes paneIn { from { opacity: 0; transform: translateY(10px); } }
+.pane-hint { margin-top: 12px; }
+#driver-select {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px; text-align: left;
+}
+#paint-select { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; padding: 8px 0; }
+.sw {
+  width: clamp(46px, 7.2vh, 62px); height: clamp(46px, 7.2vh, 62px);
+  border-radius: 50%; border: 3px solid rgba(255,255,255,.28); cursor: pointer;
+  box-shadow: inset 0 -10px 14px rgba(0,0,0,.35), 0 5px 16px rgba(0,0,0,.45);
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+.sw:hover { transform: scale(1.1); }
+.sw.active {
+  border-color: #ffd54d; transform: scale(1.16);
+  box-shadow: 0 0 0 4px rgba(255,213,77,.3), 0 0 22px rgba(255,213,77,.45), inset 0 -10px 14px rgba(0,0,0,.35);
+}
+.menu-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.09);
+}
+.menu-foot .nav { min-width: 118px; font-weight: 700; }
+.menu-actions { margin-top: 0; }
+.menu-actions button { flex: 1; }
 .hint { opacity: .6; font-size: 12.5px; margin-top: 18px; line-height: 1.7; }
-.version { opacity: .45; font-size: 11.5px; margin-top: 10px; letter-spacing: .06em; }
+.version { opacity: .45; font-size: 11.5px; margin-top: 8px; letter-spacing: .06em; }
 
 .panel {
   position: fixed; inset: 0; z-index: 11;
@@ -310,21 +339,23 @@ select, input { font: inherit; }
 /* ---------- Táctil (estilo gavacircuit: botones de cristal, safe-area) ---------- */
 #touch { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
 .tactil {
-  --tb: clamp(62px, 18vh, 132px);
+  --tb: clamp(72px, 21vh, 150px);
   --tl: calc(env(safe-area-inset-left, 0px) + 1rem);
   --tr: calc(env(safe-area-inset-right, 0px) + 1rem);
   --tbm: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
 .tc {
   position: absolute; pointer-events: auto; touch-action: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
-  color: rgba(255, 255, 255, .92); background: rgba(10, 11, 13, .36);
-  border: 2px solid rgba(255, 255, 255, .42); border-radius: 1.2rem;
-  backdrop-filter: blur(2px); user-select: none; -webkit-user-select: none;
-  transition: background-color .08s, transform .08s, border-color .08s;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  color: rgba(255, 255, 255, .94); background: rgba(10, 11, 13, .36);
+  border: 2.5px solid rgba(255, 255, 255, .45); border-radius: 1.4rem;
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  user-select: none; -webkit-user-select: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .18);
+  transition: background-color .08s, transform .08s, border-color .08s, box-shadow .12s;
 }
-.tc .ico { width: 44%; height: 44%; }
-.tc span { font: 700 .62rem system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.tc .ico { width: 44%; height: 44%; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+.tc span { font: 800 .66rem system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .92; }
 .tc.on { background: rgba(242, 179, 61, .55); border-color: #f2b33d; color: #fff; transform: scale(.94); }
 
 /* Zona de dirección por deslizamiento: cubre la pantalla (los botones van encima) */
@@ -381,7 +412,7 @@ select, input { font: inherit; }
 .tc-item .ico { width: 1.5rem; height: 1.5rem; }
 .tc-item.on { background: rgba(178, 102, 255, .55); border-color: #b266ff; }
 .tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .6rem; }
-.tc-mini { position: static; width: clamp(44px, 11vh, 66px); height: clamp(44px, 11vh, 66px); border-radius: 50%; border-width: 1.5px; }
+.tc-mini { position: static; width: clamp(50px, 12vh, 72px); height: clamp(50px, 12vh, 72px); border-radius: 50%; border-width: 1.5px; }
 
 #fatal {
   position: fixed; inset: 0; z-index: 20; background: #0b1020;
@@ -394,17 +425,22 @@ select, input { font: inherit; }
   .podio-top { flex-wrap: wrap; gap: 12px; }
 }
 
-/* Móvil apaisado (p. ej. 844×390): la tarjeta debe caber sin scroll */
+/* Móvil apaisado (p. ej. 844×390): cada pantalla del asistente cabe sin scroll */
 @media (max-height: 430px) {
-  .menu-card { max-width: 760px; padding: 12px; }
-  .menu-card h1 { font-size: clamp(30px, 6vh, 44px); }
+  .menu-card { width: min(96vw, 880px); padding: 10px 16px 8px; border-radius: 16px; }
+  .menu-card h1 { font-size: clamp(24px, 5vh, 34px); }
   .checker-strip { display: none; }
-  .sec { margin: 8px 0 6px; }
-  #track-select { grid-template-columns: repeat(4, 1fr); }
-  .track-card .tmap { height: 40px; }
-  .track-card { padding: 6px 6px 5px; }
+  .menu-dots { gap: 7px; }
+  .menu-dots i { width: 8px; height: 8px; }
+  .sec { margin: 6px 0 6px; }
+  #track-select { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .track-card .tmap { height: 36px; }
+  .track-card { padding: 5px 5px 4px; gap: 3px; }
   .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }
   .hint { display: none; }
+  .menu-foot { margin-top: 8px; padding-top: 8px; }
+  .menu-foot .nav { min-width: 96px; padding: 8px 12px; font-size: 13px; }
+  #btn-play { margin-top: 10px; padding: 11px 30px; font-size: 18px; border-radius: 14px; }
   .podio { width: min(94vw, 620px); padding: 12px 18px; border-radius: 16px; }
   .podio-lema { font-size: 12px; margin-bottom: 6px; }
   .podio-top { gap: 14px; margin-bottom: 8px; flex-wrap: nowrap; }
@@ -424,7 +460,7 @@ select, input { font: inherit; }
   #hud-right { display: none; } /* slot de objeto viejo: vive en el botón OBJETO táctil */
   #speed-box {
     font-size: 22px;
-    bottom: calc(clamp(62px, 18vh, 132px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(clamp(72px, 21vh, 150px) * 1.42 + 1.8rem + env(safe-area-inset-bottom, 0px));
   }
   /* Clasificación compacta (8 pilotos caben sin tapar el minimapa) */
   #hud-stand { gap: 3px; }

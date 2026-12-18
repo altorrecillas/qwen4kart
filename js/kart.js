@@ -287,7 +287,7 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
   const blob = makeBlob();
   g.add(blob);
 
-  return { group: g, body, wheels, frontPivots, flame, head, blob };
+  return { group: g, body, wheels, frontPivots, flame, head, blob, paintMat: paint };
 }
 
 // Sombra de contacto bajo el kart
@@ -440,11 +440,11 @@ export class Kart {
       // también con materiales en array (monomaterial hoy, robustez futura)
       const swap = (m) => (m.name === 'Paint' ? paintGLB : m.name === 'Accent' ? accMat : m);
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
-      o.castShadow = true;
+      // la llama aditivo no proyecta sombra opaca (revisor v1.47)
+      o.castShadow = o !== flame;
     });
     // fusionar estáticas antes de reparentar escudo/faros/llama (dinámicos)
     bakeKartStatic(root, body);
-    if (flame) flame.visible = false;
     if (lPlate) body.add(makeLPlate());
     const blob = makeBlob();
     root.add(blob);
@@ -458,7 +458,7 @@ export class Kart {
       group: root, body, wheels, frontPivots,
       flame: flame || { visible: false, scale: { set() {} } },
       head: head || { position: { y: 1.62 } },
-      blob
+      blob, paintMat: paintGLB,
     };
     this._headBaseY = head ? head.position.y : 1.62;
     return root;
