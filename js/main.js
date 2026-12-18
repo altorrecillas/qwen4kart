@@ -140,6 +140,11 @@ const GradeShader = {
 };
 let composer = null, bloomPass = null, gradePass = null;
 const BLOOM_BASE = 0.34;
+// Bloom según clima: la noche/atardecer lucen luces y bloom; la lluvia apaga
+let bloomBase = BLOOM_BASE;
+if ((W.night ?? 0) >= 0.6) bloomBase = 0.5;
+else if ((W.night ?? 0) >= 0.15) bloomBase = 0.42;
+else if (W.rain) bloomBase = 0.3;
 if (Q.tier !== 'low') {
   try {
     composer = new EffectComposer(renderer);
@@ -1219,7 +1224,7 @@ function animate() {
   updateCamera(dt);
   // El bloom respira con el turbo: golpe de luz al acelerar
   if (bloomPass) {
-    const target = BLOOM_BASE + (player.boostTimer > 0 ? 0.28 : 0) + (player.spinTimer > 0 ? 0.1 : 0);
+    const target = bloomBase + (player.boostTimer > 0 ? 0.28 : 0) + (player.spinTimer > 0 ? 0.1 : 0);
     bloomPass.strength += (target - bloomPass.strength) * Math.min(1, dt * 5);
   }
   renderFrame();
