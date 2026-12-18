@@ -663,6 +663,41 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       group.add(post);
     }
   }
+  // Tablones de distancia (faltan 300/200/100 m para la meta): mismo formato
+  // que las vallas pero con textura numérica blanca
+  {
+    const distTex = (label) => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const g = c.getContext('2d');
+      g.fillStyle = '#f2f4f6'; g.fillRect(0, 0, 256, 64);
+      g.fillStyle = '#c8102e'; g.fillRect(0, 0, 256, 8); g.fillRect(0, 56, 256, 8);
+      g.fillStyle = '#14171d';
+      g.font = 'bold 40px system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(label, 128, 34);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
+    };
+    const distGeo = new THREE.PlaneGeometry(1.7, 0.55);
+    for (const [f, label] of [[0.35, '300 m'], [0.55, '200 m'], [0.78, '100 m']]) {
+      const i = Math.floor(f * N);
+      const side = 1;
+      const p = pts[i], n = nrm[i];
+      // desplazamiento tangencial para no solaparse con la valla de ese tramo
+      const bx = p.x + n.x * side * (HALF + 2.5) + tan[i].x * 4.2;
+      const bz = p.z + n.z * side * (HALF + 2.5) + tan[i].z * 4.2;
+      const board = new THREE.Mesh(distGeo, distTex(label));
+      board.position.set(bx, 1.85, bz);
+      board.rotation.y = headingOf({ x: -side * n.x, z: -side * n.z });
+      group.add(board);
+      const post = new THREE.Mesh(postGeo, boardPostMat);
+      post.position.set(bx, 0.9, bz);
+      post.scale.y = 2.2;
+      group.add(post);
+    }
+  }
   // Muro de neumáticos en el exterior de las curvas más cerradas
   const tireGeo = new THREE.TorusGeometry(0.52, 0.24, 7, 12);
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x23262c });
@@ -685,6 +720,18 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         const tire = new THREE.Mesh(tireGeo, (i + t) % 5 === 0 ? tireMatW : tireMat);
         tire.rotation.x = Math.PI / 2;
         tire.position.set(cx + tan[i].x * (t - 1.5) * 1.05, 0.26 + layer * 0.46, cz + tan[i].z * (t - 1.5) * 1.05);
+        group.add(tire);
+      }
+    }
+    // pila piramidal (2x2 + 1) tras el muro: más vida visual en las curvas
+    for (let layer = 0; layer < 2; layer++) {
+      const cnt = layer ? 1 : 4;
+      for (let t = 0; t < cnt; t++) {
+        const tx = cx + n.x * 2.1 + tan[i].x * (layer ? 0 : ((t % 2) - 0.5) * 1.08);
+        const tz = cz + n.z * 2.1 + tan[i].z * (layer ? 0 : ((Math.floor(t / 2) - 0.5) * 1.08));
+        const tire = new THREE.Mesh(tireGeo, tireMat);
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(tx, 0.26 + layer * 0.46, tz);
         group.add(tire);
       }
     }

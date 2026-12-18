@@ -35,6 +35,28 @@ function getBlobTex() {
   return blobTex;
 }
 
+// Caja con esquinas redondeadas (esferificación): da aspecto de carrocería
+// moldeada en vez de caja de cartón. r = radio de chaflán.
+function roundedBox(w, h, d, r = 0.1, seg = 2) {
+  const iw = Math.max(0.01, w - 2 * r), ih = Math.max(0.01, h - 2 * r), id = Math.max(0.01, d - 2 * r);
+  const g = new THREE.BoxGeometry(w, h, d, seg, seg, seg);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    c.set(
+      THREE.MathUtils.clamp(v.x, -iw / 2, iw / 2),
+      THREE.MathUtils.clamp(v.y, -ih / 2, ih / 2),
+      THREE.MathUtils.clamp(v.z, -id / 2, id / 2)
+    );
+    const dx = v.x - c.x, dy = v.y - c.y, dz = v.z - c.z;
+    const l = Math.hypot(dx, dy, dz);
+    if (l > 1e-6) pos.setXYZ(i, c.x + (dx / l) * r, c.y + (dy / l) * r, c.z + (dz / l) * r);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function buildKartMesh(color, accent = null, lPlate = false) {
   const g = new THREE.Group();        // raíz: posición + giro (yaw)
   const body = new THREE.Group();     // cuerpo animado: balanceo (roll/pitch)
@@ -49,18 +71,18 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
 
   const add = (mesh, parent = body) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
 
-  // Chasis y morro
-  add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 2.6), paint)).position.y = 0.55;
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 1.1), paint)).position.set(0, 0.5, 1.75);
-  const wing = add(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.09, 0.55), acc));
+  // Chasis y morro (cajas redondeadas: carrocería moldeada)
+  add(new THREE.Mesh(roundedBox(1.5, 0.42, 2.6, 0.12), paint)).position.y = 0.55;
+  add(new THREE.Mesh(roundedBox(0.9, 0.3, 1.1, 0.09), paint)).position.set(0, 0.5, 1.75);
+  const wing = add(new THREE.Mesh(roundedBox(1.75, 0.09, 0.55, 0.04), acc));
   wing.position.set(0, 0.34, 2.15);
   // Podios laterales
   for (const sx of [-1, 1]) {
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 1.5), acc)).position.set(sx * 0.88, 0.52, -0.1);
+    add(new THREE.Mesh(roundedBox(0.34, 0.34, 1.5, 0.1), acc)).position.set(sx * 0.88, 0.52, -0.1);
   }
   // Suelo y motor
   add(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.09, 2.9), dark)).position.y = 0.3;
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.5, 0.55), dark)).position.set(0, 0.82, -1.05);
+  add(new THREE.Mesh(roundedBox(0.72, 0.5, 0.55, 0.08), dark)).position.set(0, 0.82, -1.05);
   // tubos de escape
   for (const sx of [-1, 1]) {
     const pipe = add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 8), chrome));
@@ -68,10 +90,10 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
     pipe.position.set(sx * 0.26, 0.78, -1.42);
   }
   // Asiento + respaldo
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.45), dark)).position.set(0, 0.95, -0.6);
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.16), dark)).position.set(0, 1.25, -0.88);
+  add(new THREE.Mesh(roundedBox(0.85, 0.5, 0.45, 0.1), dark)).position.set(0, 0.95, -0.6);
+  add(new THREE.Mesh(roundedBox(0.85, 0.75, 0.16, 0.06), dark)).position.set(0, 1.25, -0.88);
   // Alerón trasero con soportes
-  const spoiler = add(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.13, 0.42), acc));
+  const spoiler = add(new THREE.Mesh(roundedBox(1.45, 0.13, 0.42, 0.05), acc));
   spoiler.position.set(0, 1.42, -1.32);
   for (const sx of [-1, 1]) {
     add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.45, 0.09), dark)).position.set(sx * 0.55, 1.18, -1.32);
@@ -101,9 +123,11 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
     arm.position.set(sx * 0.3, 1.22, -0.1);
   }
 
-  // Ruedas con cubre-discos
-  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.36, 12);
+  // Ruedas con cubre-discos y banda de rodadura (toro) para perfil real
+  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.36, 16);
   wheelGeo.rotateZ(Math.PI / 2);
+  const treadGeo = new THREE.TorusGeometry(0.30, 0.085, 8, 18);
+  treadGeo.rotateY(Math.PI / 2);
   const hubGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.38, 8);
   hubGeo.rotateZ(Math.PI / 2);
   const wheels = [];
@@ -111,12 +135,16 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
   for (const [sx, sz, front] of [[-1, 0.95, true], [1, 0.95, true], [-1, -0.85, false], [1, -0.85, false]]) {
     const pivot = new THREE.Group();
     pivot.position.set(sx * 0.78, 0.36, sz);
+    // contenedor único para que rueda + toro + cubre-discos giren juntos
+    const wg = new THREE.Group();
     const w = new THREE.Mesh(wheelGeo, tire);
     w.castShadow = true;
+    const tread = new THREE.Mesh(treadGeo, tire);
     const hub = new THREE.Mesh(hubGeo, acc);
-    pivot.add(w, hub);
+    wg.add(w, tread, hub);
+    pivot.add(wg);
     g.add(pivot);
-    wheels.push(w);
+    wheels.push(wg);
     if (front) frontPivots.push(pivot);
   }
 
