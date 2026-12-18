@@ -38,7 +38,9 @@ function bakeStatic(container) {
   const baked = mergeStatic(container);
   if (!baked) return false;
   container.clear();
-  for (const m of baked.children) container.add(m);
+  // COPIA: container.add() retira el hijo de baked.children durante la
+  // iteración y se saltaría un bucket entero (árboles sin copa, bulbos fuera)
+  for (const m of [...baked.children]) container.add(m);
   return true;
 }
 
@@ -315,12 +317,14 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const geos = [];
     for (let i = 0; i < 16; i++) {
       const j = Math.floor(((i + 0.37) * N) / 16) % N;
-      const p = pts[j], n = nrm[j];
-      const off = ((i * 0.618) % 1 * 2 - 1) * (HALF - 2.5);
-      const g = new THREE.CircleGeometry(1.3 + ((i * 0.754) % 1) * 2.3, 18);
+      const p = pts[j], n = nrm[j], t = tan[j];
+      const rr = 1.3 + ((i * 0.754) % 1) * 2.3;
+      // eje largo a lo largo de la pista y centro clampado para no salir de la calzada
+      const off = ((i * 0.618) % 1 * 2 - 1) * Math.max(0, HALF - rr - 0.4);
+      const g = new THREE.CircleGeometry(rr, 18);
       g.rotateX(-Math.PI / 2);
-      g.scale(1.7, 1, 1);
-      g.rotateY(i * 0.7);
+      g.scale(1.6, 1, 1);
+      g.rotateY(Math.atan2(-t.z, t.x));
       g.translate(p.x + n.x * off, 0.028, p.z + n.z * off);
       geos.push(g);
     }
@@ -902,19 +906,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       }
     }
   }
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  for (let i = 0; i < 10; i++) {
-    const cl = new THREE.Group();
-    for (let k = 0; k < 3; k++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 7, 7, 6), cloudMat);
-      s.position.set(k * 8 - 8 + Math.random() * 4, Math.random() * 2, Math.random() * 4);
-      s.scale.y = 0.45;
-      cl.add(s);
-    }
-    const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 180;
-    cl.position.set(Math.cos(a) * r, 48 + Math.random() * 26, Math.sin(a) * r);
-    group.add(cl);
-  }
+  // (Las nubes volumétricas las pinta el shader del domo: fbm a la deriva,
+  // con cobertura y tinte por clima — no hay esferas blancas sueltas)
 
   // ---- Puntos de objetos ----
   const itemSpots = [];

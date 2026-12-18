@@ -78,10 +78,11 @@ const skyTheme = {
   sun: W.sunColor ?? THEME.sun,
   hemiGround: W.hemiGround ?? THEME.hemiGround,
 };
-const sky = createSky(scene, renderer, skyTheme, sunDir);
+const sky = createSky(scene, renderer, skyTheme, sunDir, { octaves: Q.tier === 'low' ? 2 : 4 });
 scene.background = new THREE.Color(skyTheme.sky);
 sky.setNight(W.night ?? 0);
 sky.setCloud(W.cloud ?? 0.4, W.cloudTint ?? 0xffffff);
+sky.refreshEnv();   // environment PMREM con el clima ya aplicado
 scene.fog = new THREE.Fog(
   W.fogColor ?? sky.horizon.getHex(),
   W.fogNear ?? 150,
@@ -306,7 +307,7 @@ function useItem(kart) {
 // ---------- Partículas (humo, polvo, chispas) — solo calidad alta ----------
 const particles = Q.particles ? new Particles(scene) : null;
 // Marcas de derrape en asfalto (baratas en todos los tiers: una sola malla instanciada)
-const skids = new SkidMarks(scene, 480);
+const skids = new SkidMarks(scene, 720);
 // Flechas de curva (balizas): solo en decoraciones altas
 const chevrons = Q.decor === 'high' ? createChevrons(track) : null;
 if (chevrons) scene.add(chevrons.mesh);

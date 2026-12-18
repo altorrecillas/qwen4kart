@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Cielo atmosférico (idea de gavacircuit): domo con degradado, disco de sol
 // con halo, nubes fbm a la deriva, luna de noche y environment PMREM generado
 // del mismo domo para los materiales PBR.
-export function createSky(scene, renderer, theme, sunDir) {
+export function createSky(scene, renderer, theme, sunDir, opts = {}) {
   const zenith = new THREE.Color(theme.sky);
   const horizon = zenith.clone().lerp(new THREE.Color(0xffffff), 0.3);
   const sunColor = new THREE.Color(theme.sun ?? 0xfff2d6);
@@ -13,11 +13,15 @@ export function createSky(scene, renderer, theme, sunDir) {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
+    defines: { OCTAVES: opts.octaves ?? 4 },
     uniforms: {
       uTop: { value: zenith },
       uHorizon: { value: horizon },
       uGround: { value: ground },
       uSunDir: { value: sunDir.clone().normalize() },
+      // Luna: azimut opuesto al "sol" nocturno, altura positiva (si no, queda
+      // bajo el horizonte porque el sol nocturno ya está arriba)
+      uMoonDir: { value: new THREE.Vector3(-sunDir.x, Math.max(sunDir.y, 25), -sunDir.z).normalize() },
       uSunColor: { value: sunColor },
       uNight: { value: 0 },
       uTime: { value: 0 },
@@ -33,7 +37,7 @@ export function createSky(scene, renderer, theme, sunDir) {
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uTop, uHorizon, uGround, uSunColor, uCloudTint;
-      uniform vec3 uSunDir;
+      uniform vec3 uSunDir, uMoonDir;
       uniform float uNight, uTime, uCover;
       varying vec3 vDir;
       float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -45,7 +49,7 @@ export function createSky(scene, renderer, theme, sunDir) {
       }
       float fbm(vec2 p) {
         float v = 0.0, a = 0.5;
-        for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
+        for (int i = 0; i < OCTAVES; i++) { v += a * vnoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
         return v;
       }
       void main() {
@@ -66,11 +70,12 @@ export function createSky(scene, renderer, theme, sunDir) {
           vec3 cc = uCloudTint * mix(0.62, 1.0, lit);
           col = mix(col, cc, cov * 0.88);
         }
-        // disco de sol + halo (las nubes lo tapan parcialmente)
+        // disco de sol + halo (las nubes lo tapan; de noche se apaga)
         float s = max(dot(d, uSunDir), 0.0);
-        col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08) * (1.0 - cov * 0.85);
-        // luna fria de noche (lado opuesto al sol)
-        float m = max(dot(d, normalize(-uSunDir + vec3(0.0, 0.35, 0.0))), 0.0);
+        float sunK = 1.0 - smoothstep(0.55, 0.95, uNight);
+        col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08) * (1.0 - cov * 0.85) * sunK;
+        // luna fria de noche
+        float m = max(dot(d, uMoonDir), 0.0);
         col += vec3(0.85, 0.9, 1.0) * (pow(m, 1600.0) * 3.2 + pow(m, 60.0) * 0.22) * uNight * (1.0 - cov * 0.9);
         // estrellas (solo de noche/atardecer): hash de celdas sobre la direccion
         vec3 cell = floor(d * 230.0);
@@ -85,14 +90,23 @@ export function createSky(scene, renderer, theme, sunDir) {
   dome.renderOrder = -10;
   scene.add(dome);
 
-  // Environment PMREM desde el propio domo → reflejos en pinturas y cromos
-  try {
-    const envScene = new THREE.Scene();
-    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), mat.clone()));
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-    pmrem.dispose();
-  } catch { /* si falla, los materiales siguen funcionando con las luces */ }
+  // Environment PMREM desde el propio domo → reflejos en pinturas y cromos.
+  // Se puede regenerar (refreshEnv) tras aplicar clima: los clones heredan
+  // los uniforms vigentes (night, cobertura, tinte)
+  let envTex = null;
+  const buildEnv = () => {
+    try {
+      const envScene = new THREE.Scene();
+      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), mat.clone()));
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const tex = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+      if (envTex) envTex.dispose();
+      envTex = tex;
+      scene.environment = tex;
+    } catch { /* si falla, los materiales siguen funcionando con las luces */ }
+  };
+  buildEnv();
 
   return {
     horizon,
@@ -101,9 +115,11 @@ export function createSky(scene, renderer, theme, sunDir) {
       mat.uniforms.uCover.value = cover;
       if (tint !== undefined) mat.uniforms.uCloudTint.value.set(tint);
     },
+    refreshEnv: buildEnv,
     update(camPos, dt) {
       dome.position.copy(camPos);
-      mat.uniforms.uTime.value += dt || 0.016;
+      // módulo para no perder precisión de float en sesiones largas
+      mat.uniforms.uTime.value = (mat.uniforms.uTime.value + (dt || 0.016)) % 600;
     }
   };
 }
