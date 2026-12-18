@@ -1067,7 +1067,22 @@ settings.driftMode ??= 'mantener';
 input.driftMode = settings.driftMode;
 // Tarjetas de piloto/circuito PRIMERO (antes que cualquier cableado de ajustes).
 // Reutilizable: toMenu() las repinta para refrescar los badges de medalla
-const buildTrackCards = () => ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
+let pickTapped = -1;
+const buildTrackCards = () => {
+  pickTapped = -1;
+  ui.buildTracks(TRACKS, TRACK_INDEX, (i) => {
+    if (pickTapped === i) {
+      // Segundo toque: confirmar la eleccion y saltar directos al panel de Carrera
+      settings.track = i; saveSettings();
+      try { sessionStorage.setItem('karts-pane', '3'); } catch { }
+      if (i !== TRACK_INDEX) location.search = '?track=' + i;
+      else location.reload();   // mismo circuito: forzar recarga
+      return;
+    }
+    pickTapped = i;
+    ui.setTrackActive(i);       // 1er toque: solo marca, sin recargar
+  });
+};
 buildTrackCards();
 // 🎲: circuito aleatorio (siempre distinto del actual)
 document.getElementById('btn-dice').addEventListener('click', () => {
