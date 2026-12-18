@@ -306,10 +306,32 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   tg.setAttribute('normal', new THREE.BufferAttribute(nrmAttr, 3));
   tg.setIndex(idx);
   const roadTex = trackTexture(L);
-  const roadDryMat = new THREE.MeshLambertMaterial({ map: roadTex });
+  // Rugosidad ruidosa: el asfalto deja de ser plano bajo la luz (seco y mojado)
+  const roadRoughTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const img = g.createImageData(256, 256);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 150 + Math.random() * 105;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.copy(roadTex.repeat);
+    return t;
+  })();
+  // Seco: estándar con rugosidad alta modulada (sombreado real, no Lambert plano)
+  const roadDryMat = new THREE.MeshStandardMaterial({
+    map: roadTex, roughnessMap: roadRoughTex, roughness: 1.0, metalness: 0.02,
+    envMapIntensity: 0.35,
+  });
   // Mojado: estandar con roughness baja → reflejos del cielo (PMREM) en el asfalto
   const roadWetMat = new THREE.MeshStandardMaterial({
-    map: roadTex, roughness: 0.22, metalness: 0.06, envMapIntensity: 1.5,
+    map: roadTex, roughnessMap: roadRoughTex, roughness: 0.34, metalness: 0.06,
+    envMapIntensity: 1.5,
     color: 0x868d97,
   });
   const trackMesh = new THREE.Mesh(tg, roadDryMat);
