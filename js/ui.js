@@ -169,19 +169,44 @@ export class UI {
     this.driverBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
   }
 
-  buildPaint(colors, activeIdx, cb) {
+  buildPaint(colors, activeIdx, opts = {}) {
+    const { unlocked = null, prices = [], bank = 0, onPick = () => { }, onBuy = () => { } } = opts;
     const box = this.el('paint-select');
     box.innerHTML = '';
+    const bankRow = document.createElement('div');
+    bankRow.className = 'bank';
+    this._bankEl = bankRow;
+    this.refreshBank(bank);
+    box.appendChild(bankRow);
     colors.forEach((hex, i) => {
       const b = document.createElement('button');
       b.className = 'sw';
       b.style.background = '#' + hex.toString(16).padStart(6, '0');
+      if (Array.isArray(unlocked) && !unlocked.includes(i)) {
+        b.classList.add('locked');
+        const badge = document.createElement('i');
+        badge.textContent = '🔒' + (prices[i] ?? '?');
+        b.appendChild(badge);
+      }
       b.setAttribute('aria-label', 'Pintura ' + (i + 1));
-      b.addEventListener('click', () => cb(i));
+      b.addEventListener('click', () => {
+        if (b.classList.contains('locked')) onBuy(i); else onPick(i);
+      });
       box.appendChild(b);
     });
-    this.paintBtns = [...box.children];
+    this.paintBtns = [...box.querySelectorAll('button.sw')];
     this.setPaintActive(activeIdx);
+  }
+
+  refreshBank(n) {
+    if (this._bankEl) this._bankEl.textContent = `🪙 Banco: ${n} · gana monedas en las carreras para desbloquear lacas`;
+  }
+
+  unlockPaint(i) {
+    const b = this.paintBtns?.[i];
+    if (!b) return;
+    b.classList.remove('locked');
+    b.querySelector('i')?.remove();
   }
 
   setPaintActive(idx) {
@@ -283,7 +308,7 @@ export class UI {
           <div class="podio-pos ${this._posClass(posStr)}">${pos}</div>
           <div class="podio-stats">
             <div class="stat"><span>Tiempo total</span><strong>${esc(timeStr)}</strong></div>
-            ${coinsStr ? `<div class="stat"><span>Monedas</span><strong>🪙 ×${esc(coinsStr)}</strong></div>` : ''}
+            ${coinsStr ? `<div class="stat"><span>Monedas → banco</span><strong>🪙 ×${esc(coinsStr)}</strong></div>` : ''}
             ${bestLapStr ? `<div class="stat"><span>Mejor vuelta</span><strong>${esc(bestLapStr)}</strong></div>` : ''}
           </div>
         </div>

@@ -361,11 +361,19 @@ button:disabled { opacity: .4; pointer-events: none; }
 .chips button.active { box-shadow: 0 0 16px rgba(255, 213, 77, .4), inset 0 0 0 1px rgba(255, 213, 77, .5); }
 #paint-select { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; padding: 8px 0; }
 .sw {
+  position: relative;
   width: clamp(46px, 7.2vh, 62px); height: clamp(46px, 7.2vh, 62px);
   border-radius: 50%; border: 3px solid rgba(255,255,255,.28); cursor: pointer;
   box-shadow: inset 0 2px 4px rgba(255, 255, 255, .38), inset 0 -10px 14px rgba(0,0,0,.35), 0 5px 16px rgba(0,0,0,.45);
   transition: transform .12s, border-color .12s, box-shadow .12s;
 }
+.sw.locked { filter: grayscale(.75) brightness(.55); }
+.sw.locked i {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 11px; font-weight: 800; color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+}
+.bank { width: 100%; text-align: center; font-size: 12.5px; opacity: .75; margin-bottom: 4px; }
 .sw:hover { transform: scale(1.1); box-shadow: 0 0 18px rgba(255,255,255,.35), inset 0 -10px 14px rgba(0,0,0,.35); }
 .sw.active {
   border-color: #ffd54d; transform: scale(1.16);

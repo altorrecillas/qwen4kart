@@ -1051,12 +1051,34 @@ window.addEventListener('orientationchange', tryAutoFS, { passive: true });
 
 // ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
 const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
+const PAINT_PRICES = [0, 0, 0, 20, 40, 60, 80, 100];   // las 3 primeras son gratis
 settings.paint ??= 0;
+// Banco de monedas: se llena con las recogidas en cada carrera y gasta en lacas
+let coinBank = 0;
+let unlockedPaints = [0, 1, 2];
+try {
+  coinBank = Math.max(0, parseInt(localStorage.getItem('karts-coins') || '0', 10) || 0);
+  const u = JSON.parse(localStorage.getItem('karts-paints') || 'null');
+  if (Array.isArray(u) && u.length) unlockedPaints = u.filter((i) => Number.isInteger(i) && i >= 0 && i < PAINTS.length);
+} catch { }
+const saveBank = () => {
+  try { localStorage.setItem('karts-coins', String(coinBank)); localStorage.setItem('karts-paints', JSON.stringify(unlockedPaints)); } catch { }
+};
+if (!unlockedPaints.includes(settings.paint)) settings.paint = unlockedPaints[0];
 const applyPaint = (idx = settings.driver ?? playerIdx ?? 0) => {
   karts[idx]?.parts.paintMat?.color.setHex(PAINTS[settings.paint] ?? PAINTS[0]);
 };
-ui.buildPaint(PAINTS, settings.paint, (i) => {
-  settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint(); setPane(paneIdx + 1);
+ui.buildPaint(PAINTS, settings.paint, {
+  unlocked: unlockedPaints, prices: PAINT_PRICES, bank: coinBank,
+  onPick: (i) => { settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint(); setPane(paneIdx + 1); },
+  onBuy: (i) => {
+    const price = PAINT_PRICES[i];
+    if (coinBank < price) { ui.toast(`🪙 Te faltan ${price - coinBank} monedas`); return; }
+    coinBank -= price; unlockedPaints.push(i); saveBank();
+    ui.refreshBank(coinBank); ui.unlockPaint(i);
+    settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint();
+    ui.toast('🎨 ¡Laca desbloqueada!');
+  },
 });
 applyPaint();
 const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
@@ -1580,6 +1602,7 @@ function updateRace(dt) {
       const st = driftPts.state();
       extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="nm">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="nm">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
     }
+    if (mode !== 'tt' && player.coins > 0) { coinBank += player.coins; saveBank(); }
     ui.showRaceResults({
       posStr: mode === 'tt' ? '⏱' : `${pos}º`,
       timeStr: formatTime(player.finishTime),
@@ -1862,6 +1885,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();
