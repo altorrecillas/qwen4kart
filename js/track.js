@@ -490,8 +490,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     sc.width = 8; sc.height = 64;
     const sg = sc.getContext('2d');
     const lg2 = sg.createLinearGradient(0, 0, 0, 64);
-    lg2.addColorStop(0, 'rgba(255,226,174,0.4)');
-    lg2.addColorStop(0.6, 'rgba(255,214,150,0.13)');
+    lg2.addColorStop(0, 'rgba(255,226,174,0.28)');
+    lg2.addColorStop(0.6, 'rgba(255,214,150,0.09)');
     lg2.addColorStop(1, 'rgba(255,214,150,0)');
     sg.fillStyle = lg2;
     sg.fillRect(0, 0, 8, 64);
@@ -499,7 +499,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     shaftTex.colorSpace = THREE.SRGBColorSpace;
     const shaftMat = new THREE.MeshBasicMaterial({
       map: shaftTex, transparent: true, depthWrite: false, toneMapped: false,
-      blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+      // DoubleSide: con FrontSide el haz desaparecía al entrar la cámara en
+      // el cono; alfa rebajado para compensar la doble pared aditiva
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
     const UP = new THREE.Vector3(0, 1, 0);
     const pools = [];

@@ -514,7 +514,7 @@ function kartFx(kart, dt) {
     if (kart.charge > 0.45 && particles && Math.random() < 0.55) {
       const superT = kart.charge > 1.05;
       for (const side of superT ? [-0.28, 0.28] : [0]) {
-        particles.emit(kart.pos.x - fx * 1.1 + rx * side, 0.35,
+        particles.emit(kart.pos.x - fx * 1.1 + rx * side, 0.72,
           kart.pos.z - fz * 1.1 + rz * side, 1,
           superT ? 0x6fc9ff : 0xffa63e, { spread: 1.4, up: 1.6, life: 0.3, grav: 5 });
       }
