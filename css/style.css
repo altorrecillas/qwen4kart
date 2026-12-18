@@ -375,6 +375,7 @@ button:disabled { opacity: .4; pointer-events: none; }
   margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.09);
 }
 .menu-foot .nav { min-width: 118px; font-weight: 700; }
+.menu-foot #btn-prev.ghost { visibility: hidden; }
 .menu-actions button { white-space: nowrap; }
 .menu-foot .nav:hover { transform: translateY(-1px); border-color: rgba(255,213,77,.6); box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(255,213,77,.22); }
 .menu-actions { margin-top: 0; }
@@ -385,7 +386,10 @@ button:disabled { opacity: .4; pointer-events: none; }
 .panel {
   position: fixed; inset: 0; z-index: 11;
   display: flex; flex-direction: column; gap: 16px;
-  align-items: center; justify-content: center;
+  align-items: center; justify-content: safe center;
+  /* red de seguridad: si el contenido no cabe (teléfonos muy bajos),
+     scrollea en vez de recortar los botones */
+  overflow-y: auto;
   background: rgba(8, 11, 20, .85); backdrop-filter: blur(4px);
 }
 .panel h2 { font-size: 26px; }
@@ -424,9 +428,9 @@ select, input { font: inherit; }
 .podio-tab tr + tr td { border-top: 2px solid rgba(8, 11, 20, .9); }
 .podio-tab tr.me td { background: rgba(255, 213, 77, .16); color: #ffd54d; }
 .podio-tab td.rk { width: 22px; text-align: center; opacity: .65; font-weight: 800; }
-.podio-tab td.drv { text-align: left; font-weight: 700; }
-.podio-tab td.drv i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
-.podio-tab td.drv b {
+.podio-tab td.nm { text-align: left; font-weight: 700; }
+.podio-tab td.nm i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+.podio-tab td.nm b {
   font-size: 10px; background: #ffd54d; color: #141414; border-radius: 6px;
   padding: 1px 6px; margin-left: 6px; vertical-align: 1px;
 }
@@ -590,6 +594,20 @@ select, input { font: inherit; }
   .track-card { padding: 4px 4px 3px; }
   .podio { padding: 8px 14px; }
   .podio-pos { font-size: 34px; }
+  /* Resultados compactos: la tabla de 8 pilotos debe caber bajo la cabecera
+     y dejar los botones Revancha/Menú a la vista sin scroll */
+  .podio-lema { font-size: 11px; margin-bottom: 4px; }
+  .podio-top { gap: 10px; margin-bottom: 6px; }
+  .podio-medal .med { width: 42px; height: 42px; }
+  .podio-stats { gap: 3px; }
+  .podio-stats .stat span { font-size: 9px; }
+  .podio-stats .stat strong { font-size: 13px; }
+  .podio-tab td { padding: 2px 8px; font-size: 11px; }
+  .podio-tab td.nm i { width: 8px; height: 8px; margin-right: 5px; }
+  .podio-tab td.nm b { font-size: 8px; padding: 0 4px; margin-left: 4px; }
+  .podio .row { margin-top: 6px; }
+  .podio .big { padding: 7px 18px; font-size: 15px; }
+  .podio .row button { padding: 6px 12px; font-size: 13px; }
 }
 
 /* Móvil táctil: el HUD se aparta de los nuevos botones grandes */

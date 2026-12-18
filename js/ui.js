@@ -270,7 +270,7 @@ export class UI {
       const t = s.finished ? esc(s.timeStr ?? '—') : '—';
       return `<tr class="${s.isPlayer ? 'me' : ''}">
         <td class="rk">${i + 1}</td>
-        <td class="drv"><i style="background:${esc(s.colorCss)}"></i>${esc(s.name)}${s.isPlayer ? '<b>Tú</b>' : ''}</td>
+        <td class="nm"><i style="background:${esc(s.colorCss)}"></i>${esc(s.name)}${s.isPlayer ? '<b>Tú</b>' : ''}</td>
         <td class="tm">${s.finished ? t : 'DNF'}</td>
       </tr>`;
     }).join('');

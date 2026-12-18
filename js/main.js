@@ -985,6 +985,9 @@ function setPane(i) {
   PANES.forEach((p, j) => p.classList.toggle('active', j === paneIdx));
   [...dotsBox.children].forEach((d, j) => d.classList.toggle('on', j === paneIdx));
   btnPrev.disabled = paneIdx === 0;
+  // la primera pantalla no tiene hacia dónde volver: el botón se oculta
+  // (visibility, no display) para no descuadrar el space-between del pie
+  btnPrev.classList.toggle('ghost', paneIdx === 0);
   btnNext.classList.toggle('hidden', paneIdx === PANES.length - 1);
   // el elegir circuito recarga la página: conservar el paso del asistente
   try { sessionStorage.setItem('karts-pane', paneIdx); } catch { }
@@ -1511,7 +1514,7 @@ function updateRace(dt) {
         else localStorage.setItem('karts-copa', copa.serial());
       } catch { /* sin almacenamiento */ }
       const rows = copa.standings().map((s, i) =>
-        `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="drv">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
+        `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="nm">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
       extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ` · prueba ${copa.pruebasJugadas + 1}/${copa.pruebas}: ${TRACKS[(TRACK_INDEX + 1) % TRACKS.length].name}`}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
     }
     if (mode === 'elim' && elim && !elim.isOver()) {
@@ -1525,7 +1528,7 @@ function updateRace(dt) {
     }
     if (mode === 'derrape' && driftPts) {
       const st = driftPts.state();
-      extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="drv">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="drv">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
+      extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="nm">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="nm">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
     }
     ui.showRaceResults({
       posStr: mode === 'tt' ? '⏱' : `${pos}º`,
