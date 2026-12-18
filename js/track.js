@@ -701,6 +701,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
   }
   // Muro de neumáticos en el exterior de las curvas más cerradas
+  // (en contenedor propio para hornear: 1-2 draw calls en vez de ~100)
+  const wallG = new THREE.Group();
+  group.add(wallG);
   const tireGeo = new THREE.TorusGeometry(0.52, 0.24, 7, 12);
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x23262c });
   const tireMatW = new THREE.MeshLambertMaterial({ color: 0xd8d8d2 });
@@ -722,7 +725,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         const tire = new THREE.Mesh(tireGeo, (i + t) % 5 === 0 ? tireMatW : tireMat);
         tire.rotation.x = Math.PI / 2;
         tire.position.set(cx + tan[i].x * (t - 1.5) * 1.05, 0.26 + layer * 0.46, cz + tan[i].z * (t - 1.5) * 1.05);
-        group.add(tire);
+        wallG.add(tire);
       }
     }
     // pila piramidal (2x2 + 1) tras el muro: más vida visual en las curvas
@@ -735,7 +738,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         const tire = new THREE.Mesh(tireGeo, tireMat);
         tire.rotation.x = Math.PI / 2;
         tire.position.set(tx, 0.26 + layer * 0.46, tz);
-        group.add(tire);
+        wallG.add(tire);
         px = tx; pz = tz;
       }
     }
@@ -743,6 +746,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     // la pila también necesita su propio círculo de colisión (llega a ~2.9 m del muro)
     obstacles.push({ x: px, z: pz, r: 1.2 });
   }
+  bakeStatic(wallG);   // neumáticos fusionados (todos Lambert, dos colores)
   // Comisarios con bandera amarilla en tres puntos
   for (const f of [0.2, 0.55, 0.88]) {
     const i = Math.floor(f * N);
@@ -755,10 +759,12 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
   // Pylones de iluminación en las esquinas del mapa (lámparas emisivas: las pilla el bloom)
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  const pylonG = new THREE.Group();
+  group.add(pylonG);
   for (const [lx, lz] of [[285, 150], [-285, 150], [285, -150], [-285, -150]]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 26, 8), new THREE.MeshLambertMaterial({ color: 0x4a5261 }));
     pole.position.set(lx, 13, lz);
-    group.add(pole);
+    pylonG.add(pole);
     const head = new THREE.Group();
     const frame = new THREE.Mesh(new THREE.BoxGeometry(7, 2, 0.6), new THREE.MeshLambertMaterial({ color: 0x2b3140 }));
     head.add(frame);
@@ -769,8 +775,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
     head.position.set(lx, 26, lz);
     head.rotation.y = headingOf({ x: -lx, z: -lz });
-    group.add(head);
+    pylonG.add(head);
   }
+  bakeStatic(pylonG);
   // Parrilla de salida pintada en el asfalto. placeGrid usa indices de muestra
   // (N-6-k*3, ~3 muestras = ~4.8 m, de ~9.5 a ~45.5 m detras de la meta):
   // el decal cubre ese tramo en metros reales, filas near->far con el 1..8

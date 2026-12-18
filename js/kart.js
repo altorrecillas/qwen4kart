@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from '../assets/utils/BufferGeometryUtils.js';
 import { nearest } from './track.js';
 
 const _fwd = new THREE.Vector3();
@@ -105,6 +106,36 @@ function paintMat(color) {
     });
   }
   return new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 });
+}
+
+// Fusiona las mallas estáticas del kart GLB bajo `body` en una malla por
+// material (~69 → ~10 draw calls por kart). Excluye nodos animados:
+// ruedas (giro), dirección (steer), cabeza (balanceo) y llama (boost).
+function bakeKartStatic(root, body) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const KEEP = /^(Wheel|Steer|Head|Flame)/;
+  const buckets = new Map();
+  const victims = [];
+  body.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.geometry) return;
+    for (let p = o; p && p !== root; p = p.parent) if (KEEP.test(p.name || '')) return;
+    victims.push(o);
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const key = o.material.uuid;
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
+    buckets.get(key).geos.push(g);
+  });
+  if (!victims.length) return;
+  for (const v of victims) v.parent.remove(v);
+  for (const { mat, geos } of buckets.values()) {
+    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat);
+    m.castShadow = true;
+    body.add(m);
+  }
 }
 
 // Libera los recursos del kart procedural descartado al migrar a GLB.
@@ -374,6 +405,8 @@ export class Kart {
       else if (o.material.name === 'Accent') o.material = accMat;
       o.castShadow = true;
     });
+    // fusionar estáticas antes de reparentar escudo/faros/llama (dinámicos)
+    bakeKartStatic(root, body);
     if (flame) flame.visible = false;
     if (lPlate) body.add(makeLPlate());
     const blob = makeBlob();
