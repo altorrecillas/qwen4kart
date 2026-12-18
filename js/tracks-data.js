@@ -9,7 +9,7 @@ export const ROSTER = [
   { name: 'Alba',   body: 0xff44aa, accent: 0xcc1177, skill: 0.97, stats: { speed: 0.96, acc: 1.05, grip: 0.99 } },
   { name: 'Ivan',   body: 0x7a5230, accent: 0x4a2e10, skill: 0.92, lPlate: true, stats: { speed: 1.02, acc: 0.94, grip: 1.04 } },
   { name: 'Olsi',   body: 0x22c55e, accent: 0x15803d, skill: 1.02, stats: { speed: 1.03, acc: 0.97, grip: 1.00 } },
-  { name: 'Noemin', body: 0xeab308, accent: 0xa16207, skill: 0.99, stats: { speed: 0.97, acc: 1.00, grip: 1.03 } },
+  { name: 'Noemi', body: 0xeab308, accent: 0xa16207, skill: 0.99, stats: { speed: 0.97, acc: 1.00, grip: 1.03 } },
   { name: 'Aleix',  body: 0x8b5cf6, accent: 0x6d28d9, skill: 0.95, stats: { speed: 1.04, acc: 0.93, grip: 1.03 } },
   { name: 'Lidia',  body: 0x06b6d4, accent: 0x0e7490, skill: 1.00, stats: { speed: 0.99, acc: 1.03, grip: 0.98 } }
 ];
