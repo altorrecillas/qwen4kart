@@ -1,4 +1,4 @@
-"""Arco de meta de calidad (GLB) para Karts GP — Blender headless.
+"""Arco de meta de calidad (GLB) para Karts de barrio — Blender headless.
 
 Uso: blender -b -P scripts/blender_arch.py
 Exporta: assets/models/arch.glb

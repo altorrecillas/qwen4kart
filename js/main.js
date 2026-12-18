@@ -384,6 +384,8 @@ const playerHalo = new THREE.Mesh(
 );
 playerHalo.rotation.x = -Math.PI / 2;
 scene.add(playerHalo);
+const haloBase = playerHalo.material.color.clone();
+const haloDraft = new THREE.Color(0x7fd8ff);
 
 // Etiquetas de nombre: identifican a los rivales en carrera (fundido por
 // distancia, ocultas en TT y fuera de race/count)
@@ -1206,7 +1208,6 @@ function updateRace(dt) {
     track.leaderboard.draw(standings().filter((k) => !k.ttOut)
       .map((k) => ({ name: k.name, color: k.colorCss })));
   }
-  if (particles) particles.update(dt);
 
   // Fantasma: grabar la vuelta en curso y reproducir la mejor guardada
   if (ghostRec && !player.finished) {
@@ -1316,7 +1317,11 @@ function updateRace(dt) {
       if (d > 3 && d < 24 && (dx * fx + dz * fz) / d > 0.92) { a.inDraft = true; break; }
     }
   }
-  if (player.inDraft && !player._wasDraft) ui.toast('💨 ¡REBUFO!');
+  player._draftCd = Math.max(0, (player._draftCd || 0) - dt);
+  if (player.inDraft && !player._wasDraft && player._draftCd <= 0) {
+    ui.toast('💨 ¡REBUFO!');
+    player._draftCd = 4;   // sin esto, cruzar el umbral en pelotón spamea el toast
+  }
   player._wasDraft = player.inDraft;
 
   // Colisiones entre karts (en TT el resto no corre: no colisiona)
@@ -1553,7 +1558,12 @@ function animate() {
   elapsed += dt;
   if (state === 'race' || state === 'count') {
     playerHalo.position.set(player.pos.x, 0.06, player.pos.z);
-    playerHalo.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.06);
+    // Rebufo: el halo se tiñe de cian y late más rápido (aviso periférico)
+    playerHalo.material.color.copy(haloBase);
+    if (player.inDraft) playerHalo.material.color.lerp(haloDraft, 0.85);
+    playerHalo.scale.setScalar(player.inDraft
+      ? 1.1 + Math.sin(elapsed * 9) * 0.09
+      : 1 + Math.sin(elapsed * 5) * 0.06);
     for (let i = 0; i < karts.length; i++) {
       const k = karts[i], sp = nameTags[i];
       const d = camera.position.distanceTo(k.pos);

@@ -1,4 +1,4 @@
-"""Grada F1 de calidad (GLB) para Karts GP — Blender headless.
+"""Grada F1 de calidad (GLB) para Karts de barrio — Blender headless.
 
   blender -b -P scripts/blender_stand.py
 

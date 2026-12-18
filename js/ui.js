@@ -150,7 +150,12 @@ export class UI {
       face.addEventListener('error', () => {
         const fb = document.createElement('span');
         fb.className = 'drv-face fb';
-        fb.style.background = `#${r.body.toString(16).padStart(6, '0')}`;
+        const hex = r.body.toString(16).padStart(6, '0');
+        fb.style.background = `#${hex}`;
+        // Texto legible sobre el color del piloto: luminancia relativa simple
+        const li = parseInt(hex.slice(0, 2), 16), lo = parseInt(hex.slice(2, 4), 16),
+          lz = parseInt(hex.slice(4, 6), 16);
+        fb.style.color = (0.299 * li + 0.587 * lo + 0.114 * lz) / 255 < 0.45 ? '#ffffff' : '#0e1322';
         fb.textContent = r.name.charAt(0);
         face.replaceWith(fb);
       }, { once: true });
