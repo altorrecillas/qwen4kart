@@ -37,7 +37,8 @@ function getBlobTex() {
 
 // Caja con esquinas redondeadas (esferificación): da aspecto de carrocería
 // moldeada en vez de caja de cartón. r = radio de chaflán.
-// Caché por dimensiones: los 8 karts comparten geometrías (8x menos CPU/GPU)
+// Caché por dimensiones: los 8 karts comparten geometrías (8x menos CPU/GPU).
+// OJO: las geometrías cacheadas son compartidas — nunca mutarlas ni disposearlas.
 const _rboxCache = new Map();
 function roundedBox(w, h, d, r = 0.1, seg = 2) {
   const key = `${w}|${h}|${d}|${r}|${seg}`;

@@ -151,3 +151,53 @@ export class SkidMarks {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+// Bandada de aves lejanas: siluetas "V" que circulan alto y baten.
+// Una sola geometría instanciada (10 aves) — coste casi nulo, mucha vida.
+export class Birds {
+  constructor(scene, n = 10) {
+    const g = new THREE.BufferGeometry();
+    // ala izquierda + derecha como dos triángulos en V
+    const v = new Float32Array([
+      0, 0, 0,  -1.1, 0.25, -0.35,  -0.9, 0, 0.25,
+      0, 0, 0,   1.1, 0.25, -0.35,   0.9, 0, 0.25,
+    ]);
+    g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+    g.computeVertexNormals();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x2a2f3a, side: THREE.DoubleSide, fog: false });
+    this.mesh = new THREE.InstancedMesh(g, mat, n);
+    this.mesh.frustumCulled = false;
+    this.n = n;
+    this.d = new THREE.Object3D();
+    // parámetros por ave: radio, altura, fase, velocidad angular
+    this.p = [];
+    for (let i = 0; i < n; i++) {
+      this.p.push({
+        r: 50 + Math.random() * 45,
+        h: 26 + Math.random() * 16,
+        ph: (i / n) * Math.PI * 2 + Math.random() * 0.5,
+        w: 0.05 + Math.random() * 0.03,
+        flap: Math.random() * Math.PI * 2
+      });
+    }
+    this.t = 0;
+    scene.add(this.mesh);
+  }
+  update(dt) {
+    this.t += dt;
+    for (let i = 0; i < this.n; i++) {
+      const b = this.p[i];
+      const a = b.ph + this.t * b.w;
+      const x = Math.cos(a) * b.r, z = Math.sin(a) * b.r;
+      this.d.position.set(x, b.h + Math.sin(this.t * 0.7 + b.ph) * 2, z);
+      this.d.rotation.y = -a - Math.PI / 2;   // hacia la tangente de la órbita
+      // batido: inclinar las alas oscilando la escala vertical (aves grandes,
+      // si no son invisibles a 40 m de altura)
+      const f = Math.sin(this.t * 9 + b.flap);
+      this.d.scale.set(3.2, 1.3 + f * 1.9, 3.2);
+      this.d.updateMatrix();
+      this.mesh.setMatrixAt(i, this.d.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks } from './fx.js';
+import { Particles, SkidMarks, Birds } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -172,6 +172,8 @@ ui.setTrack(track);
 const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200) : null;
 // Laca clearcoat en las pinturas solo en tier alto (GPU de referencia)
 setPaintClearcoat(Q.tier === 'high');
+// Bandada de aves lejanas (no con lluvia)
+const birds = W.rain ? null : new Birds(scene, 10);
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
@@ -692,6 +694,15 @@ gltf.load('./assets/models/kart.glb', (g) => {
     const root = k.useModel(g.scene);
     if (!root) continue;
     scene.remove(old);
+    // liberar materiales/texturas del procedural descartado (las geometrías
+    // son compartidas por caché: NUNCA disposear aquí)
+    old.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m.map) m.map.dispose();
+        m.dispose();
+      }
+    });
     scene.add(root);
   }
 }, undefined, () => { });
@@ -1139,6 +1150,7 @@ function animate() {
   updateConfetti(dt);
   if (particles) particles.update(dt);
   skids.update(dt);
+  if (birds) birds.update(dt);
   // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
   if (rainFX) {
     rainFX.update(dt, player.pos);
