@@ -237,7 +237,8 @@ let speedFX = null;
   addEventListener('resize', size);
   // Rayos persistentes (semilla fija): sin parpadeo ruido por frame (revisor v1.40)
   speedFX = {
-    cv, g, dirty: false, t: 0,
+    cv, g, dirty: false, t: 0, vigOn: false,
+    vig: document.getElementById('vig'),
     rays: Array.from({ length: 26 }, () => ({
       a: Math.random() * Math.PI * 2, ph: Math.random() * 6.28, sp: 2 + Math.random() * 3,
       r: 0.42 + Math.random() * 0.08, len: 0.14 + Math.random() * 0.26,
@@ -254,6 +255,11 @@ function updateSpeedFX(dt, active) {
     : Math.max(0, Math.min(1, (player.speed - 24) / 9)));
   speedFX.t += (target - speedFX.t) * Math.min(1, 8 * dt);   // fundido suave
   const t = speedFX.t;
+  const vigOn = t > 0.3;   // viñeta dramática con turbo/velocidad alta
+  if (vigOn !== speedFX.vigOn) {
+    speedFX.vigOn = vigOn;
+    speedFX.vig.classList.toggle('on', vigOn);
+  }
   if (t <= 0.04) {
     if (speedFX.dirty) { g.clearRect(0, 0, innerWidth, innerHeight); speedFX.dirty = false; }
     speedFX.t = 0;
@@ -702,7 +708,9 @@ function startRace() {
   lastCountText = '';
   finishDelay = -1;
   paused = false;
-  countAngle = player.heading + 2.2;   // la órbita empieza lateral-frontal al kart
+  countAngle = 3.06 - player.heading;   // vista lateral (bearing −85°); la órbita
+                                       // termina alineada con el bearing de la cámara
+                                       // de persecución al GO: sin whip pan (revisor v1.41)
   state = 'count';
   governor.restart();
   ui.toRace();
@@ -1359,7 +1367,7 @@ function updateCamera(dt) {
     countAngle += dt * 0.55;
     camera.position.set(player.pos.x + Math.cos(countAngle) * 10.5, 5.2, player.pos.z + Math.sin(countAngle) * 10.5);
     camera.lookAt(player.pos.x, 1.2, player.pos.z);
-    fovTarget = 62;
+    fovTarget = 62 + ((settings.fov ?? 66) - 66);   // respeta el ajuste de FOV
   } else {
     // Modos de cámara (tecla V / botón táctil): cerca, lejos y cabina
     const CAM = [

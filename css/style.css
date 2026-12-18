@@ -212,6 +212,14 @@ button:active { transform: scale(.95); }
 @media (max-width: 480px) {
   #toast { top: 256px; max-width: 92vw; white-space: normal; text-align: center; }
 }
+/* Viñeta dramática: esquinas oscurecidas en turbo/velocidad alta (CSS puro,
+   sin coste por frame; la opacidad la conmuta updateSpeedFX) */
+#vig {
+  position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
+  transition: opacity .3s ease;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(6, 8, 16, .5) 100%);
+}
+#vig.on { opacity: 1; }
 
 /* ---------- Menú / paneles ---------- */
 #menu {
