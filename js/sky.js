@@ -85,6 +85,18 @@ export function createSky(scene, renderer, theme, sunDir, opts = {}) {
         // rate alineado con el wrap de uTime (2π·162/600): sin salto al módulo
         float tw = 0.7 + 0.3 * sin(uTime * 1.6964600 + hs * 61.0);
         col += vec3(0.9, 0.95, 1.0) * star * 1.25 * tw;
+        // aurora boreal: cortinas verde/violeta ondulantes cerca del horizonte
+        // (solo noche; rates alineados con el wrap de uTime, sin salto)
+        if (h > 0.04 && h < 0.62 && uNight > 0.35) {
+          float az = atan(d.z, d.x);
+          float wob = sin(h * 9.0 + uTime * 0.1047198) * 1.4
+                    + sin(az * 3.0 - uTime * 0.0733038) * 0.9;
+          float curtain = smoothstep(0.55, 0.95, sin(az * 5.0 + wob));
+          curtain *= smoothstep(0.04, 0.16, h) * (1.0 - smoothstep(0.28, 0.62, h));
+          vec3 ac = mix(vec3(0.10, 0.85, 0.45), vec3(0.45, 0.20, 0.85),
+                        0.5 + 0.5 * sin(uTime * 0.0523599 + az * 2.0));
+          col += ac * curtain * uNight * 0.30 * (1.0 - cov * 0.85);
+        }
         gl_FragColor = vec4(col, 1.0);
       }`
   });
