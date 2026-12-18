@@ -650,7 +650,12 @@ let revT = 0;            // reves de motor en la parrilla (cuenta atrás)
 let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
+let finishPending = false;   // hay un final en curso que debe mostrar resultados
+const FIN_SCALE = 0.35;      // escala de cámara lenta del cinematic de meta
 let finA = 0;   // ángulo de la órbita cinematográfica de meta
+// Dispara el cinematic: finishDelay en SEGUNDOS REALES (el dt de updateRace
+// viene escalado, por eso el flag y el descuento en animate con dt crudo)
+const armFinish = (s) => { finishDelay = s; finishPending = true; };
 let menuAngle = 0.6;
 let countAngle = 0;   // órbita cinematográfica de la cuenta atrás
 let prevPos = 0;
@@ -789,6 +794,8 @@ function startRace() {
   countdown = 3.9;
   lastCountText = '';
   finishDelay = -1;
+  finishPending = false;
+  finA = 0;
   paused = false;
   countAngle = 3.06 - player.heading;   // vista lateral (bearing −85°); la órbita
                                        // termina alineada con el bearing de la cámara
@@ -837,7 +844,7 @@ function eliminationRound() {
   if (out === playerIdx) {
     player.finished = true;
     player.finishTime = raceTime;
-    finishDelay = 1.2;
+    armFinish(1.6);
     audio.fanfare();
     ui.toast('💀 ¡Eliminado!');
   } else {
@@ -847,7 +854,7 @@ function eliminationRound() {
       if (w !== null && w !== playerIdx) {
         player.finished = true;
         player.finishTime = raceTime;
-        finishDelay = 1.2;
+        armFinish(1.6);
         ui.toast(`🏆 ${karts[w].name} gana la eliminatoria`);
       }
     }
@@ -896,7 +903,7 @@ for (const kart of karts) {
       else if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
       else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)} · mejor ${formatTime(best)}`);
     }
-    if (type === 'finish' && kart.isPlayer) { finishDelay = 1.4; audio.fanfare(); spawnConfetti(); }
+    if (type === 'finish' && kart.isPlayer) { armFinish(2.0); audio.fanfare(); spawnConfetti(); }
   };
 }
 
@@ -1447,10 +1454,10 @@ function updateRace(dt) {
     ? Math.min(0.75, Math.max(0, (Math.abs(player.speed) - 20) / 16) * 0.6 + (player.boostTimer > 0 ? 0.3 : 0))
     : 0;
 
-  // Fin de la carrera del jugador
-  if (finishDelay > 0) {
-    finishDelay -= dt;
-    if (finishDelay <= 0) {
+  // Fin de la carrera del jugador (el descuento de finishDelay es en animate,
+  // con dt crudo: aquí solo se comprueba si el cinematic terminó)
+  if (finishPending && finishDelay <= 0) {
+    finishPending = false;
       state = 'results';
       audio.setEngine(false, 0, false, false);
       if (ghostMesh) ghostMesh.group.visible = false;
@@ -1496,7 +1503,6 @@ function updateRace(dt) {
         medal: best ? medalFor(TRACK_INDEX, best) : null,
         extraHtml
       });
-    }
   }
 }
 
@@ -1614,14 +1620,17 @@ function animate() {
   }
   track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
-  updateConfetti(dt);
-  if (particles) particles.update(dt);
-  skids.update(dt);
-  if (birds) birds.update(dt);
-  if (fireflies) fireflies.update(dt);
+  // Meta: los FX de mundo (confetti, partículas, skids, fauna, lluvia) también
+  // van en cámara lenta; el dt de updateRace reutiliza la misma escala
+  const wDt = state === 'race' && finishDelay > 0 ? dt * FIN_SCALE : dt;
+  updateConfetti(wDt);
+  if (particles) particles.update(wDt);
+  skids.update(wDt);
+  if (birds) birds.update(wDt);
+  if (fireflies) fireflies.update(wDt);
   if (storm) {
     // relámpago: cuenta atrás → doble pulso de luz y se apaga
-    boltT -= dt;
+    boltT -= wDt;
     if (boltT <= 0) {
       bolt = 0.14;
       boltT = 3.5 + Math.random() * 6.5;
@@ -1630,14 +1639,14 @@ function animate() {
       boltLight.target.position.copy(player.pos);
     }
     boltLight.intensity = bolt > 0 ? (bolt > 0.08 ? 2.6 : 0.5) * (bolt / 0.14 + 0.4) : 0;
-    if (bolt > 0) bolt -= dt;
+    if (bolt > 0) bolt -= wDt;
   }
   // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
   if (rainFX) {
-    rainFX.update(dt, player.pos);
+    rainFX.update(wDt, player.pos);
     if (particles) {
       for (const k of karts) {
-        if (!k.offTrack && k.speed > 8 && Math.random() < dt * 3) {
+        if (!k.offTrack && k.speed > 8 && Math.random() < wDt * 3) {
           particles.emit(k.pos.x, 0.12, k.pos.z, 1, 0x9fb6c8, { spread: 0.7, up: 0.8, life: 0.3, grav: 6 });
         }
       }
@@ -1648,7 +1657,7 @@ function animate() {
     // (si no, las ondas activas se congelan a medias al volver al menú).
     if (ripples) {
       if (state !== 'menu') {
-        rippleT -= dt;
+        rippleT -= wDt;
         if (rippleT <= 0) {
           rippleT = 0.07;
           for (let i = 0; i < 2; i++) {
@@ -1712,7 +1721,10 @@ function animate() {
     for (const kart of karts) kart.update(dt, {}, true);
     audio.setEngine(true, 0.08, false, false);
   } else if (state === 'race') {
-    updateRace(finishDelay > 0 ? dt * 0.35 : dt);   // cámara lenta de meta
+    // finishDelay en segundos reales: se descuenta con dt crudo (el cinematic
+    // dura lo que marca armFinish, sin importar la escala de cámara lenta)
+    if (finishDelay > 0) finishDelay -= dt;
+    updateRace(wDt);   // cámara lenta de meta (mundo + física)
     if (hiddenCountdown) { ui.countdown(null); hiddenCountdown = false; }
   }
 
@@ -1757,6 +1769,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { finishDelay = v; }, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, get state() { return state; } };
 
 animate();
