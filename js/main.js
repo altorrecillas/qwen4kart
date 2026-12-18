@@ -941,7 +941,8 @@ function togglePause(force) {
   if (state !== 'race' && state !== 'count') return;
   paused = force !== undefined ? force : !paused;
   ui.pauseMenu(paused);
-  if (paused) audio.setEngine(false, 0, false, false);
+  if (paused) { audio.setEngine(false, 0, false, false); input.emoteQueued = false; }
+  else input.emoteQueued = false;   // pulsaciones encoladas durante la pausa no saltan al reanudar
 }
 
 // Eliminación: cada vuelta del jugador marca al último de la clasificación y
@@ -1071,7 +1072,7 @@ buildTrackCards();
 // 🎲: circuito aleatorio (siempre distinto del actual)
 document.getElementById('btn-dice').addEventListener('click', () => {
   let i = TRACK_INDEX;
-  while (i === TRACK_INDEX) i = (Math.random() * TRACKS.length) | 0;
+  if (TRACKS.length > 1) while (i === TRACK_INDEX) i = (Math.random() * TRACKS.length) | 0;
   settings.track = i; saveSettings();
   location.search = '?track=' + i;
 });
