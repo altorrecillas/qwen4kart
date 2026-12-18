@@ -262,21 +262,34 @@ export class UI {
 
   lap(text) { $('hud-lap').textContent = text; }
   pos(text) { $('hud-pos').textContent = text; }
-  coin(n) { $('hud-coins').textContent = n >= 10 ? '🪙 10 ★' : '🪙 ' + n; }
+  coin(n) {
+    const el = $('hud-coins');
+    el.classList.toggle('hidden', n === null);   // TT: sin monedas, sin chip
+    el.textContent = n >= 10 ? '🪙 10 ★' : '🪙 ' + n;
+  }
   speed(n) { $('speed').textContent = Math.round(n); }
 
   item(name) {
     const slot = $('item-slot');
     const icons = { turbo: '🚀', turbo3: '🚀×3', banana: '🍌', rayo: '⚡', escudo: '🛡️' };
-    slot.textContent = icons[name] || '—';
-    slot.classList.toggle('empty', !name);
-    // En táctil el slot viejo está oculto: el indicador vive en el botón OBJETO
+    const vals = Object.keys(icons);
     const btn = document.querySelector('.tc-item');
-    if (btn) {
-      btn.classList.toggle('has', !!name);
-      const lab = btn.querySelector('span');
-      if (lab) lab.textContent = name ? icons[name] : 'OBJETO';
-    }
+    const lab = btn?.querySelector('span');
+    clearTimeout(this._itemT);
+    const apply = (txt) => {
+      slot.textContent = txt;
+      if (lab) lab.textContent = txt;
+      if (btn) btn.classList.toggle('has', txt !== '—' && txt !== 'OBJETO');
+    };
+    slot.classList.toggle('empty', !name);
+    if (!name) { apply('—'); if (lab) lab.textContent = 'OBJETO'; return; }
+    // Ruleta de objeto: cicla iconos ~0.5 s y aterriza en el real (sensación MK)
+    let t = 0;
+    const tick = () => {
+      if (t++ < 6) { apply(icons[vals[(Math.random() * vals.length) | 0]]); this._itemT = setTimeout(tick, 75); }
+      else apply(icons[name]);
+    };
+    tick();
   }
 
   // Puesto → clase de color del podium (1º oro, 2º plata, 3º bronce)

@@ -541,7 +541,8 @@ const coins = (() => {
   let row = 0;
   for (let si = 10; si < track.N; si += step) {
     const p = track.pts[si], n = track.nrm[si];
-    for (const o of pats[row % pats.length]) { row++; spots.push({ x: p.x + n.x * o, z: p.z + n.z * o }); }
+    for (const o of pats[row % pats.length]) spots.push({ x: p.x + n.x * o, z: p.z + n.z * o });
+    row++;
   }
   return spots.map((s, i) => {
     const mesh = new THREE.Mesh(coinGeo, coinMat);
@@ -817,7 +818,7 @@ function startRace() {
   for (const b of [...bananas]) removeBanana(b);
   for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = mode !== 'tt'; box.popAt = -10; }
   for (const c of coins) { c.taken = false; c.respawnAt = 0; c.active = mode !== 'tt'; c.grp.visible = mode !== 'tt'; }
-  ui.coin(0);
+  ui.coin(mode === 'tt' ? null : 0);
   placeGrid();
   raceTime = 0;
   leaderT = 0;
@@ -864,6 +865,7 @@ function toMenu() {
   menuFX.setVisible(true);
   setPane(0);           // el asistente vuelve a la primera pantalla
   buildTrackCards();   // refresca badges de medalla conseguidos
+  ui.refreshBank(coinBank);   // el banco pudo cambiar en la carrera recién acabada
   // Si veníamos de una contrarreloj, la parrilla debe volver a verse en la órbita
   for (const k of karts) { k.ttOut = false; k.parts.group.visible = true; }
   placeGrid();
@@ -1059,7 +1061,10 @@ let unlockedPaints = [0, 1, 2];
 try {
   coinBank = Math.max(0, parseInt(localStorage.getItem('karts-coins') || '0', 10) || 0);
   const u = JSON.parse(localStorage.getItem('karts-paints') || 'null');
-  if (Array.isArray(u) && u.length) unlockedPaints = u.filter((i) => Number.isInteger(i) && i >= 0 && i < PAINTS.length);
+  if (Array.isArray(u)) {
+    const f = u.filter((i) => Number.isInteger(i) && i >= 0 && i < PAINTS.length);
+    if (f.length) unlockedPaints = f;
+  }
 } catch { }
 const saveBank = () => {
   try { localStorage.setItem('karts-coins', String(coinBank)); localStorage.setItem('karts-paints', JSON.stringify(unlockedPaints)); } catch { }
@@ -1159,6 +1164,7 @@ gltf.load('./assets/models/kart.glb', (g) => {
     disposeProceduralKart(old);
     scene.add(root);
   }
+  applyPaint();   // el swap reinicia paintMat con el color del roster: reaplicar la laca guardada
 }, undefined, () => { });
 
 // ---------- Confeti del finish ----------
@@ -1406,9 +1412,18 @@ function updateRace(dt) {
         if (kart.isPlayer) {
           audio.coin();
           ui.coin(kart.coins);
+          if (kart.coins === 10) ui.toast('🪙 ¡Bonus máximo de velocidad!');
           if (particles) particles.emit(c.x, 1.1, c.z, 8, 0xffd24a, { spread: 2.0, up: 2.4, life: 0.5, grav: 4 });
         }
       }
+    }
+  }
+
+  // Polvo off-track: tostas parduscas tras cada kart que se sale (baja frecuencia)
+  if (particles) {
+    for (const kart of karts) {
+      if (!kart.offTrack || kart.speed < 8 || kart.finished) continue;
+      if (Math.random() < dt * 6) particles.emit(kart.pos.x, 0.25, kart.pos.z, 2, 0x9a8b6a, { spread: 1.4, up: 1.6, life: 0.5, grav: 2.5 });
     }
   }
 
@@ -1602,7 +1617,7 @@ function updateRace(dt) {
       const st = driftPts.state();
       extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="nm">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="nm">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
     }
-    if (mode !== 'tt' && player.coins > 0) { coinBank += player.coins; saveBank(); }
+    if (mode !== 'tt' && player.coins > 0) { coinBank += player.coins; saveBank(); ui.refreshBank(coinBank); }
     ui.showRaceResults({
       posStr: mode === 'tt' ? '⏱' : `${pos}º`,
       timeStr: formatTime(player.finishTime),
