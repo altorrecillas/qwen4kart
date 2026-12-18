@@ -12,7 +12,7 @@ export const WEATHER = {
     label: 'Lluvia', sky: 0x66738a, sunColor: 0xb9c4d2,
     sunDir: [40, 90, 30], sunInt: 1.05, hemiInt: 1.0,
     fogNear: 55, fogColor: 0x77828f, exposure: 1.02, grip: 0.72,
-    rain: true, lights: true, night: 0,
+    rain: true, lights: true, night: 0, storm: true,
     cloud: 0.92, cloudTint: 0x8d97a3,
   },
   dusk: {

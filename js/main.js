@@ -52,7 +52,8 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({
     canvas: document.getElementById('game'),
-    antialias: Q.msaa
+    antialias: Q.msaa,
+    powerPreference: 'high-performance'
   });
 } catch {
   ui.show('fatal', true);
@@ -174,6 +175,11 @@ const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === '
 setPaintClearcoat(Q.tier === 'high');
 // Bandada de aves lejanas (no con lluvia)
 const birds = W.rain ? null : new Birds(scene, 10);
+// Tormenta: destellos de relámpago (luz direccional breve, doble pulso)
+const storm = !!W.storm;
+const boltLight = new THREE.DirectionalLight(0xdfe9ff, 0);
+scene.add(boltLight, boltLight.target);
+let boltT = 2.5 + Math.random() * 4, bolt = 0;
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
@@ -1151,6 +1157,19 @@ function animate() {
   if (particles) particles.update(dt);
   skids.update(dt);
   if (birds) birds.update(dt);
+  if (storm) {
+    // relámpago: cuenta atrás → doble pulso de luz y se apaga
+    boltT -= dt;
+    if (boltT <= 0) {
+      bolt = 0.14;
+      boltT = 3.5 + Math.random() * 6.5;
+      const a = Math.random() * Math.PI * 2;
+      boltLight.position.set(Math.cos(a) * 80, 120, Math.sin(a) * 80);
+      boltLight.target.position.copy(player.pos);
+    }
+    boltLight.intensity = bolt > 0 ? (bolt > 0.08 ? 2.6 : 0.5) * (bolt / 0.14 + 0.4) : 0;
+    if (bolt > 0) bolt -= dt;
+  }
   // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
   if (rainFX) {
     rainFX.update(dt, player.pos);
