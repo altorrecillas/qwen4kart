@@ -36,8 +36,12 @@ const settings = (() => {
 const saveSettings = () => {
   try { localStorage.setItem('karts-settings', JSON.stringify(settings)); } catch { }
 };
-// Clima elegido en ajustes (auto = el del circuito); se aplica antes de crear la pista
-if (settings.weather && settings.weather !== 'auto' && WEATHER[settings.weather]) TRACK.weather = settings.weather;
+// Clima elegido en ajustes (auto = el del circuito; random = sorpresa por carga)
+{
+  let ws = settings.weather;
+  if (ws === 'random') ws = ['clear', 'rain', 'dusk', 'night'][(Math.random() * 4) | 0];
+  if (ws && ws !== 'auto' && WEATHER[ws]) TRACK.weather = ws;
+}
 const W = WEATHER[TRACK.weather] ?? WEATHER.clear;   // clima y hora del circuito
 // Vueltas: URL (debug) > ajuste del menú > valor del circuito
 const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || settings.laps || TRACK.laps || 3, 1, 5);
@@ -827,6 +831,7 @@ function startRace() {
   prevPos = 0;   // 0 = primer frame de carrera: no dispara tostones de "adelantado"
   lapStart = 0;
   shakeT = 0;
+  input.emoteQueued = false;   // pulsación encolada en el menú no salta al arrancar
   audio.rain(W.rain);   // lluvia sonora en circuitos mojados
   if (W.rain) ui.toast('🌧️ Asfalto mojado: agarre reducido');
   else if ((W.night ?? 0) > 0.5) ui.toast('🌙 Noche: faros encendidos');
@@ -921,6 +926,7 @@ function startRace() {
 function toMenu() {
   state = 'menu';
   paused = false;
+  playerEmote.sp.visible = false;   // sin sprite huérfano al salir al menú
   ui.toMenu();
   menuFX.setVisible(true);
   setPane(0);           // el asistente vuelve a la primera pantalla
@@ -1182,7 +1188,7 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
 });
 // Clima: el elegido se aplica en la carga del módulo (arriba); cambiarlo recarga
 const weatherEl = document.getElementById('set-weather');
-weatherEl.value = WEATHER[settings.weather] ? settings.weather : 'auto';
+weatherEl.value = ['auto', 'random', 'clear', 'rain', 'dusk', 'night'].includes(settings.weather) ? settings.weather : 'auto';
 weatherEl.addEventListener('change', (e) => { settings.weather = e.target.value; saveSettings(); location.reload(); });
 // Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
 const volEl = document.getElementById('set-vol');
@@ -1731,6 +1737,7 @@ function updateRace(dt) {
   if (finishPending && finishDelay <= 0) {
     finishPending = false;
     state = 'results';
+    playerEmote.sp.visible = false;   // el emote no sobrevive al cambio a resultados
     audio.setEngine(false, 0, false, false);
     if (ghostMesh) ghostMesh.group.visible = false;
     if (isTouch) ui.show('touch', false);
