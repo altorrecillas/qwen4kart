@@ -203,9 +203,9 @@ button:active { transform: scale(.95); }
   text-shadow: 0 8px 40px rgba(0,0,0,.65);
 }
 #toast {
-  position: fixed; left: 50%; top: 20%; transform: translateX(-50%);
-  background: rgba(10, 14, 26, .82); padding: 10px 20px; border-radius: 12px;
-  font-weight: 800; font-size: 17px; white-space: nowrap;
+  position: fixed; left: 50%; top: 54px; transform: translateX(-50%);
+  background: rgba(10, 14, 26, .72); padding: 6px 14px; border-radius: 10px;
+  font-weight: 800; font-size: 14px; white-space: nowrap;
 }
 
 /* ---------- Menú / paneles ---------- */

@@ -220,6 +220,55 @@ if (W.rain) {
   };
 }
 
+// Líneas de velocidad radiales (overlay 2D) al ir al límite o con turbo:
+// intensifican la sensación de velocidad; cualquier circuito, muy barato
+let speedFX = null;
+{
+  const cv = document.createElement('canvas');
+  cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;opacity:.9';
+  document.body.appendChild(cv);
+  const g = cv.getContext('2d');
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const size = () => {
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  size();
+  addEventListener('resize', size);
+  speedFX = { cv, g, dirty: false };
+}
+
+// T = intensidad (0 oculto): turbo → 1; velocidad alta → rampa 24..33 m/s
+function updateSpeedFX(dt, active) {
+  if (!speedFX) return;
+  const { cv, g } = speedFX;
+  const t = !active ? 0 : (player.boostTimer > 0 ? 1
+    : Math.max(0, Math.min(1, (player.speed - 24) / 9)));
+  if (t <= 0.04) {
+    if (speedFX.dirty) { g.clearRect(0, 0, innerWidth, innerHeight); speedFX.dirty = false; }
+    return;
+  }
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  const w = innerWidth, h = innerHeight;
+  const cx = w / 2, cy = h / 2;
+  const base = Math.min(w, h);
+  g.lineCap = 'round';
+  const n = 26;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r0 = base * (0.30 + Math.random() * 0.10);
+    const len = base * (0.14 + Math.random() * 0.30) * t;
+    g.strokeStyle = 'rgba(245,248,255,' + (0.12 + Math.random() * 0.24) * t + ')';
+    g.lineWidth = 1.2 + Math.random() * 2;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    g.beginPath();
+    g.moveTo(cx + ca * r0, cy + sa * r0);
+    g.lineTo(cx + ca * (r0 + len), cy + sa * (r0 + len));
+    g.stroke();
+  }
+  speedFX.dirty = true;
+}
+
 // Gotas de la lente: salpicaduras fijas + chorreones que resbalan dejando estela
 function updateLens(dt, active) {
   if (!lensFX) return;
@@ -303,6 +352,18 @@ karts.forEach((k, i) => {
 // El piloto automático de pruebas (auto=1) usa un skill base FIJO: así las
 // pruebas miden la dificultad real de la IA, no una escala que se cancela
 driverMap.get(player).skill = ROSTER[playerIdx].skill;
+
+// Halo del kart del jugador: anillo aditivo en el suelo (color del piloto)
+// para identificar tu coche de un vistazo entre los 8
+const playerHalo = new THREE.Mesh(
+  new THREE.RingGeometry(1.35, 1.72, 32),
+  new THREE.MeshBasicMaterial({
+    color: new THREE.Color(player.colorCss), transparent: true, opacity: 0.55,
+    depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  })
+);
+playerHalo.rotation.x = -Math.PI / 2;
+scene.add(playerHalo);
 
 // ---------- Objetos (cajas) y bananas ----------
 // Cajas estilo arcade: cubo translúcido con "?", núcleo brillante, halo aditivo,
@@ -618,6 +679,10 @@ function startRace() {
     lensFX.spawnT = 0.4;
     lensFX.g.clearRect(0, 0, innerWidth, innerHeight);
     lensFX.dirty = false;
+  }
+  if (speedFX && speedFX.dirty) {
+    speedFX.g.clearRect(0, 0, innerWidth, innerHeight);
+    speedFX.dirty = false;
   }
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
@@ -1324,6 +1389,8 @@ function animate() {
   }
 
   elapsed += dt;
+  playerHalo.position.set(player.pos.x, 0.06, player.pos.z);
+  playerHalo.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.06);
   track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
   updateConfetti(dt);
@@ -1379,6 +1446,7 @@ function animate() {
     }
     updateLens(dt, state === 'race' || state === 'count');
   }
+  updateSpeedFX(dt, state === 'race' || state === 'count');
   sky.update(camera.position, dt);
   if (headlight) {
     const hfx = Math.sin(player.heading), hfz = Math.cos(player.heading);
@@ -1450,6 +1518,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, get state() { return state; } };
 
 animate();
