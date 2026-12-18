@@ -64,7 +64,7 @@ button:disabled { opacity: .4; pointer-events: none; }
 }
 
 /* Tarjetas de circuito con mini-mapa SVG */
-#track-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+#track-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
 #btn-play { margin-top: 16px; width: 100%; max-width: 430px; }
 .track-card {
   position: relative;
@@ -547,7 +547,7 @@ select, input { font: inherit; }
   .menu-dots { gap: 7px; }
   .menu-dots i { width: 8px; height: 8px; }
   .sec { margin: 6px 0 6px; }
-  #track-select { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  #track-select { grid-template-columns: repeat(6, 1fr); gap: 8px; }
   .track-card .tmap { height: 36px; }
   .track-card { padding: 5px 5px 4px; gap: 3px; }
   .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }

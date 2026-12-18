@@ -146,5 +146,23 @@ export const TRACKS = [
     // Verano mediterraneo: cielo claro y pradera calida de fin de tarde
     theme: { sky: 0x87c5ec, ground: 0x9dbf5c, hill: 0x6f9a4e, tree: 0x2e7d32, sun: 0xfff0c8, hemiGround: 0x6b8f45 },
     weather: 'clear'
+  },
+  {
+    name: 'Circuito del Barrio',
+    laps: 3,
+    samples: 800,
+    scale: 1,
+    // Circuito arcade ficticio estilo Mario Kart: recta larga, doble chicane,
+    // horquilla cerrada a la izquierda y curvas anchas encadenadas
+    controls: [
+      [-190, -170], [-60, -172], [60, -172], [170, -168],
+      [225, -140], [240, -90], [215, -55], [245, -20], [215, 15],
+      [235, 55], [215, 110], [150, 155], [60, 170], [-10, 150],
+      [-80, 175], [-160, 165], [-215, 120], [-235, 70], [-195, 35],
+      [-230, -5], [-245, -60], [-235, -120]
+    ],
+    // Atardecer de barrio: sol bajo, pradera verde y colinas suaves
+    theme: { sky: 0xe8956d, ground: 0x6d9e58, hill: 0x47714a, tree: 0x2e6f3a, sun: 0xffd9a0, hemiGround: 0x3c6a44 },
+    weather: 'dusk'
   }
 ];
