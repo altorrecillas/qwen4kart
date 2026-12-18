@@ -923,7 +923,11 @@ for (const kart of karts) {
       else if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
       else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)} · mejor ${formatTime(best)}`);
     }
-    if (type === 'finish' && kart.isPlayer) { armFinish(2.0); audio.fanfare(); spawnConfetti(); }
+    if (type === 'finish' && kart.isPlayer) {
+      armFinish(2.0); audio.fanfare(); spawnConfetti();
+      // Victoria en 1ª: triple flor de partículas sobre la meta (todos los tiers)
+      if (standings()[0] === kart) victoryBursts();
+    }
   };
 }
 
@@ -1107,6 +1111,17 @@ gltf.load('./assets/models/kart.glb', (g) => {
 }, undefined, () => { });
 
 // ---------- Confeti del finish ----------
+// Celebración de victoria (1ª plaza): tres florures de partículas alrededor
+// del kart en la meta — funciona en todos los tiers (no depende de Fireworks)
+function victoryBursts() {
+  if (!particles) return;
+  const cols = [0xffd24a, 0xff5a5a, 0x6ae2ff];
+  for (let j = 0; j < 3; j++) {
+    const a = (j / 3) * Math.PI * 2;
+    particles.emit(player.pos.x + Math.cos(a) * 2.2, 2.6 + j * 0.5, player.pos.z + Math.sin(a) * 2.2,
+      26, cols[j], { spread: 5.2, up: 4.2, life: 1.15, grav: 5.5 });
+  }
+}
 function spawnConfetti() {
   const n = 140;
   const posArr = new Float32Array(n * 3);
@@ -1791,6 +1806,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();
