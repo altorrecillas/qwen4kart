@@ -116,17 +116,30 @@ export class UI {
   buildDrivers(roster, activeIdx, cb) {
     const box = this.el('driver-select');
     box.innerHTML = '';
-    // Stats del piloto como mini-barras (velocidad, aceleracion, agarre)
+    // Ficha de piloto estilo Mario Kart: avatar propio, especialidad derivada
+    // de sus stats y tres barras etiquetadas (velocidad/aceleración/agarre)
+    // con el porcentaje real sobre la referencia 1.00
+    const num = (v) => (Number.isFinite(v) ? v : 1);
+    const pct = (v) => Math.round((num(v) - 1) * 100);
+    const bar = (v) => Math.max(6, Math.min(100, Math.round(((num(v) - 0.90) / 0.24) * 100)));
+    const trait = (s) => {
+      const m = Math.max(num(s.speed), num(s.acc), num(s.grip));
+      if (m < 1.05) return ['⚖', 'Equilibrado', 'eq'];
+      if (num(s.speed) === m) return ['⚡', 'Velocista', 'vel'];
+      if (num(s.acc) === m) return ['🚀', 'Acelerón', 'ace'];
+      return ['🛞', 'Agarre', 'gra'];
+    };
+    const row = (lbl, cls, v) => `<span class="st-row"><b class="${cls}">${lbl}</b>`
+      + `<span class="st-tr"><i class="${cls}" style="width:${bar(v)}%"></i></span>`
+      + `<em>${pct(v) >= 0 ? '+' + pct(v) : pct(v)}%</em></span>`;
     roster.forEach((r, i) => {
       const b = document.createElement('button');
-      b.className = 'drv';
+      b.className = 'drv drv-card';
       const s = r.stats ?? {};
-      const num = (v) => (Number.isFinite(v) ? v : 1);
-      const bar = (v) => Math.max(12, Math.min(100, Math.round(((num(v) - 0.9) / 0.16) * 100)));
-      b.innerHTML = `<span class="drv-top"><span class="drv-ico" style="--c:#${r.body.toString(16).padStart(6, '0')}"></span><span>${r.name}</span></span>`
-        + `<span class="drv-stats"><i style="width:${bar(s.speed)}%" title="Velocidad"></i>`
-        + `<i style="width:${bar(s.acc)}%" title="Aceleración"></i>`
-        + `<i style="width:${bar(s.grip)}%" title="Agarre"></i></span>`;
+      const [tico, tname, tcls] = trait(s);
+      b.innerHTML = `<span class="drv-top"><img class="drv-face" src="assets/avatars/${r.name.toLowerCase()}.png" alt="">`
+        + `<span>${r.name}</span><span class="trait ${tcls}">${tico} ${tname}</span></span>`
+        + row('VEL', 'vel', s.speed) + row('ACE', 'ace', s.acc) + row('GAR', 'gra', s.grip);
       b.addEventListener('click', () => cb(i));
       box.appendChild(b);
     });

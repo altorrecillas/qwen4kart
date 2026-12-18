@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Karts GP: carreras arcade 3D en el navegador. jugable en móvil y escritorio, instalable como PWA.">
-  <title>Karts GP 🏁</title>
+  <meta name="description" content="Karts de barrio: carreras arcade 3D en el navegador. jugable en móvil y escritorio, instalable como PWA.">
+  <title>Karts de barrio 🏁</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -57,11 +57,13 @@
 
   <!-- Menú principal: asistente de 4 pantallas (piloto → pintura → circuito → carrera) -->
   <div id="menu">
-    <canvas id="menu-fx" aria-hidden="true"></canvas>
+    <!-- Posición crítica EN LÍNEA: si el CSS llega viejo (transición del SW) el
+         canvas no puede convertirse en item flex y empujar la tarjeta fuera -->
+    <canvas id="menu-fx" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas>
     <div class="menu-card">
       <header class="menu-head">
         <div class="checker-strip" aria-hidden="true"></div>
-        <h1 class="glow-title">🏁 KARTS <span>GP</span></h1>
+        <h1 class="glow-title">🏁 KARTS <span>DE BARRIO</span></h1>
         <div class="menu-dots" id="menu-dots" aria-hidden="true"></div>
       </header>
 
@@ -109,7 +111,7 @@
         </div>
         <button id="btn-next" class="nav">Siguiente →</button>
       </footer>
-      <p class="version">Karts GP · v1.49.0</p>
+      <p class="version">Karts de barrio · v1.50.0</p>
     </div>
   </div>
 

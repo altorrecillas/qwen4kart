@@ -118,8 +118,34 @@ button:disabled { opacity: .4; pointer-events: none; }
 .drv:hover, .chips button:hover { border-color: rgba(255,213,77,.5); }
 .drv { flex-direction: column; align-items: flex-start; gap: 5px; border-radius: 14px; padding: 8px 13px; }
 .drv-top { display: inline-flex; align-items: center; gap: 8px; }
-.drv-stats { display: flex; flex-direction: column; gap: 2px; width: 62px; }
-.drv-stats i { display: block; height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,213,77,.55), #ffd54d); }
+/* Ficha de piloto (avatar + especialidad + barras etiquetadas) */
+.drv-card { gap: 4px; padding: 8px 12px; border-radius: 16px; }
+.drv-card .drv-top { width: 100%; gap: 7px; font-size: 13.5px; }
+.drv-face {
+  width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.14), rgba(255,255,255,.03));
+  border: 1.5px solid rgba(255,255,255,.22);
+}
+.trait {
+  margin-left: auto; font-size: 9px; font-weight: 800; letter-spacing: .04em;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
+.trait.vel { background: rgba(255, 91, 77, .18); color: #ff9d8a; border: 1px solid rgba(255, 91, 77, .55); }
+.trait.ace { background: rgba(77, 163, 255, .16); color: #8cc4ff; border: 1px solid rgba(77, 163, 255, .55); }
+.trait.gra { background: rgba(61, 220, 132, .15); color: #7fe8ae; border: 1px solid rgba(61, 220, 132, .5); }
+.trait.eq  { background: rgba(255, 255, 255, .1); color: #cfd8ea; border: 1px solid rgba(255, 255, 255, .3); }
+.st-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.st-row b { font-size: 8.5px; width: 25px; letter-spacing: .08em; opacity: .8; }
+.st-row b.vel { color: #ff9d8a; } .st-row b.ace { color: #8cc4ff; } .st-row b.gra { color: #7fe8ae; }
+.st-tr { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+.st-tr i { display: block; height: 100%; border-radius: 3px; }
+.st-tr i.vel { background: linear-gradient(90deg, #ff5b4d, #ff9d66); }
+.st-tr i.ace { background: linear-gradient(90deg, #4da3ff, #7cc4ff); }
+.st-tr i.gra { background: linear-gradient(90deg, #2bbf6d, #7fe8ae); }
+.st-row em {
+  font-style: normal; font-size: 9.5px; width: 36px; text-align: right;
+  opacity: .85; font-variant-numeric: tabular-nums;
+}
 .drv.active, .chips button.active {
   border-color: #ffd54d; color: #ffd54d;
   box-shadow: 0 0 0 1px #ffd54d inset, 0 4px 16px rgba(255,213,77,.2);
@@ -248,9 +274,10 @@ button:disabled { opacity: .4; pointer-events: none; }
               linear-gradient(180deg, rgba(8,11,20,.45), rgba(8,11,20,.78));
   overflow-y: auto;
 }
-/* Aurora lenta rotando detrás de la tarjeta + canvas de destellos por encima */
+/* Aurora lenta rotando detrás de la tarjeta + canvas de destellos por encima.
+   position:fixed a propósito: un abspos rotado enorme crearía scroll fantasma */
 #menu::before {
-  content: ''; position: absolute; inset: -45%; pointer-events: none;
+  content: ''; position: fixed; inset: -45%; pointer-events: none;
   background: conic-gradient(from 0deg,
     transparent 0deg 42deg, rgba(59, 130, 246, .12) 66deg, transparent 96deg 168deg,
     rgba(255, 213, 77, .09) 204deg, transparent 240deg 360deg);
@@ -344,6 +371,7 @@ button:disabled { opacity: .4; pointer-events: none; }
   margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.09);
 }
 .menu-foot .nav { min-width: 118px; font-weight: 700; }
+.menu-actions button { white-space: nowrap; }
 .menu-foot .nav:hover { transform: translateY(-1px); border-color: rgba(255,213,77,.6); box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(255,213,77,.22); }
 .menu-actions { margin-top: 0; }
 .menu-actions button { flex: 1; }
@@ -502,6 +530,17 @@ select, input { font: inherit; }
   .track-card .tmap { height: 36px; }
   .track-card { padding: 5px 5px 4px; gap: 3px; }
   .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }
+  /* Ficha de piloto reducida en apaisado bajo: avatar y stats compactos para
+     que las 8 fichas (2 filas de 4) + cabecera + pie quepan sin scroll */
+  .drv-card { padding: 4px 8px; gap: 2px; border-radius: 12px; }
+  .drv-card .drv-top { font-size: 11.5px; gap: 5px; }
+  .drv-face { width: 24px; height: 24px; }
+  .trait { font-size: 7.5px; padding: 1px 5px; }
+  .st-row { gap: 4px; }
+  .st-row b { font-size: 7.5px; width: 20px; }
+  .st-tr { height: 4px; }
+  .st-row em { font-size: 8px; width: 28px; }
+  .version { margin-top: 2px; }
   .hint { display: none; }
   .menu-foot { margin-top: 8px; padding-top: 8px; }
   .menu-foot .nav { min-width: 96px; padding: 8px 12px; font-size: 13px; }

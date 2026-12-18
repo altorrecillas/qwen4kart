@@ -1,7 +1,7 @@
 {
-  "name": "Karts GP",
-  "short_name": "Karts GP",
-  "description": "Juego de karts arcade 3D jugable en el navegador e instalable como PWA",
+  "name": "Karts de barrio",
+  "short_name": "Karts barrio",
+  "description": "Karts de barrio: juego de karts arcade 3D jugable en el navegador e instalable como PWA",
   "lang": "es",
   "start_url": "./index.html",
   "scope": "./",

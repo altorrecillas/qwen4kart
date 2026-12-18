@@ -62,15 +62,28 @@
   #gauge-canvas { top: calc(env(safe-area-inset-top, 0px) + 5.4rem); }
 
   /* Menú vertical compacto: cada pantalla del asistente cabe sin scroll */
-  .menu-card { padding: 12px 12px 10px; }
+  .menu-card { padding: 9px 12px 8px; }
+  .menu-card h1 { font-size: clamp(26px, 4.6vh, 40px); }
+  .menu-head { gap: 4px; }
   .checker-strip { display: none; }
-  .sec { margin: 10px 0 6px; }
+  .sec { margin: 6px 0 4px; }
+  .menu-foot { margin-top: 10px; padding-top: 8px; }
   .menu-card .big { padding: 12px 30px; font-size: 18px; }
   .track-card { padding: 7px 6px 6px; gap: 4px; }
   .track-card .tmap { height: 44px; }
   .drv, .chips button { padding: 7px 11px; font-size: 12.5px; }
+  /* Ficha de piloto compacta en táctil: avatar y barras reducidos para que
+     las 8 fichas (2 filas) quepan con cabecera y pie sin scroll */
+  .drv-card { padding: 5px 9px; gap: 2px; border-radius: 12px; }
+  .drv-card .drv-top { font-size: 12px; gap: 5px; }
+  .drv-face { width: 26px; height: 26px; }
+  .trait { font-size: 8px; padding: 1px 6px; }
+  .st-row { gap: 4px; }
+  .st-row b { font-size: 8px; width: 22px; }
+  .st-tr { height: 4px; }
+  .st-row em { font-size: 8.5px; width: 30px; }
   .hint { display: none; }
-  .version { margin-top: 6px; }
+  .version { margin-top: 2px; }
   .menu-actions button { padding: 9px 10px; font-size: 13px; }
   .menu-foot .nav { min-width: 92px; padding: 9px 10px; font-size: 13px; }
 }
@@ -83,6 +96,9 @@
   .track-card { padding: 5px 5px 4px; gap: 3px; }
   .track-card .tmap { height: 36px; }
   .drv, .chips button { padding: 6px 9px; font-size: 12px; }
+  .drv-card { padding: 4px 8px; }
+  .drv-face { width: 22px; height: 22px; }
+  .st-row em { display: none; }   /* sin %: solo barra + etiqueta */
   .menu-card .row { margin-top: 7px; gap: 7px; }
 }
 

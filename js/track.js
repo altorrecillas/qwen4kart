@@ -454,7 +454,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   top.castShadow = true;
   archStruct.add(top);
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(px * 2 + 1.2, 1.6),
-    new THREE.MeshBasicMaterial({ map: bannerTexture('KARTS GP') }));
+    new THREE.MeshBasicMaterial({ map: bannerTexture('KARTS DE BARRIO') }));
   banner.position.set(0, 7.6, 0.75);
   arch.add(banner);
   const banner2 = banner.clone();
@@ -747,7 +747,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   // ---- Vida del circuito: vallas, neumáticos, comisarios, pylones y parrilla ----
-  const SPONSORS = ['KARTS GP', 'GARRAF', 'MONTMELÓ', 'TURBO MAX', 'GP ESPAÑA', 'ALTORRECILLAS'];
+  const SPONSORS = ['KARTS BARRIO', 'GARRAF', 'MONTMELÓ', 'TURBO MAX', 'GP ESPAÑA', 'ALTORRECILLAS'];
   const boardMats = SPONSORS.map((s) => new THREE.MeshLambertMaterial({ map: bannerTexture(s), side: THREE.DoubleSide }));
   const boardGeo = new THREE.PlaneGeometry(6, 1.15);
   const postGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.8, 5);
