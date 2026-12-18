@@ -212,7 +212,9 @@ export class Fireflies {
     this.base = [];
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 30 + Math.random() * 160;
+      // banda exterior (25-60 del eje): fuera de la línea de carrera y de
+      // los troncos; los infield quedan para la hierba alta
+      const r = 25 + Math.random() * 35;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const y = 0.6 + Math.random() * 2.2;
       pos.set([x, y, z], i * 3);
@@ -232,7 +234,6 @@ export class Fireflies {
   update(dt) {
     this.t += dt;
     const arr = this.points.geometry.attributes.position.array;
-    let vis = 0;
     for (let i = 0; i < this.n; i++) {
       const b = this.base[i];
       // deriva lenta + parpadeo (el parpadeo se hace moviendo el punto lejos
@@ -241,10 +242,9 @@ export class Fireflies {
       arr[i * 3] = b.x + Math.sin(this.t * 0.35 + b.ph) * 1.6;
       arr[i * 3 + 1] = b.y + Math.sin(this.t * 0.8 + b.ph * 2) * 0.5;
       arr[i * 3 + 2] = b.z + Math.cos(this.t * 0.3 + b.ph) * 1.6;
-      if (tw < -0.55) arr[i * 3 + 1] = -50;   // apagada: bajo el suelo
-      else vis++;
     }
-    this.mat.opacity = 0.55 + 0.4 * Math.min(1, vis / this.n + 0.4);
+    // pulso global lento: el enjambre "respira" en vez de opacity fija
+    this.mat.opacity = 0.75 + 0.2 * Math.sin(this.t * 0.7);
     this.points.geometry.attributes.position.needsUpdate = true;
   }
 }

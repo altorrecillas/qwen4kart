@@ -899,11 +899,19 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     while (put < n && gd++ < n * 30) {
       const i = (Math.random() * N) | 0;
       const side = Math.random() < 0.5 ? 1 : -1;
-      const off = HALF + 2.6 + Math.random() * 5;
+      // mínimo 3.0: fuera del canto de las vallas (2.5) y sin pisar muros/pilas
+      const off = HALF + 3.0 + Math.random() * 4.5;
       const x = pts[i].x + nrm[i].x * side * off;
       const z = pts[i].z + nrm[i].z * side * off;
       if (!clearOfTrack(x, z, 1.5)) continue;
+      let blocked = false;
+      for (const o of obstacles) {
+        const dx = x - o.x, dz = z - o.z;
+        if (dx * dx + dz * dz < (o.r + 0.5) * (o.r + 0.5)) { blocked = true; break; }
+      }
+      if (blocked) continue;
       d.position.set(x, 0, z);
+      d.rotation.y = Math.random() * 6.28;
       d.scale.setScalar(0.8 + Math.random() * 0.7);
       d.updateMatrix();
       flowers.setMatrixAt(put, d.matrix);
