@@ -1922,6 +1922,7 @@ function animate() {
       const a = Math.random() * Math.PI * 2;
       boltLight.position.set(Math.cos(a) * 80, 120, Math.sin(a) * 80);
       boltLight.target.position.copy(player.pos);
+      if (state === 'race') audio.thunder();   // el trueno solo suena en carrera
     }
     boltLight.intensity = bolt > 0 ? (bolt > 0.08 ? 2.6 : 0.5) * (bolt / 0.14 + 0.4) : 0;
     if (bolt > 0) bolt -= wDt;
@@ -2054,6 +2055,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, audio, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();

@@ -589,6 +589,13 @@ export class AudioFX {
     this.noise(0.6, 'highpass', 2000, 6000, 0.12);
   }
 
+  thunder(vol = 1) {
+    // Trueno: retumbado grave de ruido + barrido sísmico (bajo la luz del rayo)
+    this.noise(1.6, 'lowpass', 320, 55, 0.5 * vol);
+    this.noise(0.5, 'lowpass', 900, 120, 0.25 * vol);
+    this.sweep(70, 32, 1.2, 'sine', 0.4 * vol);
+  }
+
   thud(vol = 1) {
     // Golpe real (FLAC) si está cargado; si no, síntesis
     const names = ['golpe_fuerte_1', 'golpe_fuerte_2', 'golpe_medio_1', 'golpe_medio_2'];
