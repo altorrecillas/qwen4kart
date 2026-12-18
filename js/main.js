@@ -1241,18 +1241,19 @@ function animate() {
       }
     }
     // Gotas que impactan en el asfalto: anillos de onda alrededor del jugador
-    // y de vez en cuando tras los karts rápidos
-    if (ripples) {
+    // (radio corto: HALF=8, para que caigan en pista) y de vez en cuando tras
+    // los karts rápidos. Solo fuera del menú (cámara lejano, invisible).
+    if (ripples && state !== 'menu') {
       rippleT -= dt;
       if (rippleT <= 0) {
         rippleT = 0.07;
         for (let i = 0; i < 2; i++) {
           const a = Math.random() * Math.PI * 2;
-          const r = 4 + Math.random() * 24;
+          const r = 3 + Math.random() * 8;
           ripples.spawn(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r);
         }
         for (const k of karts) {
-          if (!k.offTrack && k.speed > 10 && Math.random() < 0.3) {
+          if (!k.offTrack && k.speed > 10 && Math.random() < 0.25) {
             ripples.spawn(k.pos.x + (Math.random() - 0.5) * 3, k.pos.z + (Math.random() - 0.5) * 3, 0.7);
           }
         }
@@ -1294,13 +1295,13 @@ function animate() {
     fwT -= dt;
     if (fwT <= 0) {
       fwT = 1.1 + Math.random() * 0.9;
-      // hemisferio frontal del kart (la cámara de results mira hacia él) y
-      // altura baja: y 22-36 quedaba fuera del frustum (revisor v1.32.0)
-      const a = player.heading + (Math.random() - 0.5) * 2.4;   // ±~70°
-      const dist = 12 + Math.random() * 13;
+      // hemisferio frontal CEÑIDO y altura baja: con ±1.2 rad y fy hasta 14
+      // ~30% de los bursts se escapaban por el borde superior (revisor v1.33.0)
+      const a = player.heading + (Math.random() - 0.5) * 1.4;   // ±~40°
+      const dist = 14 + Math.random() * 10;
       const fx2 = player.pos.x + Math.sin(a) * dist;
       const fz2 = player.pos.z + Math.cos(a) * dist;
-      const fy = 9 + Math.random() * 5;
+      const fy = 8 + Math.random() * 3.5;
       const FW = [0xffd23e, 0xe86aa6, 0x7fd4ff, 0x9dffb0, 0xff8a5c];
       fireworks.burst(fx2, fy, fz2, FW[(Math.random() * FW.length) | 0]);
     }

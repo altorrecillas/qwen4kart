@@ -401,11 +401,11 @@ export class Fireworks {
 // Ondas de lluvia en suelo mojado: anillos instanciados que se expanden y
 // se apagan (aditivo, sin escritura de profundidad). Pool de 40.
 export class Ripples {
-  constructor(scene, max = 40) {
+  constructor(scene, max = 64) {
     this.max = max;
     this.items = Array.from({ length: max }, () => ({ x: 0, z: 0, t: 1e9, dur: 1 }));
     this.cursor = 0;
-    const geo = new THREE.RingGeometry(0.36, 0.5, 20);
+    const geo = new THREE.RingGeometry(0.3, 0.55, 20);
     geo.rotateX(-Math.PI / 2);
     this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({
       color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -440,9 +440,9 @@ export class Ripples {
       if (it.t >= it.dur) { this.mesh.setMatrixAt(i, M.makeScale(0, 0, 0)); continue; }
       const s = 0.35 + f * 2.1;
       M.makeScale(s, 1, s);
-      M.setPosition(it.x, 0.03, it.z);
+      M.setPosition(it.x, 0.045, it.z);
       this.mesh.setMatrixAt(i, M);
-      const b = 0.7 * (1 - f) * (1 - f);   // fundido suave
+      const b = 1.0 * (1 - f) * (1 - f);   // fundido suave
       this.mesh.setColorAt(i, C.setRGB(b * 0.45, b * 0.68, b));
     }
     if (any) {
