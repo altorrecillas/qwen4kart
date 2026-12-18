@@ -37,7 +37,12 @@ function getBlobTex() {
 
 // Caja con esquinas redondeadas (esferificación): da aspecto de carrocería
 // moldeada en vez de caja de cartón. r = radio de chaflán.
+// Caché por dimensiones: los 8 karts comparten geometrías (8x menos CPU/GPU)
+const _rboxCache = new Map();
 function roundedBox(w, h, d, r = 0.1, seg = 2) {
+  const key = `${w}|${h}|${d}|${r}|${seg}`;
+  const hit = _rboxCache.get(key);
+  if (hit) return hit;
   const iw = Math.max(0.01, w - 2 * r), ih = Math.max(0.01, h - 2 * r), id = Math.max(0.01, d - 2 * r);
   const g = new THREE.BoxGeometry(w, h, d, seg, seg, seg);
   const pos = g.attributes.position;
@@ -54,7 +59,51 @@ function roundedBox(w, h, d, r = 0.1, seg = 2) {
     if (l > 1e-6) pos.setXYZ(i, c.x + (dx / l) * r, c.y + (dy / l) * r, c.z + (dz / l) * r);
   }
   g.computeVertexNormals();
+  _rboxCache.set(key, g);
   return g;
+}
+
+// Geometrías de rueda compartidas entre karts (una sola vez por sesión)
+let _wheelG = null;
+function _wheelGeo() {
+  if (!_wheelG) {
+    const g = new THREE.CylinderGeometry(0.36, 0.36, 0.36, 16);
+    g.rotateZ(Math.PI / 2);
+    _wheelG = g;
+  }
+  return _wheelG;
+}
+let _treadG = null;
+function _treadGeo() {
+  if (!_treadG) {
+    const g = new THREE.TorusGeometry(0.30, 0.085, 8, 18);
+    g.rotateY(Math.PI / 2);
+    _treadG = g;
+  }
+  return _treadG;
+}
+let _hubG = null;
+function _hubGeo() {
+  if (!_hubG) {
+    const g = new THREE.CylinderGeometry(0.17, 0.17, 0.38, 8);
+    g.rotateZ(Math.PI / 2);
+    _hubG = g;
+  }
+  return _hubG;
+}
+
+// Pintura con laca (clearcoat) en tier alto: reflejos de barniz encima del
+// color. main.js activa el flag antes de construir los karts.
+let _clearcoat = false;
+export const setPaintClearcoat = (v) => { _clearcoat = v; };
+function paintMat(color) {
+  if (_clearcoat) {
+    return new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2,
+      clearcoat: 1.0, clearcoatRoughness: 0.12
+    });
+  }
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 });
 }
 
 export function buildKartMesh(color, accent = null, lPlate = false) {
@@ -62,7 +111,7 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
   const body = new THREE.Group();     // cuerpo animado: balanceo (roll/pitch)
   g.add(body);
 
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 });
+  const paint = paintMat(color);
   const dark = new THREE.MeshStandardMaterial({ color: 0x1f2430, roughness: 0.5, metalness: 0.5, envMapIntensity: 0.8 });
   const acc = new THREE.MeshStandardMaterial({ color: accent ?? 0x2a3242, roughness: 0.3, metalness: 0.4, envMapIntensity: 1.0 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xb9c3cd, roughness: 0.15, metalness: 0.95, envMapIntensity: 1.6 });
@@ -124,12 +173,10 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
   }
 
   // Ruedas con cubre-discos y banda de rodadura (toro) para perfil real
-  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.36, 16);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const treadGeo = new THREE.TorusGeometry(0.30, 0.085, 8, 18);
-  treadGeo.rotateY(Math.PI / 2);
-  const hubGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.38, 8);
-  hubGeo.rotateZ(Math.PI / 2);
+  // (geometrías compartidas entre los 8 karts)
+  const wheelGeo = _wheelGeo();
+  const treadGeo = _treadGeo();
+  const hubGeo = _hubGeo();
   const wheels = [];
   const frontPivots = [];
   for (const [sx, sz, front] of [[-1, 0.95, true], [1, 0.95, true], [-1, -0.85, false], [1, -0.85, false]]) {
@@ -301,11 +348,11 @@ export class Kart {
     if (!wheels.length) return null;
 
     const { color, accent, lPlate } = this._skin;
-    const paintMat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.35, envMapIntensity: 1.2 });
+    const paintGLB = paintMat(color);   // misma laca que el procedural
     const accMat = new THREE.MeshStandardMaterial({ color: accent ?? 0x2a3242, roughness: 0.3, metalness: 0.4, envMapIntensity: 1.0 });
     root.traverse((o) => {
       if (!o.isMesh || !o.material) return;
-      if (o.material.name === 'Paint') o.material = paintMat;
+      if (o.material.name === 'Paint') o.material = paintGLB;
       else if (o.material.name === 'Accent') o.material = accMat;
       o.castShadow = true;
     });

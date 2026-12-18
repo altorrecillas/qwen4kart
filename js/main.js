@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createTrack } from './track.js';
 import { createSky } from './sky.js';
 import { ROSTER, TRACKS } from './tracks-data.js';
-import { Kart } from './kart.js';
+import { Kart, setPaintClearcoat } from './kart.js';
 import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
@@ -170,6 +170,8 @@ track.setWet(W.rain);
 ui.setTrack(track);
 // Volumen de lluvia alrededor del jugador (count segun tier)
 const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200) : null;
+// Laca clearcoat en las pinturas solo en tier alto (GPU de referencia)
+setPaintClearcoat(Q.tier === 'high');
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
