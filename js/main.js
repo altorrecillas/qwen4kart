@@ -836,7 +836,10 @@ function updateRace(dt) {
   }
   for (const kart of karts) kart._raceTime = raceTime;
   for (const kart of karts) kartFx(kart, dt);
-  for (let i = 0; i < trails.length; i++) trails[i].update(karts[i], dt);
+  for (let i = 0; i < trails.length; i++) {
+    if (karts[i].ttOut) continue;   // contrarreloj: estelas ocultas
+    trails[i].update(karts[i], dt);
+  }
   if (particles) particles.update(dt);
 
   // Fantasma: grabar la vuelta en curso y reproducir la mejor guardada

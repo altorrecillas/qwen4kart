@@ -250,7 +250,8 @@ export class Fireflies {
 }
 
 // Estela de boost: cinta aditiva que sigue al kart mientras turbo.
-// Muestreo por distancia (~0.55 m/segmento) y desvanecido hacia la cola.
+// Un punto por frame (longitud depende de fps/velocidad) y desvanecido
+// hacia la cola; se vacía por completo al soltar el turbo.
 export class BoostTrail {
   constructor(scene, colorHex) {
     this.SEG = 16;
@@ -258,8 +259,8 @@ export class BoostTrail {
     const g = new THREE.BufferGeometry();
     this.posArr = new Float32Array(this.SEG * 2 * 3);
     this.colArr = new Float32Array(this.SEG * 2 * 3);
-    g.setAttribute('position', new THREE.BufferAttribute(this.posArr, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.colArr, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(this.posArr, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.colArr, 3).setUsage(THREE.DynamicDrawUsage));
     const idx = [];
     for (let i = 0; i < this.SEG - 1; i++) {
       const a = i * 2;
@@ -277,16 +278,19 @@ export class BoostTrail {
     this.c = new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.45);
     scene.add(this.mesh);
   }
-  reset() { this.hist.length = 0; this.mesh.visible = false; }
+  reset() { this.hist.length = 0; this._on = false; this.mesh.visible = false; }
   update(kart, dt) {
     const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
     const rx = kart.pos.x - fx * 1.55, rz = kart.pos.z - fz * 1.55;
     if (kart.boostTimer > 0) {
-      // un punto por frame: la cinta mide ~8 m a 60 fps y 30 m/s
+      // flanco de subida: limpiar historia previa para no unir el punto
+      // nuevo con la cola antigua (tira de conexión de metros)
+      if (!this._on) { this.hist.length = 0; this._on = true; }
       this.hist.unshift({ x: rx, z: rz });
       if (this.hist.length > this.SEG) this.hist.pop();
-    } else if (this.hist.length > 2) {
-      this.hist.pop();   // se retira rápido al acabar el turbo
+    } else {
+      this._on = false;
+      this.hist.pop();   // se retira rápido al acabar el turbo (hasta vaciar)
     }
     // teleporte/respawn: si salta decenas de metros, limpiar la cinta
     const h0 = this.hist[0];
