@@ -112,7 +112,7 @@
         </div>
         <button id="btn-next" class="nav">Siguiente →</button>
       </footer>
-      <p class="version">Karts de barrio · v1.69.0</p>
+      <p class="version">Karts de barrio · v1.70.0</p>
     </div>
   </div>
 
@@ -136,6 +136,15 @@
       </select>
     </label>
     <p class="hint" style="margin-top:-8px">Fácil: IA relajada · Normal: todo reñido hasta la meta · Difícil: IA al límite con catch-up agresivo</p>
+    <label>🌦️ Clima
+      <select id="set-weather">
+        <option value="auto" selected>Circuito</option>
+        <option value="clear">☀️ Despejado</option>
+        <option value="rain">🌧️ Lluvia</option>
+        <option value="dusk">🌇 Atardecer</option>
+        <option value="night">🌙 Noche</option>
+      </select>
+    </label>
     <label>🔊 Sonido <input type="checkbox" id="set-sound" checked></label>
     <label>Volumen general
       <input type="range" id="set-vol" min="0" max="100" value="80">

@@ -28,7 +28,6 @@ const AUTO = params.has('auto');
 const TRACK_INDEX = THREE.MathUtils.clamp(parseInt(params.get('track'), 10) || 0, 0, TRACKS.length - 1);
 const TRACK = TRACKS[TRACK_INDEX];
 const THEME = TRACK.theme;
-const W = WEATHER[TRACK.weather] ?? WEATHER.clear;   // clima y hora del circuito
 // ---------- Ajustes persistidos ----------
 const settings = (() => {
   try { return { quality: 'auto', sound: true, track: 0, ...JSON.parse(localStorage.getItem('karts-settings') || '{}') }; }
@@ -37,6 +36,9 @@ const settings = (() => {
 const saveSettings = () => {
   try { localStorage.setItem('karts-settings', JSON.stringify(settings)); } catch { }
 };
+// Clima elegido en ajustes (auto = el del circuito); se aplica antes de crear la pista
+if (settings.weather && settings.weather !== 'auto' && WEATHER[settings.weather]) TRACK.weather = settings.weather;
+const W = WEATHER[TRACK.weather] ?? WEATHER.clear;   // clima y hora del circuito
 // Vueltas: URL (debug) > ajuste del menú > valor del circuito
 const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || settings.laps || TRACK.laps || 3, 1, 5);
 // Nivel: automático detecta el dispositivo; 'high'/'low' fuerzan (calidad.js)
@@ -1136,6 +1138,10 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
     drv.brake = d.brake; drv.itemCd = d.itemCd;
   });
 });
+// Clima: el elegido se aplica en la carga del módulo (arriba); cambiarlo recarga
+const weatherEl = document.getElementById('set-weather');
+weatherEl.value = settings.weather ?? 'auto';
+weatherEl.addEventListener('change', (e) => { settings.weather = e.target.value; saveSettings(); location.reload(); });
 // Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
 const volEl = document.getElementById('set-vol');
 const musicEl = document.getElementById('set-music');
