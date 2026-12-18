@@ -253,6 +253,7 @@ function updateSpeedFX(dt, active) {
   if (!speedFX) return;
   const { cv, g } = speedFX;
   const target = !active ? 0 : (player.boostTimer > 0 ? 1
+    : player.inDraft ? 0.55   // rebufo: rayos de viento medios sin turbo
     : Math.max(0, Math.min(1, (player.speed - 24) / 9)));
   speedFX.t += (target - speedFX.t) * Math.min(1, 8 * dt);   // fundido suave
   const t = speedFX.t;
@@ -606,6 +607,14 @@ function kartFx(kart, dt) {
       const x = kart.pos.x - fx * 1.05 + rx * side;
       const z = kart.pos.z - fz * 1.05 + rz * side;
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
+    }
+  }
+  // Rebufo: aire succión tras el kart (hilos cian cortos, sin gravedad casi)
+  if (kart.inDraft && Math.abs(kart.speed) > 8 && particles) {
+    for (const side of [-0.45, 0.45]) {
+      particles.emit(kart.pos.x - fx * 1.35 + rx * side, 0.55,
+        kart.pos.z - fz * 1.35 + rz * side, 1, 0xbfe8ff,
+        { spread: 1.1, up: 0.5, life: 0.38, grav: 0.4 });
     }
   }
   // Salpicadura de ruedas sobre asfalto mojado (independiente del derrape:
