@@ -681,14 +681,16 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
     };
     const distGeo = new THREE.PlaneGeometry(1.7, 0.55);
-    for (const [f, label] of [[0.35, '300 m'], [0.55, '200 m'], [0.78, '100 m']]) {
-      const i = Math.floor(f * N);
+    // muestras a paso uniforme: la meta (muestra 0) está a L metros; una
+    // muestra a D metros de meta es i = N * (1 - D/L)
+    for (const D of [300, 200, 100]) {
+      const i = Math.max(0, Math.round(N * (1 - D / L))) % N;
       const side = 1;
       const p = pts[i], n = nrm[i];
       // desplazamiento tangencial para no solaparse con la valla de ese tramo
       const bx = p.x + n.x * side * (HALF + 2.5) + tan[i].x * 4.2;
       const bz = p.z + n.z * side * (HALF + 2.5) + tan[i].z * 4.2;
-      const board = new THREE.Mesh(distGeo, distTex(label));
+      const board = new THREE.Mesh(distGeo, distTex(D + ' m'));
       board.position.set(bx, 1.85, bz);
       board.rotation.y = headingOf({ x: -side * n.x, z: -side * n.z });
       group.add(board);
@@ -724,6 +726,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       }
     }
     // pila piramidal (2x2 + 1) tras el muro: más vida visual en las curvas
+    let px = 0, pz = 0;
     for (let layer = 0; layer < 2; layer++) {
       const cnt = layer ? 1 : 4;
       for (let t = 0; t < cnt; t++) {
@@ -733,9 +736,12 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         tire.rotation.x = Math.PI / 2;
         tire.position.set(tx, 0.26 + layer * 0.46, tz);
         group.add(tire);
+        px = tx; pz = tz;
       }
     }
     obstacles.push({ x: cx, z: cz, r: 2.4 });
+    // la pila también necesita su propio círculo de colisión (llega a ~2.9 m del muro)
+    obstacles.push({ x: px, z: pz, r: 1.2 });
   }
   // Comisarios con bandera amarilla en tres puntos
   for (const f of [0.2, 0.55, 0.88]) {

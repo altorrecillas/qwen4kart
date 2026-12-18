@@ -140,6 +140,7 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
     const w = new THREE.Mesh(wheelGeo, tire);
     w.castShadow = true;
     const tread = new THREE.Mesh(treadGeo, tire);
+    tread.castShadow = true;
     const hub = new THREE.Mesh(hubGeo, acc);
     wg.add(w, tread, hub);
     pivot.add(wg);
