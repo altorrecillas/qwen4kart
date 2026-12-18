@@ -425,6 +425,41 @@ const nameTags = karts.map((k) => {
   sp.userData.redraw(null);
   return sp;
 });
+
+// Emote del jugador: sprite propio sobre su kart (🎉😡👋… al pulsar E / 💬)
+const EMOTES = ['🎉', '😡', '👋', '🔥', '😱', '🏁', '💖'];
+let emoteIdx = -1, emoteUntil = 0;
+const playerEmote = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const g = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  sp.scale.set(1.15, 1.15, 1);
+  sp.visible = false;
+  scene.add(sp);
+  return {
+    sp,
+    show(emoji, until) {
+      g.clearRect(0, 0, 128, 128);
+      g.font = '96px system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(emoji, 64, 70);
+      tex.needsUpdate = true;
+      sp.visible = true;
+      emoteUntil = until;
+    },
+  };
+})();
+function playerEmoteNow() {
+  emoteIdx = (emoteIdx + 1) % EMOTES.length;
+  playerEmote.show(EMOTES[emoteIdx], elapsed + 1.6);
+  audio.blip(740, 0.09, 'triangle', 0.3);
+  audio.blip(988, 0.12, 'triangle', 0.3, 0.1);
+}
 const setEmote = (i, emote) => {
   const sp = nameTags[i];
   if (sp.userData.emote === emote) return;
@@ -1275,6 +1310,12 @@ function updateRace(dt) {
   if (input.takeCamera()) {
     camMode = (camMode + 1) % 3;
     ui.toast(['📷 Cámara cerca', '📷 Cámara lejos', '📷 Cabina'][camMode]);
+  }
+  // Emote del jugador (tecla E / botón 💬): flota sobre su kart 1.6 s
+  if (input.takeEmote() && state === 'race') playerEmoteNow();
+  if (playerEmote.sp.visible) {
+    if (state !== 'race' || elapsed > emoteUntil) playerEmote.sp.visible = false;
+    else playerEmote.sp.position.set(player.pos.x, 3.25, player.pos.z);
   }
   // Re-centrado manual (tecla R / botón táctil ↺): solo en carrera (no se
   // encola desde pausa/countdown/resultados), con cooldown

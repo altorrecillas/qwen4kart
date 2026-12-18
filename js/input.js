@@ -10,6 +10,7 @@ export class Input {
     this.itemQueued = false;
     this.cameraQueued = false;
     this.respawnQueued = false;
+    this.emoteQueued = false;
     this.steerRate = 11;      // sensibilidad de dirección (ajuste)
     this._steer = 0;
 
@@ -20,6 +21,7 @@ export class Input {
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') this.itemQueued = true;
       if (e.code === 'KeyV') this.cameraQueued = true;
       if (e.code === 'KeyR') this.respawnQueued = true;
+      if (e.code === 'KeyE') this.emoteQueued = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => {
@@ -127,6 +129,15 @@ export class Input {
         e.preventDefault();
       });
     }
+    // Emote (💬): un toque → un emote sobre el kart del jugador
+    for (const el of all('emote')) {
+      el.addEventListener('pointerdown', (e) => {
+        this.emoteQueued = true;
+        el.classList.add('on');
+        setTimeout(() => el.classList.remove('on'), 160);
+        e.preventDefault();
+      });
+    }
     for (const el of all('pause')) {
       el.addEventListener('pointerdown', (e) => {
         el.classList.add('on');
@@ -190,6 +201,12 @@ export class Input {
   takeRespawn() {
     const v = this.respawnQueued;
     this.respawnQueued = false;
+    return v;
+  }
+
+  takeEmote() {
+    const v = this.emoteQueued;
+    this.emoteQueued = false;
     return v;
   }
 }
