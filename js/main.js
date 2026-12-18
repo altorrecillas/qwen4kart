@@ -255,7 +255,7 @@ function updateSpeedFX(dt, active) {
     : Math.max(0, Math.min(1, (player.speed - 24) / 9)));
   speedFX.t += (target - speedFX.t) * Math.min(1, 8 * dt);   // fundido suave
   const t = speedFX.t;
-  const vigOn = t > 0.3;   // viñeta dramática con turbo/velocidad alta
+  const vigOn = t > (speedFX.vigOn ? 0.22 : 0.3);   // histéresis: sin conmutación en el umbral
   if (vigOn !== speedFX.vigOn) {
     speedFX.vigOn = vigOn;
     speedFX.vig.classList.toggle('on', vigOn);
@@ -571,6 +571,7 @@ let raceTime = 0;
 let leaderT = 0;         // throttling del tablón LED
 let fwT = 0;             // throttling de fuegos artificiales de resultados
 let rippleT = 0;         // spawn de ondas de lluvia
+let revT = 0;            // reves de motor en la parrilla (cuenta atrás)
 let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
@@ -699,9 +700,12 @@ function startRace() {
     lensFX.g.clearRect(0, 0, innerWidth, innerHeight);
     lensFX.dirty = false;
   }
-  if (speedFX && speedFX.dirty) {
+  if (speedFX) {
     speedFX.g.clearRect(0, 0, innerWidth, innerHeight);
     speedFX.dirty = false;
+    speedFX.t = 0;
+    speedFX.vigOn = false;
+    speedFX.vig.classList.remove('on');
   }
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
@@ -1413,6 +1417,7 @@ function animate() {
   governor.update(rawDt * 1000, performance.now());
 
   if (paused) {
+    updateSpeedFX(dt, false);   // viñeta/rayos off en pausa (el early-return no los toca)
     renderFrame();
     return;
   }
@@ -1491,6 +1496,20 @@ function animate() {
 
   if (state === 'count') {
     countdown -= dt;
+    // Reves de motor en la parrilla: los tubos de escape escupen humo
+    // mientras esperan la señal (vida arcade, muy barato)
+    revT -= dt;
+    if (revT <= 0 && particles) {
+      revT = 0.1 + Math.random() * 0.18;
+      for (const k of karts) {
+        if (Math.random() < 0.45) {
+          const fx = Math.sin(k.heading), fz = Math.cos(k.heading);
+          particles.emit(k.pos.x - fx * 1.35 + (Math.random() - 0.5) * 0.5, 0.7,
+            k.pos.z - fz * 1.35 + (Math.random() - 0.5) * 0.5, 2, 0xa8b0b8,
+            { spread: 0.9, up: 1.0, life: 0.55, grav: 1.5 });
+        }
+      }
+    }
     const txt = countdown > 2.9 ? '3' : countdown > 1.9 ? '2' : countdown > 0.9 ? '1' : '¡GO!';
     if (txt !== lastCountText) {
       lastCountText = txt;
