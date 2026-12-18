@@ -468,6 +468,7 @@ export class Kart {
     this.finished = false;
     this.stuckTimer = 0;
     this.rescueCd = 0;
+    this._pudCd = 0;
     this.respawnT = 0;
     this._obTouch = false;
     this.inDraft = false;

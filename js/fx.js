@@ -399,7 +399,7 @@ export class Fireworks {
 }
 
 // Ondas de lluvia en suelo mojado: anillos instanciados que se expanden y
-// se apagan (aditivo, sin escritura de profundidad). Pool de 40.
+// se apagan (aditivo, sin escritura de profundidad). Pool de 64.
 export class Ripples {
   constructor(scene, max = 64) {
     this.max = max;

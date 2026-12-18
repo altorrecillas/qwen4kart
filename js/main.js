@@ -195,6 +195,70 @@ const fireflies = (W.night ?? 0) >= 0.6 ? new Fireflies(scene, 40) : null;
 const fireworks = fireflies ? new Fireworks(scene) : null;
 // Ondas de lluvia en el asfalto mojado (mismo gate que las gotas)
 const ripples = rainFX ? new Ripples(scene) : null;
+// Gotas en la "lente" (overlay 2D) bajo la lluvia: salpicaduras fijas y
+// chorreones que resbalan; barato (canvas DOM) y muy arcade
+let lensFX = null;
+if (W.rain) {
+  const cv = document.createElement('canvas');
+  cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.8';
+  document.body.appendChild(cv);
+  const g = cv.getContext('2d');
+  const size = () => { cv.width = innerWidth; cv.height = innerHeight; };
+  size();
+  addEventListener('resize', size);
+  lensFX = {
+    cv, g,
+    splat: Array.from({ length: 30 }, () => ({
+      x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2.4,
+    })),
+    slides: [],
+    spawnT: 0.4,
+  };
+}
+
+// Gotas de la lente: salpicaduras fijas + chorreones que resbalan dejando estela
+function updateLens(dt, active) {
+  if (!lensFX) return;
+  const { cv, g } = lensFX;
+  g.clearRect(0, 0, cv.width, cv.height);
+  if (!active) return;
+  g.fillStyle = 'rgba(205,222,240,0.30)';
+  for (const s of lensFX.splat) {
+    g.beginPath();
+    g.arc(s.x * cv.width, s.y * cv.height, s.r, 0, 7);
+    g.fill();
+  }
+  lensFX.spawnT -= dt;
+  if (lensFX.spawnT <= 0 && lensFX.slides.length < 10) {
+    lensFX.spawnT = 0.5 + Math.random() * 0.9;
+    lensFX.slides.push({
+      x: Math.random(), y: Math.random() * 0.4, v: 0.05,
+      r: 2.2 + Math.random() * 2.6, wob: Math.random() * 6,
+    });
+  }
+  for (let i = lensFX.slides.length - 1; i >= 0; i--) {
+    const s = lensFX.slides[i];
+    s.v = Math.min(0.5, s.v + dt * 0.5);
+    s.y += s.v * dt;
+    s.x += Math.sin(elapsed * 3 + s.wob) * dt * 0.008;
+    if (s.y > 1.05) { lensFX.slides.splice(i, 1); continue; }
+    const px = s.x * cv.width, py = s.y * cv.height;
+    g.strokeStyle = 'rgba(205,222,240,0.16)';
+    g.lineWidth = s.r * 0.9;
+    g.beginPath();
+    g.moveTo(px, py - s.v * cv.height * 0.12);
+    g.lineTo(px, py);
+    g.stroke();
+    g.fillStyle = 'rgba(215,230,245,0.5)';
+    g.beginPath();
+    g.ellipse(px, py, s.r * 0.8, s.r * 1.15, 0, 0, 7);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.beginPath();
+    g.arc(px - s.r * 0.25, py - s.r * 0.3, s.r * 0.28, 0, 7);
+    g.fill();
+  }
+}
 // Faros delanteros (noche): spotlight real que ilumina el asfalto por delante
 // del jugador (los conos aditivos de los karts solo son visuales)
 let headlight = null;
@@ -878,7 +942,12 @@ function updateRace(dt) {
         if ((al * al) / (s.rx * s.rx) + (pe * pe) / (s.rz * s.rz) < 1) {
           k._pudCd = 0.45;
           for (let w = 0; w < 3; w++) {
-            if (ripples) ripples.spawn(k.pos.x + (Math.random() - 0.5) * 2.4, k.pos.z + (Math.random() - 0.5) * 2.4, 1.15);
+            if (ripples) {
+              // jitter dentro de la elipse del charco (ejes a lo largo/ancho)
+              const jx = (Math.random() - 0.5) * s.rx * 0.9;
+              const jz = (Math.random() - 0.5) * s.rz * 0.9;
+              ripples.spawn(k.pos.x + jx * s.tx + jz * s.tz, k.pos.z + jx * s.tz - jz * s.tx, 1.15);
+            }
           }
           if (particles) particles.emit(k.pos.x, 0.2, k.pos.z, 7, 0xb8cfe0, { spread: 2.6, up: 3.4, life: 0.55, grav: 9 });
           break;
@@ -1283,6 +1352,7 @@ function animate() {
       }
       ripples.update(dt);
     }
+    updateLens(dt, state === 'race' || state === 'count');
   }
   sky.update(camera.position, dt);
   if (headlight) {
@@ -1355,6 +1425,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, get state() { return state; } };
 
 animate();
