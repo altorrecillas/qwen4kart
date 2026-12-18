@@ -265,7 +265,9 @@ export class UI {
   coin(n) {
     const el = $('hud-coins');
     el.classList.toggle('hidden', n === null);   // TT: sin monedas, sin chip
+    if (n === null) { el.textContent = ''; return; }
     el.textContent = n >= 10 ? '🪙 10 ★' : '🪙 ' + n;
+    el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
   }
   speed(n) { $('speed').textContent = Math.round(n); }
 

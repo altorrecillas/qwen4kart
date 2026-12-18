@@ -521,6 +521,10 @@ select, input { font: inherit; }
 }
 .tc-item .ico { width: 1.5rem; height: 1.5rem; }
 .tc-item.on { background: rgba(178, 102, 255, .55); border-color: #b266ff; }
+/* Objeto en mano: el botón OBJETO se tiñe de dorado para que destaque */
+.tc-item.has { border-color: #ffd54d; box-shadow: 0 0 14px rgba(255, 213, 77, .4); }
+#hud-coins.pulse { animation: coinPop .3s ease; }
+@keyframes coinPop { 50% { transform: scale(1.22); } }
 .tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .6rem; }
 .tc-mini { position: static; width: clamp(50px, 12vh, 72px); height: clamp(50px, 12vh, 72px); border-radius: 50%; border-width: 1.5px; }
 
