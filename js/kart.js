@@ -113,7 +113,9 @@ function paintMat(color) {
 // ruedas (giro), dirección (steer), cabeza (balanceo) y llama (boost).
 function bakeKartStatic(root, body) {
   root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  body.updateMatrixWorld(true);
+  // horneado en espacio de `body`: robusto aunque Body traiga transform
+  const inv = new THREE.Matrix4().copy(body.matrixWorld).invert();
   const KEEP = /^(Wheel|Steer|Head|Flame)/;
   const buckets = new Map();
   const victims = [];
@@ -128,10 +130,16 @@ function bakeKartStatic(root, body) {
     buckets.get(key).geos.push(g);
   });
   if (!victims.length) return;
-  for (const v of victims) v.parent.remove(v);
+  // validar TODAS las fusiones antes de eliminar nada: si un bucket falla,
+  // se conserva el kart original completo (nada de piezas perdidas en silencio)
+  const mergedList = [];
   for (const { mat, geos } of buckets.values()) {
     const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
-    if (!merged) continue;
+    if (!merged) return;
+    mergedList.push([merged, mat]);
+  }
+  for (const v of victims) v.parent.remove(v);
+  for (const [merged, mat] of mergedList) {
     const m = new THREE.Mesh(merged, mat);
     m.castShadow = true;
     body.add(m);
@@ -395,6 +403,11 @@ export class Kart {
     const head = find('Head');
     const flame = find('Flame');
     if (!wheels.length) return null;
+    // aserto: los nodos animados deben existir (si el GLB los renombra, el
+    // bake los congelaría en silencio)
+    for (const n of ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'SteerFL', 'SteerFR', 'Head']) {
+      if (!find(n)) console.warn('[kart] GLB sin el nodo animado', n);
+    }
 
     const { color, accent, lPlate } = this._skin;
     const paintGLB = paintMat(color);   // misma laca que el procedural

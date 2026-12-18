@@ -16,7 +16,11 @@ function mergeStatic(container) {
       // indexed/no-indexed fallaba con el warning "index attribute")
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
-      const key = o.material.type + ':' + o.material.color.getHex();
+      // clave completa: mismo tipo+color pero map/transparent/side distintos
+      // NO deben fundirse (perderían textura o orden de dibujo)
+      const key = o.material.type + ':' + o.material.color.getHex() + ':' +
+        (o.material.map ? o.material.map.uuid : '-') + ':' +
+        (o.material.transparent ? 1 : 0) + ':' + o.material.side;
       if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
       buckets.get(key).geos.push(g);
     });
@@ -759,14 +763,16 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
   // Pylones de iluminación en las esquinas del mapa (lámparas emisivas: las pilla el bloom)
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x4a5261 });
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0x2b3140 });
   const pylonG = new THREE.Group();
   group.add(pylonG);
   for (const [lx, lz] of [[285, 150], [-285, 150], [285, -150], [-285, -150]]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 26, 8), new THREE.MeshLambertMaterial({ color: 0x4a5261 }));
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 26, 8), poleMat);
     pole.position.set(lx, 13, lz);
     pylonG.add(pole);
     const head = new THREE.Group();
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(7, 2, 0.6), new THREE.MeshLambertMaterial({ color: 0x2b3140 }));
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(7, 2, 0.6), frameMat);
     head.add(frame);
     for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
       const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), lampMat);

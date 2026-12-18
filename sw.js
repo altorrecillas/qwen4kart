@@ -1,6 +1,6 @@
 // Service Worker: precache del shell + cache-first para assets;
 // la NAVEGACIÓN va red-primero para que el HTML nunca quede mezclado con JS viejo
-const VERSION = 'karts-gp-v1.22.0';
+const VERSION = 'karts-gp-v1.22.1';
 const PRECACHE = [
   './',
   './index.html',
