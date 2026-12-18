@@ -573,6 +573,19 @@ function removeBanana(b) {
   bananas.splice(bananas.indexOf(b), 1);
 }
 
+// ---------- Concha: misil que persigue al kart más cercano de delante ----------
+const shellGeo = new THREE.SphereGeometry(0.45, 10, 8);
+const shellMat = new THREE.MeshLambertMaterial({ color: 0x2f6bff, emissive: 0x16346e });
+const shells = [];
+
+function fireShell(kart) {
+  const mesh = new THREE.Mesh(shellGeo, shellMat);
+  const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
+  mesh.position.set(kart.pos.x + fx * 2.2, 0.6, kart.pos.z + fz * 2.2);
+  scene.add(mesh);
+  shells.push({ mesh, x: mesh.position.x, z: mesh.position.z, owner: kart, target: null, born: raceTime, life: 4.5 });
+}
+
 function useItem(kart) {
   if (!kart.item) return;
   const it = kart.item;
@@ -599,6 +612,9 @@ function useItem(kart) {
   } else if (it === 'estrella') {
     kart.starT = 3.5;
     if (kart.isPlayer) { audio.fanfare(); ui.toast('⭐ ¡IMBATIBLE!'); }
+  } else if (it === 'concha') {
+    fireShell(kart);
+    if (kart.isPlayer) { audio.sweep(280, 820, 0.22, 'square', 0.22); ui.toast('🔵 ¡CONCHA!'); }
   } else {
     spawnBanana(kart);
   }
@@ -820,6 +836,7 @@ function startRace() {
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
+  for (const s of [...shells]) { scene.remove(s.mesh); shells.splice(shells.indexOf(s), 1); }
   for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = mode !== 'tt'; box.popAt = -10; }
   for (const c of coins) { c.taken = false; c.respawnAt = 0; c.active = mode !== 'tt'; c.grp.visible = mode !== 'tt'; }
   ui.coin(mode === 'tt' ? null : 0);
@@ -1385,7 +1402,7 @@ function updateRace(dt) {
         const ord = standings();
         const f = karts.length > 1 ? ord.indexOf(kart) / (karts.length - 1) : 0;
         const pool = f < 0.34 ? ['banana', 'escudo', 'turbo']
-          : f < 0.7 ? ['turbo', 'turbo3', 'banana']
+          : f < 0.7 ? ['turbo3', 'concha', 'banana']
             : ['turbo3', 'rayo', 'estrella'];
         kart.item = pool[(Math.random() * pool.length) | 0];
         box.taken = true;
@@ -1457,6 +1474,54 @@ function updateRace(dt) {
         } else audio.thud();
         break;
       }
+    }
+  }
+
+  // Conchas: persiguen al rival más cercano de delante y explotan al tocarlo
+  for (const s of [...shells]) {
+    s.life -= dt;
+    // objetivo: kart no dueño más cercano dentro del cono frontal del disparador
+    if (!s.target || s.target.finished) {
+      let best = null, bd = 1e9;
+      const ofx = Math.sin(s.owner.heading), ofz = Math.cos(s.owner.heading);
+      for (const k of karts) {
+        if (k === s.owner || k.finished) continue;
+        const dx = k.pos.x - s.x, dz = k.pos.z - s.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 60) continue;
+        if ((dx * ofx + dz * ofz) / (d || 1) > 0.35 && d < bd) { bd = d; best = k; }
+      }
+      s.target = best;
+    }
+    const tx = s.target ? s.target.pos.x : s.x + Math.sin(s.owner.heading) * 10;
+    const tz = s.target ? s.target.pos.z : s.z + Math.cos(s.owner.heading) * 10;
+    const dx = tx - s.x, dz = tz - s.z;
+    const d = Math.hypot(dx, dz) || 1;
+    s.x += (dx / d) * 42 * dt;
+    s.z += (dz / d) * 42 * dt;
+    s.mesh.position.set(s.x, 0.6 + Math.sin(raceTime * 14) * 0.08, s.z);
+    if (particles && Math.random() < 0.7) particles.emit(s.x, 0.6, s.z, 1, 0x6fa8ff, { spread: 0.8, up: 0.6, life: 0.3, grav: 2 });
+    // impacto: cualquier kart (no dueño) a <1.6 m, con 0.4 s de gracia tras el disparo
+    let hit = null;
+    if (raceTime - s.born > 0.4) {
+      for (const k of karts) {
+        if (k === s.owner || k.finished || k.spinTimer > 0) continue;
+        const ddx = k.pos.x - s.x, ddz = k.pos.z - s.z;
+        if (ddx * ddx + ddz * ddz < 2.6) { hit = k; break; }
+      }
+    }
+    if (hit || s.life <= 0) {
+      if (hit) {
+        const spun = hit.spinOut();
+        if (particles) particles.emit(s.x, 0.7, s.z, 14, 0x2f6bff, { spread: 5, up: 3.4, life: 0.5, grav: 8 });
+        audio.thud();
+        if (hit.isPlayer) {
+          if (spun) { shakeT = 0.4; ui.toast('🔵 ¡Concha!'); if (settings.vibe !== false) navigator.vibrate?.(80); }
+          else ui.toast('🛡️ ¡Bloqueado!');
+        }
+      }
+      scene.remove(s.mesh);
+      shells.splice(shells.indexOf(s), 1);
     }
   }
 

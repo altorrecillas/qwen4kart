@@ -273,7 +273,7 @@ export class UI {
 
   item(name) {
     const slot = $('item-slot');
-    const icons = { turbo: '🚀', turbo3: '🚀×3', banana: '🍌', rayo: '⚡', escudo: '🛡️', estrella: '⭐' };
+    const icons = { turbo: '🚀', turbo3: '🚀×3', banana: '🍌', rayo: '⚡', escudo: '🛡️', estrella: '⭐', concha: '🔵' };
     const vals = Object.keys(icons);
     const btn = document.querySelector('.tc-item');
     const lab = btn?.querySelector('span');
