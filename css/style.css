@@ -56,6 +56,8 @@ button:disabled { opacity: .4; pointer-events: none; }
 .sec::before, .sec::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25)); }
 .sec::after { background: linear-gradient(90deg, rgba(255,255,255,.25), transparent); }
 .sec-t { font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #ffd54d; opacity: .9; }
+#btn-dice { background: rgba(28,39,64,.9); border: 1.5px solid rgba(255,213,77,.45); border-radius: 10px; font-size: 15px; line-height: 1; padding: 3px 9px; cursor: pointer; transition: border-color .12s, transform .12s; }
+#btn-dice:hover { border-color: #ffd54d; transform: scale(1.08); }
 
 .checker-strip {
   height: 10px; border-radius: 5px; margin-bottom: 14px; opacity: .85;

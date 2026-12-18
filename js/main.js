@@ -1059,6 +1059,13 @@ input.driftMode = settings.driftMode;
 // Reutilizable: toMenu() las repinta para refrescar los badges de medalla
 const buildTrackCards = () => ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
 buildTrackCards();
+// 🎲: circuito aleatorio (siempre distinto del actual)
+document.getElementById('btn-dice').addEventListener('click', () => {
+  let i = TRACK_INDEX;
+  while (i === TRACK_INDEX) i = (Math.random() * TRACKS.length) | 0;
+  settings.track = i; saveSettings();
+  location.search = '?track=' + i;
+});
 ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); applyPaint(i); setPane(paneIdx + 1); });
 
 // ---------- Asistente del menú: una pantalla cada vez (piloto → pintura → circuito → carrera) ----------
