@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks, Birds, Fireflies, BoostTrail, Fireworks } from './fx.js';
+import { Particles, SkidMarks, Birds, Fireflies, BoostTrail, Fireworks, Ripples } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -193,6 +193,8 @@ let boltT = 2.5 + Math.random() * 4, bolt = 0;
 const fireflies = (W.night ?? 0) >= 0.6 ? new Fireflies(scene, 40) : null;
 // Fuegos artificiales: mismos gates que las luciérnagas (noche)
 const fireworks = fireflies ? new Fireworks(scene) : null;
+// Ondas de lluvia en el asfalto mojado (mismo gate que las gotas)
+const ripples = rainFX ? new Ripples(scene) : null;
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
@@ -399,6 +401,7 @@ let paused = false;
 let raceTime = 0;
 let leaderT = 0;         // throttling del tablón LED
 let fwT = 0;             // throttling de fuegos artificiales de resultados
+let rippleT = 0;         // spawn de ondas de lluvia
 let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
@@ -519,6 +522,7 @@ function startRace() {
   placeGrid();
   raceTime = 0;
   leaderT = 0;
+  fwT = 0;
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
   lastCountText = '';
@@ -1229,6 +1233,25 @@ function animate() {
         }
       }
     }
+    // Gotas que impactan en el asfalto: anillos de onda alrededor del jugador
+    // y de vez en cuando tras los karts rápidos
+    if (ripples) {
+      rippleT -= dt;
+      if (rippleT <= 0) {
+        rippleT = 0.07;
+        for (let i = 0; i < 2; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 4 + Math.random() * 24;
+          ripples.spawn(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r);
+        }
+        for (const k of karts) {
+          if (!k.offTrack && k.speed > 10 && Math.random() < 0.3) {
+            ripples.spawn(k.pos.x + (Math.random() - 0.5) * 3, k.pos.z + (Math.random() - 0.5) * 3, 0.7);
+          }
+        }
+      }
+      ripples.update(dt);
+    }
   }
   sky.update(camera.position, dt);
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
@@ -1259,10 +1282,13 @@ function animate() {
     fwT -= dt;
     if (fwT <= 0) {
       fwT = 1.1 + Math.random() * 0.9;
-      const a = Math.random() * Math.PI * 2;
-      const fx2 = player.pos.x + Math.cos(a) * (6 + Math.random() * 14);
-      const fz2 = player.pos.z + Math.sin(a) * (6 + Math.random() * 14);
-      const fy = 22 + Math.random() * 14;
+      // hemisferio frontal del kart (la cámara de results mira hacia él) y
+      // altura baja: y 22-36 quedaba fuera del frustum (revisor v1.32.0)
+      const a = player.heading + (Math.random() - 0.5) * 2.4;   // ±~70°
+      const dist = 12 + Math.random() * 13;
+      const fx2 = player.pos.x + Math.sin(a) * dist;
+      const fz2 = player.pos.z + Math.cos(a) * dist;
+      const fy = 9 + Math.random() * 5;
       const FW = [0xffd23e, 0xe86aa6, 0x7fd4ff, 0x9dffb0, 0xff8a5c];
       fireworks.burst(fx2, fy, fz2, FW[(Math.random() * FW.length) | 0]);
     }
@@ -1292,6 +1318,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, get state() { return state; } };
 
 animate();

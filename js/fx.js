@@ -15,8 +15,8 @@ export class Particles {
     for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -999;
 
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     this.points = new THREE.Points(geo, new THREE.PointsMaterial({
       size: 0.5, vertexColors: true, transparent: true, opacity: 0.85,
       depthWrite: false, sizeAttenuation: true
@@ -377,8 +377,10 @@ export class Fireworks {
   }
   update(dt) {
     const P = this.pos, V = this.vel, L = this.life, M = this.maxLife, B = this.base, C = this.col;
+    let any = false;
     for (let i = 0; i < this.max; i++) {
       if (L[i] <= 0) continue;
+      any = true;
       L[i] -= dt;
       const i3 = i * 3;
       if (L[i] <= 0) { P[i3 + 1] = -999; C[i3] = C[i3 + 1] = C[i3 + 2] = 0; continue; }
@@ -389,7 +391,63 @@ export class Fireworks {
       const f = Math.pow(L[i] / M[i], 1.3);
       C[i3] = B[i3] * f; C[i3 + 1] = B[i3 + 1] * f; C[i3 + 2] = B[i3 + 2] * f;
     }
-    this.points.geometry.attributes.position.needsUpdate = true;
-    this.points.geometry.attributes.color.needsUpdate = true;
+    if (any) {
+      this.points.geometry.attributes.position.needsUpdate = true;
+      this.points.geometry.attributes.color.needsUpdate = true;
+    }
+  }
+}
+
+// Ondas de lluvia en suelo mojado: anillos instanciados que se expanden y
+// se apagan (aditivo, sin escritura de profundidad). Pool de 40.
+export class Ripples {
+  constructor(scene, max = 40) {
+    this.max = max;
+    this.items = Array.from({ length: max }, () => ({ x: 0, z: 0, t: 1e9, dur: 1 }));
+    this.cursor = 0;
+    const geo = new THREE.RingGeometry(0.36, 0.5, 20);
+    geo.rotateX(-Math.PI / 2);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    }), max);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+    this._m = new THREE.Matrix4();
+    this._c = new THREE.Color();
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < max; i++) {
+      this.mesh.setMatrixAt(i, zero);
+      this.mesh.setColorAt(i, this._c.setRGB(0, 0, 0));
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+  spawn(x, z, dur = 0.85) {
+    const it = this.items[this.cursor];
+    this.cursor = (this.cursor + 1) % this.max;
+    it.x = x; it.z = z; it.t = 0; it.dur = dur;
+  }
+  update(dt) {
+    const M = this._m, C = this._c;
+    let any = false;
+    for (let i = 0; i < this.max; i++) {
+      const it = this.items[i];
+      if (it.t >= it.dur) continue;
+      any = true;
+      it.t += dt;
+      const f = Math.min(1, it.t / it.dur);
+      if (it.t >= it.dur) { this.mesh.setMatrixAt(i, M.makeScale(0, 0, 0)); continue; }
+      const s = 0.35 + f * 2.1;
+      M.makeScale(s, 1, s);
+      M.setPosition(it.x, 0.03, it.z);
+      this.mesh.setMatrixAt(i, M);
+      const b = 0.7 * (1 - f) * (1 - f);   // fundido suave
+      this.mesh.setColorAt(i, C.setRGB(b * 0.45, b * 0.68, b));
+    }
+    if (any) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+      this.mesh.instanceColor.needsUpdate = true;
+    }
   }
 }
