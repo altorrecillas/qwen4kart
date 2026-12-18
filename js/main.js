@@ -325,6 +325,9 @@ const chevrons = Q.decor === 'high' ? createChevrons(track) : null;
 if (chevrons) scene.add(chevrons.mesh);
 
 function kartFx(kart, dt) {
+  // reset ANTES del gate: un re-derrape dentro de la ventana de 55 ms
+  // no debe perder la ráfaga de humo
+  if (!kart.drifting) kart._wasDrift = false;
   kart._fxAcc = (kart._fxAcc || 0) + dt;
   if (kart._fxAcc < 0.055) return;
   kart._fxAcc = 0;
@@ -357,7 +360,6 @@ function kartFx(kart, dt) {
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
     }
   }
-  if (!kart.drifting) kart._wasDrift = false;
 }
 
 // ---------- Audio / input ----------
@@ -463,6 +465,7 @@ function startRace() {
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
   skids.reset();
+  for (const k of karts) { k._wasDrift = false; k._skidAt = null; k._fxAcc = 0; }
   // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
   for (const k of karts) {
     k.ttOut = mode === 'tt' && k !== player;

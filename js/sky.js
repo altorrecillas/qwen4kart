@@ -81,8 +81,9 @@ export function createSky(scene, renderer, theme, sunDir, opts = {}) {
         vec3 cell = floor(d * 230.0);
         float hs = fract(sin(dot(cell, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
         float star = smoothstep(0.9975, 1.0, hs) * max(h, 0.02) * uNight * (1.0 - cov);
-        // parpadeo lento por estrella (fase derivada del hash)
-        float tw = 0.7 + 0.3 * sin(uTime * 1.7 + hs * 61.0);
+        // parpadeo lento por estrella (fase derivada del hash).
+        // rate alineado con el wrap de uTime (2π·162/600): sin salto al módulo
+        float tw = 0.7 + 0.3 * sin(uTime * 1.6964600 + hs * 61.0);
         col += vec3(0.9, 0.95, 1.0) * star * 1.25 * tw;
         gl_FragColor = vec4(col, 1.0);
       }`
