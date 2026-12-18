@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles } from './fx.js';
+import { Particles, SkidMarks } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -81,6 +81,7 @@ const skyTheme = {
 const sky = createSky(scene, renderer, skyTheme, sunDir);
 scene.background = new THREE.Color(skyTheme.sky);
 sky.setNight(W.night ?? 0);
+sky.setCloud(W.cloud ?? 0.4, W.cloudTint ?? 0xffffff);
 scene.fog = new THREE.Fog(
   W.fogColor ?? sky.horizon.getHex(),
   W.fogNear ?? 150,
@@ -110,7 +111,7 @@ if (W.wideShadow) {
 // ---------- Post-proceso (tier alto/medio): bloom + gradación ----------
 // Bloom sutil para sol, llamas de turbo y pilotos; gradación con viñeta y saturación.
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.30 }, uSat: { value: 1.12 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.30 }, uSat: { value: 1.12 }, uSpeed: { value: 0 } },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -118,17 +119,24 @@ const GradeShader = {
     uniform sampler2D tDiffuse;
     uniform float uVig;
     uniform float uSat;
+    uniform float uSpeed;
     varying vec2 vUv;
     void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
+      // Aberración cromática radial: crece con la velocidad (sensación de empuje)
+      vec2 dv = vUv - 0.5;
+      float ca = uSpeed * 0.0045;
+      vec3 c;
+      c.r = texture2D(tDiffuse, vUv + dv * ca).r;
+      c.g = texture2D(tDiffuse, vUv).g;
+      c.b = texture2D(tDiffuse, vUv - dv * ca).b;
       float d = distance(vUv, vec2(0.5));
       c.rgb *= 1.0 - smoothstep(0.42, 0.86, d) * uVig;
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(l), c.rgb, uSat);
-      gl_FragColor = c;
+      gl_FragColor = vec4(c, 1.0);
     }`,
 };
-let composer = null, bloomPass = null;
+let composer = null, bloomPass = null, gradePass = null;
 const BLOOM_BASE = 0.34;
 if (Q.tier !== 'low') {
   try {
@@ -139,9 +147,16 @@ if (Q.tier !== 'low') {
       bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), BLOOM_BASE, 0.5, 0.85);
       composer.addPass(bloomPass);
     }
-    composer.addPass(new ShaderPass(GradeShader));
+    gradePass = new ShaderPass(GradeShader);
+    composer.addPass(gradePass);
     composer.addPass(new OutputPass());
-  } catch { composer = null; bloomPass = null; }
+    // MSAA dentro del composer (el antialias del contexto no cubre los targets
+    // de post-proceso): 4x en tier alto, WebGL2
+    if (Q.tier === 'high' && renderer.capabilities.isWebGL2) {
+      composer.renderTarget1.samples = 4;
+      composer.renderTarget2.samples = 4;
+    }
+  } catch { composer = null; bloomPass = null; gradePass = null; }
 }
 const renderFrame = () => { if (composer) composer.render(); else renderer.render(scene, camera); };
 sun.shadow.camera.far = 420;
@@ -290,23 +305,34 @@ function useItem(kart) {
 
 // ---------- Partículas (humo, polvo, chispas) — solo calidad alta ----------
 const particles = Q.particles ? new Particles(scene) : null;
+// Marcas de derrape en asfalto (baratas en todos los tiers: una sola malla instanciada)
+const skids = new SkidMarks(scene, 480);
 // Flechas de curva (balizas): solo en decoraciones altas
 const chevrons = Q.decor === 'high' ? createChevrons(track) : null;
 if (chevrons) scene.add(chevrons.mesh);
 
 function kartFx(kart, dt) {
-  if (!particles) return;
   kart._fxAcc = (kart._fxAcc || 0) + dt;
   if (kart._fxAcc < 0.055) return;
   kart._fxAcc = 0;
   const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
   const rx = Math.cos(kart.heading), rz = -Math.sin(kart.heading);
-  for (const side of [-0.8, 0.8]) {
-    const x = kart.pos.x - fx * 1.05 + rx * side;
-    const z = kart.pos.z - fz * 1.05 + rz * side;
-    if (kart.drifting && Math.abs(kart.speed) > 4) {
+  if (kart.drifting && Math.abs(kart.speed) > 4) {
+    if (particles) {
+      const x = kart.pos.x - fx * 1.05 + rx * 0.8;
+      const z = kart.pos.z - fz * 1.05 + rz * 0.8;
       particles.emit(x, 0.25, z, 2, 0xd8d4cc, { spread: 1.6, up: 1.4, life: 0.75, grav: 2.5 });
-    } else if (kart.offTrack && Math.abs(kart.speed) > 6) {
+    }
+    // marca de neumático cada ~1.2 m recorridos (sin spam por frame)
+    const lm = kart._skidAt;
+    if (!lm || Math.hypot(kart.pos.x - lm.x, kart.pos.z - lm.z) > 1.2) {
+      skids.add(kart.pos.x - fx * 1.05, kart.pos.z - fz * 1.05, kart.heading);
+      kart._skidAt = { x: kart.pos.x, z: kart.pos.z };
+    }
+  } else if (kart.offTrack && Math.abs(kart.speed) > 6 && particles) {
+    for (const side of [-0.8, 0.8]) {
+      const x = kart.pos.x - fx * 1.05 + rx * side;
+      const z = kart.pos.z - fz * 1.05 + rz * side;
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
     }
   }
@@ -414,6 +440,7 @@ function startRace() {
   } else copa = null;
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
+  skids.reset();
   // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
   for (const k of karts) {
     k.ttOut = mode === 'tt' && k !== player;
@@ -460,6 +487,7 @@ function toMenu() {
   state = 'menu';
   paused = false;
   ui.toMenu();
+  buildTrackCards();   // refresca badges de medalla conseguidos
   // Si veníamos de una contrarreloj, la parrilla debe volver a verse en la órbita
   for (const k of karts) { k.ttOut = false; k.parts.group.visible = true; }
   placeGrid();
@@ -533,16 +561,16 @@ for (const kart of karts) {
       ghostRec.reset();
       ghostT = 0;
       if (mode === 'elim') eliminationRound();
-      if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
-      else if (record) {
+      // El récord se celebra SIEMPRE (aunque sea la última vuelta); si no, el
+      // aviso de vuelta normal
+      if (record) {
         ui.toast(`🏆 ¡RÉCORD! ${formatTime(lt)}${medalTxt}`);
-        if (kart.isPlayer) {
-          if (settings.vibe !== false) navigator.vibrate?.([60, 40, 90]);
-          // Chispas doradas en el kart para celebrar sin tapar la pista
-          if (particles) particles.emit(kart.pos.x, 2.2, kart.pos.z, 26, 0xffd54d,
-            { spread: 3.5, up: 5, life: 0.8, grav: 9, jitter: 0.7 });
-        }
+        if (settings.vibe !== false) navigator.vibrate?.([60, 40, 90]);
+        // Chispas doradas en el kart para celebrar sin tapar la pista
+        if (particles) particles.emit(kart.pos.x, 2.2, kart.pos.z, 26, 0xffd54d,
+          { spread: 3.5, up: 5, life: 0.8, grav: 9, jitter: 0.7 });
       }
+      else if (kart.laps === LAPS) ui.toast('🔥 ¡ÚLTIMA VUELTA!');
       else ui.toast(`Vuelta ${kart.laps} · ${formatTime(lt)} · mejor ${formatTime(best)}`);
     }
     if (type === 'finish' && kart.isPlayer) { finishDelay = 1.4; audio.fanfare(); spawnConfetti(); }
@@ -585,8 +613,10 @@ settings.mode ??= 'carrera';
 settings.laps ??= 3;
 settings.driftMode ??= 'mantener';
 input.driftMode = settings.driftMode;
-// Tarjetas de piloto/circuito PRIMERO (antes que cualquier cableado de ajustes)
-ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
+// Tarjetas de piloto/circuito PRIMERO (antes que cualquier cableado de ajustes).
+// Reutilizable: toMenu() las repinta para refrescar los badges de medalla
+const buildTrackCards = () => ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
+buildTrackCards();
 ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); });
 const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
   const wrap = document.getElementById(wrapId);
@@ -973,6 +1003,7 @@ function updateRace(dt) {
     }
   }
   ui.speed(Math.abs(player.speed) * 3.6);
+  if (gradePass) gradePass.uniforms.uSpeed.value = THREE.MathUtils.clamp((Math.abs(player.speed) - 15) / 15, 0, 1);
   ui.turbo(player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0));
   gauge.set(Math.abs(player.speed) * 3.6, 160,
     player.drifting ? Math.min(player.charge / 1.3, 1) : (player.boostTimer > 0 ? 1 : 0),
@@ -1104,6 +1135,7 @@ function animate() {
   track.updateDecor(elapsed);
   updateConfetti(dt);
   if (particles) particles.update(dt);
+  skids.update(dt);
   // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
   if (rainFX) {
     rainFX.update(dt, player.pos);
@@ -1115,7 +1147,7 @@ function animate() {
       }
     }
   }
-  sky.update(camera.position);
+  sky.update(camera.position, dt);
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
   sun.position.copy(player.pos).addScaledVector(sunDir, 170);
   sun.target.position.copy(player.pos);

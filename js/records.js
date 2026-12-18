@@ -22,10 +22,9 @@ import { TRACKS } from './tracks-data.js';
 
 const KEY = 'karts-records';
 
-// Velocidades de referencia (m/s) para estimar los tiempos de medalla. El kart
-// llega a 30 m/s en pista (42 con turbo + rebufo) y frena mucho en curva, así
-// que una vuelta buena ronda los 23-26 m/s de media: el oro exige ir casi
-// perfecto, la plata una vuelta limpia y el bronce se alcanza conduciendo bien.
+// Velocidades de referencia (m/s) SOLO para el fallback de circuitos sin
+// calibración en MEDALS (estimación por longitud). Quedan cerca de los ritmos
+// reales medidos (21.7-28.5 m/s de vuelta media según circuito).
 const VEL = { oro: 26, plata: 23, bronce: 20 };
 
 // ---- Longitud de vuelta: Catmull-Rom centrípeta cerrada por los controls
@@ -130,15 +129,11 @@ export function lapLength(trackId) {
   return i < 0 ? 0 : trackLength(i);
 }
 
-// Tiempos de medalla calibrados a mano por circuito (segundos de la vuelta
-// más rápida). Derivados de mediciones reales de ritmo de la IA (2 vueltas,
-// dificultad normal) menos ~1.3 s de salida lanzada, ajustadas al carácter
-// de cada circuito. Plata ≈ ritmo del mejor piloto de la IA; oro = superarlo
-// ~6% (vuelta casi perfecta); bronce = 14% holgado (buena conducción).
-// Clave = nombre del circuito (sobrevive a reordenaciones). Sin dato → L/VEL.
-// Referencia: vuelta limpia en contrarreloj con la mejor IA (skill 1.05),
-// medida con 2 vueltas. Oro = superarla ~3% (casi perfecto), plata ≈ su
-// ritmo, bronce = 18% holgado.
+// Tiempos de medalla calibrados por circuito (segundos de la vuelta más
+// rápida): referencia = vuelta limpia en contrarreloj con la mejor IA
+// (skill 1.05, medida con 2 vueltas). Oro = superarla ~3% (casi perfecto),
+// plata ≈ su ritmo, bronce = 18% holgado. Clave = nombre del circuito
+// (sobrevive a reordenaciones). Sin dato → estimación por longitud/VEL.
 const MEDALS = {
   'Autodromo di Monza': { oro: 46, plata: 48.5, bronce: 55.5 },    // rectas largas, la más rápida
   'Silverstone': { oro: 58.5, plata: 62, bronce: 71 },             // lluvia, agarre 0.72

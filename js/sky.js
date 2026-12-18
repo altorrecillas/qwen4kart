@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-// Cielo atmosférico (idea de gavacircuit): domo con degradado + disco de sol
-// con halo, y environment PMREM generado del mismo domo para los materiales PBR.
+// Cielo atmosférico (idea de gavacircuit): domo con degradado, disco de sol
+// con halo, nubes fbm a la deriva, luna de noche y environment PMREM generado
+// del mismo domo para los materiales PBR.
 export function createSky(scene, renderer, theme, sunDir) {
   const zenith = new THREE.Color(theme.sky);
   const horizon = zenith.clone().lerp(new THREE.Color(0xffffff), 0.3);
@@ -18,7 +19,10 @@ export function createSky(scene, renderer, theme, sunDir) {
       uGround: { value: ground },
       uSunDir: { value: sunDir.clone().normalize() },
       uSunColor: { value: sunColor },
-      uNight: { value: 0 }
+      uNight: { value: 0 },
+      uTime: { value: 0 },
+      uCover: { value: 0.5 },     // cobertura de nubes (lluvia: ~0.9, despejado: ~0.35)
+      uCloudTint: { value: new THREE.Color(0xffffff) }
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -28,23 +32,50 @@ export function createSky(scene, renderer, theme, sunDir) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uTop, uHorizon, uGround, uSunColor;
+      uniform vec3 uTop, uHorizon, uGround, uSunColor, uCloudTint;
       uniform vec3 uSunDir;
-      uniform float uNight;
+      uniform float uNight, uTime, uCover;
       varying vec3 vDir;
+      float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+                   mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
+        return v;
+      }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
         vec3 col = mix(uHorizon, uTop, pow(max(h, 0.0), 0.55));
         // tierra bajo el horizonte (mezcla suave)
         col = mix(col, uGround, smoothstep(0.0, -0.12, h));
-        // disco de sol + halo
+        // nubes fbm proyectadas sobre el domo, a la deriva con el tiempo
+        float cov = 0.0;
+        if (h > 0.015) {
+          vec2 cp = d.xz / (d.y + 0.22) * 2.3 + vec2(uTime * 0.010, uTime * 0.004);
+          float f = fbm(cp);
+          float th = 1.0 - uCover;
+          cov = smoothstep(th, th + 0.34, f) * smoothstep(0.015, 0.14, h);
+          // sombreado del cumulus: el flanco hacia el sol brilla
+          float lit = clamp(f * 1.6 - 0.35 + dot(d, uSunDir) * 0.25, 0.0, 1.0);
+          vec3 cc = uCloudTint * mix(0.62, 1.0, lit);
+          col = mix(col, cc, cov * 0.88);
+        }
+        // disco de sol + halo (las nubes lo tapan parcialmente)
         float s = max(dot(d, uSunDir), 0.0);
-        col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08);
+        col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08) * (1.0 - cov * 0.85);
+        // luna fria de noche (lado opuesto al sol)
+        float m = max(dot(d, normalize(-uSunDir + vec3(0.0, 0.35, 0.0))), 0.0);
+        col += vec3(0.85, 0.9, 1.0) * (pow(m, 1600.0) * 3.2 + pow(m, 60.0) * 0.22) * uNight * (1.0 - cov * 0.9);
         // estrellas (solo de noche/atardecer): hash de celdas sobre la direccion
         vec3 cell = floor(d * 230.0);
         float hs = fract(sin(dot(cell, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
-        float star = smoothstep(0.9975, 1.0, hs) * max(h, 0.02) * uNight;
+        float star = smoothstep(0.9975, 1.0, hs) * max(h, 0.02) * uNight * (1.0 - cov);
         col += vec3(0.9, 0.95, 1.0) * star * 1.25;
         gl_FragColor = vec4(col, 1.0);
       }`
@@ -66,6 +97,13 @@ export function createSky(scene, renderer, theme, sunDir) {
   return {
     horizon,
     setNight(v) { mat.uniforms.uNight.value = v; },
-    update(camPos) { dome.position.copy(camPos); }
+    setCloud(cover, tint) {
+      mat.uniforms.uCover.value = cover;
+      if (tint !== undefined) mat.uniforms.uCloudTint.value.set(tint);
+    },
+    update(camPos, dt) {
+      dome.position.copy(camPos);
+      mat.uniforms.uTime.value += dt || 0.016;
+    }
   };
 }

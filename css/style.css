@@ -78,6 +78,10 @@ button:active { transform: scale(.95); }
 .podio-tab tr:nth-child(3) { animation-delay: .19s; }
 .podio-tab tr:nth-child(4) { animation-delay: .26s; }
 .podio-tab tr:nth-child(n+5) { animation-delay: .33s; }
+/* Accesibilidad: sin animaciones de podio si el sistema las reduce */
+@media (prefers-reduced-motion: reduce) {
+  .podio-medal .med, .podio-tab tr { animation: none; }
+}
 .track-card.active {
   color: #ffd54d; border-color: #ffd54d;
   box-shadow: 0 0 0 1px #ffd54d inset, 0 6px 22px rgba(255,213,77,.18);

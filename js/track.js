@@ -245,6 +245,12 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const g = c.getContext('2d');
     g.fillStyle = '#' + new THREE.Color(baseHex).getHexString();
     g.fillRect(0, 0, 256, 256);
+    // franjas de corte tipo F1: bandas alternadas de tono (con repeat 90
+    // sobre el circulo de 1040 m, cada banda mide ~2.9 m)
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = i % 2 ? 'rgba(255,255,235,.055)' : 'rgba(0,35,0,.075)';
+      g.fillRect(i * 64, 0, 64, 256);
+    }
     for (let i = 0; i < 26; i++) {                 // manchas (cesped recortado a distinto tono)
       g.fillStyle = Math.random() < 0.5 ? 'rgba(0,40,0,.10)' : 'rgba(255,255,220,.07)';
       const r = 18 + Math.random() * 42;
@@ -301,6 +307,33 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const trackMesh = new THREE.Mesh(tg, roadDryMat);
   trackMesh.receiveShadow = true;
   group.add(trackMesh);
+
+  // ---- Charcos de lluvia (solo con pista mojada): discos casi espejo que
+  // reflejan el environment PMREM del domo ----
+  const puddles = new THREE.Group();
+  {
+    const geos = [];
+    for (let i = 0; i < 16; i++) {
+      const j = Math.floor(((i + 0.37) * N) / 16) % N;
+      const p = pts[j], n = nrm[j];
+      const off = ((i * 0.618) % 1 * 2 - 1) * (HALF - 2.5);
+      const g = new THREE.CircleGeometry(1.3 + ((i * 0.754) % 1) * 2.3, 18);
+      g.rotateX(-Math.PI / 2);
+      g.scale(1.7, 1, 1);
+      g.rotateY(i * 0.7);
+      g.translate(p.x + n.x * off, 0.028, p.z + n.z * off);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    if (merged) {
+      puddles.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({
+        color: 0x10141b, roughness: 0.06, metalness: 0.9, envMapIntensity: 2.4,
+        transparent: true, opacity: 0.92
+      })));
+      puddles.visible = false;
+      group.add(puddles);
+    }
+  }
 
   // ---- Bordillos rojiblancos en los bordes ----
   function curbTexture() {
@@ -407,6 +440,59 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       z: pts[0].z + nrm[0].z * sx * (HALF + 1.6),
       r: 1.4
     });
+  }
+
+  // ---- Alumbrado nocturno: postes con bulbo cálido y charco de luz en pista ----
+  if (def.weather === 'night') {
+    const lampStatic = new THREE.Group();
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0x3a4150 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2ae, toneMapped: false });
+    const UP = new THREE.Vector3(0, 1, 0);
+    const pools = [];
+    const poolGeo = new THREE.CircleGeometry(5.4, 20);
+    poolGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < N; i += 32) {
+      const side = (i / 32) % 2 ? 1 : -1;
+      const p = pts[i], n = nrm[i];
+      const bx = p.x + n.x * side * (HALF + 5.0), bz = p.z + n.z * side * (HALF + 5.0);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 7, 6), poleMat);
+      pole.position.set(bx, 3.5, bz);
+      lampStatic.add(pole);
+      // brazo hacia la pista: orientado del tope del poste hacia el interior
+      const dir = new THREE.Vector3(-n.x * side, 0, -n.z * side);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.6, 6), poleMat);
+      arm.quaternion.setFromUnitVectors(UP, dir);
+      arm.position.set(bx + dir.x * 1.8, 6.9, bz + dir.z * 1.8);
+      lampStatic.add(arm);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), bulbMat);
+      bulb.position.set(bx + dir.x * 3.6, 6.8, bz + dir.z * 3.6);
+      lampStatic.add(bulb);
+      // charco de luz sobre el borde de la pista (decal aditivo suave)
+      const g = poolGeo.clone();
+      g.translate(p.x + n.x * side * (HALF - 2.2), 0.035, p.z + n.z * side * (HALF - 2.2));
+      pools.push(g);
+    }
+    bakeStatic(lampStatic);
+    group.add(lampStatic);
+    const pc = document.createElement('canvas');
+    pc.width = pc.height = 128;
+    const pg = pc.getContext('2d');
+    const rg = pg.createRadialGradient(64, 64, 6, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(255,226,174,.8)');
+    rg.addColorStop(0.5, 'rgba(255,214,150,.3)');
+    rg.addColorStop(1, 'rgba(255,214,150,0)');
+    pg.fillStyle = rg;
+    pg.fillRect(0, 0, 128, 128);
+    const poolTex = new THREE.CanvasTexture(pc);
+    poolTex.colorSpace = THREE.SRGBColorSpace;
+    const poolMerged = mergeGeometries(pools, false);
+    if (poolMerged) {
+      const pool = new THREE.Mesh(poolMerged, new THREE.MeshBasicMaterial({
+        map: poolTex, transparent: true, depthWrite: false, toneMapped: false
+      }));
+      pool.renderOrder = 3;
+      group.add(pool);
+    }
   }
 
   // ---- Banderas ----
@@ -962,6 +1048,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     setWet(on) {
       trackMesh.material = on ? roadWetMat : roadDryMat;
       ground.material.color.setHex(on ? 0x7f8a76 : 0xffffff);
+      puddles.visible = on;
     },
     // 0..1 según cercanía a una grada (para el murmullo del público)
     crowdNear(pos) {

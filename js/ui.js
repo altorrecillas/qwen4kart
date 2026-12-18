@@ -12,10 +12,10 @@ const MEDALLAS = {
   bronce: { c1: '#f2c493', c2: '#cd7f32', c3: '#84531c' }
 };
 
-function medallaSVG(medal) {
-  const m = MEDALLAS[medal];
+function medallaSVG(medKey) {
+  const m = MEDALLAS[medKey];
   if (!m) return '';
-  return `<svg class="med" viewBox="0 0 64 64" role="img" aria-label="Medalla ${esc(medal)}">
+  return `<svg class="med" viewBox="0 0 64 64" role="img" aria-label="Medalla ${esc(medKey)}">
     <defs>
       <radialGradient id="med-g" cx="35%" cy="30%" r="80%">
         <stop offset="0%" stop-color="${m.c1}"/>
@@ -210,7 +210,7 @@ export class UI {
 
   // Pinta la tarjeta de resultados dentro de #results (index.html no se toca:
   // el contenido se genera aquí y se re-enlazan los botones #btn-again/#btn-menu)
-  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '' }) {
+  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal: medKey = null, extraHtml = '' }) {
     const pos = esc(posStr);
     const n = parseInt(String(posStr).replace(/\D/g, ''), 10);
     const lema = posStr === '⏱' ? '⏱ Contrarreloj'
@@ -227,7 +227,7 @@ export class UI {
       <div class="podio">
         <div class="podio-lema${n === 1 ? ' win' : ''}">${lema}</div>
         <div class="podio-top">
-          <div class="podio-medal">${medal ? medallaSVG(medal) : ''}</div>
+          <div class="podio-medal">${medKey ? medallaSVG(medKey) : ''}</div>
           <div class="podio-pos ${this._posClass(posStr)}">${pos}</div>
           <div class="podio-stats">
             <div class="stat"><span>Tiempo total</span><strong>${esc(timeStr)}</strong></div>

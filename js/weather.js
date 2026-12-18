@@ -6,24 +6,28 @@ export const WEATHER = {
   clear: {
     label: 'Despejado', sunDir: [70, 110, 40], sunInt: 2.4, hemiInt: 0.5,
     fogNear: 150, exposure: 1.15, grip: 1, rain: false, lights: false, night: 0,
+    cloud: 0.52,
   },
   rain: {
     label: 'Lluvia', sky: 0x66738a, sunColor: 0xb9c4d2,
     sunDir: [40, 90, 30], sunInt: 1.05, hemiInt: 1.0,
     fogNear: 55, fogColor: 0x77828f, exposure: 1.02, grip: 0.72,
     rain: true, lights: true, night: 0,
+    cloud: 0.92, cloudTint: 0x8d97a3,
   },
   dusk: {
     label: 'Atardecer', sky: 0x4c4f8e, sunColor: 0xff9550, hemiGround: 0x4a3a52,
     sunDir: [110, 20, 35], sunInt: 2.5, hemiInt: 0.55, wideShadow: 1.6,
     fogNear: 110, fogColor: 0x8183b0, exposure: 1.15, grip: 0.94,
     rain: false, lights: true, night: 0.2,
+    cloud: 0.72, cloudTint: 0xffd2a8,
   },
   night: {
     label: 'Noche', sky: 0x0a102c, ground: 0x22301f, hemiGround: 0x0c1626,
     sunColor: 0x9fc0ff, sunDir: [-60, 80, -30], sunInt: 0.8, hemiInt: 0.45,
     fogNear: 70, fogColor: 0x0a1024, exposure: 1.08, grip: 0.9,
     rain: false, lights: true, night: 1,
+    cloud: 0.42, cloudTint: 0x2a3350,
   },
 };
 

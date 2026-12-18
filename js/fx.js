@@ -75,3 +75,79 @@ export class Particles {
     }
   }
 }
+// Marcas de neumático: tiritas oscuras instanciadas que se depositan al
+// derrapar y se desvanecen; reciclado round-robin por antigüedad
+export class SkidMarks {
+  constructor(scene, max = 480) {
+    const c = document.createElement('canvas');
+    c.width = 32; c.height = 64;
+    const g = c.getContext('2d');
+    const lg = g.createLinearGradient(0, 0, 32, 0);
+    lg.addColorStop(0, 'rgba(14,16,20,0)');
+    lg.addColorStop(0.22, 'rgba(14,16,20,.9)');
+    lg.addColorStop(0.78, 'rgba(14,16,20,.9)');
+    lg.addColorStop(1, 'rgba(14,16,20,0)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, 32, 64);
+    // fundido en los extremos del tramo
+    g.globalCompositeOperation = 'destination-in';
+    const lg2 = g.createLinearGradient(0, 0, 0, 64);
+    lg2.addColorStop(0, 'rgba(0,0,0,0)');
+    lg2.addColorStop(0.18, 'rgba(0,0,0,1)');
+    lg2.addColorStop(0.82, 'rgba(0,0,0,1)');
+    lg2.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = lg2;
+    g.fillRect(0, 0, 32, 64);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.PlaneGeometry(1.5, 1.25);
+    geo.rotateX(-Math.PI / 2);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, depthWrite: false, toneMapped: false
+    }), max);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.renderOrder = 2;
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+    this.max = max;
+    this.life = new Float32Array(max);
+    this.px = new Float32Array(max);
+    this.pz = new Float32Array(max);
+    this.rot = new Float32Array(max);
+    this.next = 0;
+    this.d = new THREE.Object3D();
+    this.reset();
+  }
+  add(x, z, heading) {
+    const s = this.next;
+    this.next = (this.next + 1) % this.max;
+    this.life[s] = 7;
+    this.px[s] = x; this.pz[s] = z; this.rot[s] = heading;
+  }
+  update(dt) {
+    const d = this.d;
+    let any = false;
+    for (let i = 0; i < this.max; i++) {
+      if (this.life[i] <= 0) continue;
+      any = true;
+      this.life[i] -= dt;
+      const f = this.life[i] <= 0 ? 0 : Math.min(1, this.life[i] / 1.6);
+      d.position.set(this.px[i], 0.03, this.pz[i]);
+      d.rotation.set(0, this.rot[i], 0);
+      d.scale.set(f, 1, f);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+      if (this.life[i] <= 0) { d.scale.set(0, 0, 0); d.updateMatrix(); this.mesh.setMatrixAt(i, d.matrix); }
+    }
+    if (any) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  reset() {
+    this.life.fill(0);
+    this.next = 0;
+    const d = this.d;
+    d.scale.set(0, 0, 0);
+    d.updateMatrix();
+    for (let i = 0; i < this.max; i++) this.mesh.setMatrixAt(i, d.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
