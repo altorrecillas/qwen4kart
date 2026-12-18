@@ -393,12 +393,6 @@ const nameTags = karts.map((k) => {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 64;
   const g = cv.getContext('2d');
-  g.font = '800 36px system-ui, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 7; g.strokeStyle = 'rgba(8,10,18,.9)';
-  g.strokeText(k.name, 128, 34);
-  g.fillStyle = k.colorCss;
-  g.fillText(k.name, 128, 34);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -407,8 +401,34 @@ const nameTags = karts.map((k) => {
   sp.scale.set(2.3, 0.58, 1);
   sp.visible = false;
   scene.add(sp);
+  // Emote (💫 al girar, 💨 en rebufo): se repinta el canvas solo al cambiar
+  sp.userData.emote = null;
+  sp.userData.redraw = (emote) => {
+    g.clearRect(0, 0, 256, 64);
+    g.font = '800 36px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 7; g.strokeStyle = 'rgba(8,10,18,.9)';
+    g.strokeText(k.name, emote ? 112 : 128, 34);
+    g.fillStyle = k.colorCss;
+    g.fillText(k.name, emote ? 112 : 128, 34);
+    if (emote) {
+      g.font = '34px system-ui, sans-serif';
+      g.textAlign = 'left';
+      g.lineWidth = 6;
+      g.strokeText(emote, 196, 34);
+      g.fillText(emote, 196, 34);
+    }
+    tex.needsUpdate = true;
+  };
+  sp.userData.redraw(null);
   return sp;
 });
+const setEmote = (i, emote) => {
+  const sp = nameTags[i];
+  if (sp.userData.emote === emote) return;
+  sp.userData.emote = emote;
+  sp.userData.redraw(emote);
+};
 
 // Rampas de turbo: chevrones aditivos sobre la calzada; cruzarlas da empuje
 // al jugador (recompensa arcade al estilo Mario Kart)
@@ -1591,6 +1611,8 @@ function animate() {
       const d = camera.position.distanceTo(k.pos);
       const on = k !== player && !k.ttOut && d < 42;
       sp.visible = on;
+      // Emote de rival: 💫 mientras gira (item) y 💨 mientras va en rebufo
+      setEmote(i, on ? (k.spinTimer > 0 ? '💫' : (k.inDraft ? '💨' : null)) : null);
       if (on) {
         sp.position.set(k.pos.x, 2.75, k.pos.z);
         // escala por distancia (cerca = más pequeña) + fundido <5.5 m para
