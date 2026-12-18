@@ -729,6 +729,46 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       group.add(post);
     }
   }
+  // Tablón LED con la clasificación en vivo (junto a la meta, emite: bloom
+  // nocturno lo pilla). draw(entries) lo repinta main.js ~1 vez/segundo.
+  let leaderDraw = null;
+  {
+    const i = Math.max(0, Math.round(N * (1 - 45 / L))) % N;
+    const p = pts[i], n = nrm[i];
+    const bx = p.x - n.x * (HALF + 3.4) + tan[i].x * 5.0;
+    const bz = p.z - n.z * (HALF + 3.4) + tan[i].z * 5.0;
+    const lc = document.createElement('canvas');
+    lc.width = 512; lc.height = 256;
+    const lt = new THREE.CanvasTexture(lc);
+    lt.colorSpace = THREE.SRGBColorSpace;
+    const led = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3),
+      new THREE.MeshBasicMaterial({ map: lt, side: THREE.DoubleSide }));
+    led.position.set(bx, 3.4, bz);
+    led.rotation.y = headingOf({ x: n.x, z: n.z });
+    group.add(led);
+    const ledPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.4, 6),
+      new THREE.MeshLambertMaterial({ color: 0x2b3140 }));
+    ledPost.position.set(bx, 1.2, bz);
+    group.add(ledPost);
+    leaderDraw = (entries) => {
+      const g2 = lc.getContext('2d');
+      g2.fillStyle = '#070a10'; g2.fillRect(0, 0, 512, 256);
+      // rejilla LED sutil
+      g2.fillStyle = 'rgba(255,255,255,0.045)';
+      for (let y = 0; y < 256; y += 8) g2.fillRect(0, y, 512, 2);
+      g2.font = 'bold 27px system-ui, sans-serif';
+      g2.textBaseline = 'middle';
+      entries.slice(0, 8).forEach((e, idx) => {
+        const y = 24 + idx * 29;
+        g2.fillStyle = '#39d98a';
+        g2.fillText('P' + (idx + 1), 20, y);
+        g2.fillStyle = e.color;
+        g2.fillText(e.name.slice(0, 12), 88, y);
+      });
+      lt.needsUpdate = true;
+    };
+    leaderDraw([]);
+  }
   // Muro de neumáticos en el exterior de las curvas más cerradas
   // (en contenedor propio para hornear: 1-2 draw calls en vez de ~100)
   const wallG = new THREE.Group();
@@ -1163,14 +1203,16 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
   }
 
+  let wet = false;   // asfalto mojado (closure: setWet no depende de `this`)
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
-    wet: false,
+    get wet() { return wet; },
+    leaderboard: { draw: (entries) => leaderDraw && leaderDraw(entries) },
     setCrowdExcite(v) { crowdEx = THREE.MathUtils.clamp(v, 0, 1); },
     // Asfalto mojado (lluvia): material especular con reflejos + cesped apagado
     setWet(on) {
-      this.wet = on;
+      wet = on;
       trackMesh.material = on ? roadWetMat : roadDryMat;
       ground.material.color.setHex(on ? 0x7f8a76 : 0xffffff);
       puddles.visible = on;

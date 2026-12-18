@@ -370,8 +370,10 @@ function kartFx(kart, dt) {
       const z = kart.pos.z - fz * 1.05 + rz * side;
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
     }
-  } else if (track.wet && Math.abs(kart.speed) > 8 && particles && Math.random() < 0.45) {
-    // Salpicadura de ruedas sobre asfalto mojado (abanico bajo detrás del eje)
+  }
+  // Salpicadura de ruedas sobre asfalto mojado (independiente del derrape:
+  // en mojado también salpica mientras derrapas)
+  if (track.wet && !kart.offTrack && Math.abs(kart.speed) > 8 && particles && Math.random() < 0.45) {
     for (const side of [-0.75, 0.75]) {
       const x = kart.pos.x - fx * 0.9 + rx * side;
       const z = kart.pos.z - fz * 0.9 + rz * side;
@@ -393,6 +395,7 @@ addEventListener('pointerdown', () => { audio.init(); audio.resume(); }, { once:
 let state = 'menu';      // menu | count | race | results
 let paused = false;
 let raceTime = 0;
+let leaderT = 0;         // throttling del tablón LED
 let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
@@ -846,6 +849,13 @@ function updateRace(dt) {
   for (let i = 0; i < trails.length; i++) {
     if (karts[i].ttOut) continue;   // contrarreloj: estelas ocultas
     trails[i].update(karts[i], dt);
+  }
+  // Tablón LED: clasificación en vivo ~1 vez/segundo
+  leaderT += dt;
+  if (leaderT > 1) {
+    leaderT = 0;
+    track.leaderboard.draw(standings().filter((k) => !k.ttOut)
+      .map((k) => ({ name: k.name, color: k.colorCss })));
   }
   if (particles) particles.update(dt);
 
