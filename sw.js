@@ -1,6 +1,6 @@
 // Service Worker: precache del shell + cache-first para assets;
 // la NAVEGACIÓN va red-primero para que el HTML nunca quede mezclado con JS viejo
-const VERSION = 'karts-gp-v1.50.0';
+const VERSION = 'karts-de-barrio-v1.51.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -51,6 +51,14 @@ const PRECACHE = [
   './assets/audio/golpe_medio_1.flac',
   './assets/audio/golpe_medio_2.flac',
   './manifest.webmanifest',
+  './assets/avatars/camilo.png',
+  './assets/avatars/rafa.png',
+  './assets/avatars/alba.png',
+  './assets/avatars/ivan.png',
+  './assets/avatars/olsi.png',
+  './assets/avatars/noemi.png',
+  './assets/avatars/aleix.png',
+  './assets/avatars/lidia.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png'

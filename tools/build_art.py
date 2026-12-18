@@ -6,7 +6,7 @@ import math
 import os
 from mathutils import Vector
 
-ROOT = '/media/alejandro/WDBLACK4T/opencode/Karts'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AV = os.path.join(ROOT, 'assets', 'avatars')
 ICO = os.path.join(ROOT, 'icons')
 os.makedirs(AV, exist_ok=True)
@@ -235,10 +235,6 @@ def build_icon(ortho):
     bpy.context.scene.camera = cam
     lights(1.15)
 
-for i in range(0):
-    pass
-
-render.__defaults__  # no-op para mantener el orden de definición
 # avatares
 for d in DRIVERS:
     clear_scene()

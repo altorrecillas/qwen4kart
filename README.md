@@ -1,11 +1,11 @@
-# 🏁 Karts GP
+# 🏁 Karts de barrio
 
 Juego de karts arcade 3D estilo Mario Kart, hecho con **Three.js** y jugable directamente en el navegador (escritorio y móvil). Instalable como **PWA** con pantalla completa, controles táctiles y modo offline.
 
 ## Características
 
 - **4 modos de juego**: Carrera, **Copa** (3 pruebas que rotan de circuito con clasificación por puntos), **Eliminación** (cae el último de cada vuelta) y **Puntos de derrape** (combo por ángulo)
-- **4 pilotos** con nombre y colores propios (Camilo, Rafa, Alba e Ivan — con placa "L"); selector de vueltas (2/3/5) y **dificultad** (IA + goma elástica) en ajustes
+- **8 pilotos** con nombre, colores y stats propios (Camilo, Rafa, Alba, Ivan — con placa "L" —, Olsi, Noemi, Aleix y Lidia), avatar y especialidad en su ficha; selector de vueltas (2/3/5) y **dificultad** (IA + goma elástica) en ajustes
 - **4 circuitos**: Valle Verde, Cañón Rojo y dos trazados reales del juego antiguo (**Gava Grand Circuit** y **Circuit de Catalunya**, escalados a longitud arcade)
 - **Circuit de Catalunya**: trazado fiel del **Montmeló (F1)**, geometría OSM proyectada a metros (~1250 m arcade) con tema mediterráneo
 - **Rebufo (slipstream)**, **derrape con mini-turbo** (barra de turbo + velocímetro de aguja), **objetos** 🚀/🍌 con cajas en el minimapa
@@ -47,13 +47,13 @@ También hay **gamepad**: eje izquierdo dirección, gatillos gas/freno, A objeto
 ```bash
 git init
 git add -A
-git commit -m "Karts GP"
-gh repo create karts-gp --public --source=. --push
-gh api -X POST repos/{owner}/karts-gp/pages -f source[branch]=main -f source[path]=/
+git commit -m "Karts de barrio"
+gh repo create karts-de-barrio --public --source=. --push
+gh api -X POST repos/{owner}/karts-de-barrio/pages -f source[branch]=main -f source[path]=/
 ```
 
 O desde la web de GitHub: **Settings → Pages → Branch: main → /(root)**.
-En unos minutos el juego estará en `https://tu-usuario.github.io/karts-gp/`.
+En unos minutos el juego estará en `https://tu-usuario.github.io/karts-de-barrio/`.
 
 ## Instalar como PWA
 

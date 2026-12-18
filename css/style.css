@@ -126,6 +126,10 @@ button:disabled { opacity: .4; pointer-events: none; }
   background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.14), rgba(255,255,255,.03));
   border: 1.5px solid rgba(255,255,255,.22);
 }
+.drv-face.fb {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #0e1322; font-weight: 800;
+}
 .trait {
   margin-left: auto; font-size: 9px; font-weight: 800; letter-spacing: .04em;
   padding: 2px 8px; border-radius: 999px; white-space: nowrap;

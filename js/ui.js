@@ -129,9 +129,12 @@ export class UI {
       if (num(s.acc) === m) return ['🚀', 'Acelerón', 'ace'];
       return ['🛞', 'Agarre', 'gra'];
     };
-    const row = (lbl, cls, v) => `<span class="st-row"><b class="${cls}">${lbl}</b>`
-      + `<span class="st-tr"><i class="${cls}" style="width:${bar(v)}%"></i></span>`
-      + `<em>${pct(v) >= 0 ? '+' + pct(v) : pct(v)}%</em></span>`;
+    const row = (lbl, cls, v) => {
+      const p = pct(v);
+      return `<span class="st-row"><b class="${cls}">${lbl}</b>`
+        + `<span class="st-tr"><i class="${cls}" style="width:${bar(v)}%"></i></span>`
+        + `<em>${p === 0 ? '±0' : (p > 0 ? '+' + p : p)}%</em></span>`;
+    };
     roster.forEach((r, i) => {
       const b = document.createElement('button');
       b.className = 'drv drv-card';
@@ -141,6 +144,16 @@ export class UI {
         + `<span>${r.name}</span><span class="trait ${tcls}">${tico} ${tname}</span></span>`
         + row('VEL', 'vel', s.speed) + row('ACE', 'ace', s.acc) + row('GAR', 'gra', s.grip);
       b.addEventListener('click', () => cb(i));
+      // Avatar ausente (sesión sin red / 404): disco con la inicial y el
+      // color del piloto en vez del glifo de imagen rota de Chromium
+      const face = b.querySelector('.drv-face');
+      face.addEventListener('error', () => {
+        const fb = document.createElement('span');
+        fb.className = 'drv-face fb';
+        fb.style.background = `#${r.body.toString(16).padStart(6, '0')}`;
+        fb.textContent = r.name.charAt(0);
+        face.replaceWith(fb);
+      }, { once: true });
       box.appendChild(b);
     });
     this.driverBtns = [...box.children];
