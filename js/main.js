@@ -1470,9 +1470,10 @@ function updateRace(dt) {
     if (raceTime - b.born < 0.7) continue;
     for (const kart of karts) {
       if (kart === b.owner || kart.finished || kart.spinTimer > 0) continue;
-      if (kart.starT > 0) { removeBanana(b); break; }   // la estrella arrolla la banana (break: como la rama normal)
       const dx = kart.pos.x - b.x, dz = kart.pos.z - b.z;
-      if (dx * dx + dz * dz < 2.6) {
+      const near = dx * dx + dz * dz < 2.6;
+      if (kart.starT > 0) { if (near) { removeBanana(b); break; } continue; }   // la estrella arrolla la banana SOLA AL TOCARLA
+      if (near) {
         const spun = kart.spinOut();
         removeBanana(b);
         if (kart.isPlayer) {
