@@ -1166,9 +1166,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
+    wet: false,
     setCrowdExcite(v) { crowdEx = THREE.MathUtils.clamp(v, 0, 1); },
     // Asfalto mojado (lluvia): material especular con reflejos + cesped apagado
     setWet(on) {
+      this.wet = on;
       trackMesh.material = on ? roadWetMat : roadDryMat;
       ground.material.color.setHex(on ? 0x7f8a76 : 0xffffff);
       puddles.visible = on;

@@ -370,6 +370,13 @@ function kartFx(kart, dt) {
       const z = kart.pos.z - fz * 1.05 + rz * side;
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
     }
+  } else if (track.wet && Math.abs(kart.speed) > 8 && particles && Math.random() < 0.45) {
+    // Salpicadura de ruedas sobre asfalto mojado (abanico bajo detrás del eje)
+    for (const side of [-0.75, 0.75]) {
+      const x = kart.pos.x - fx * 0.9 + rx * side;
+      const z = kart.pos.z - fz * 0.9 + rz * side;
+      particles.emit(x, 0.12, z, 2, 0xb8cfe0, { spread: 1.2, up: 2.0, life: 0.45, grav: 7 });
+    }
   }
 }
 
