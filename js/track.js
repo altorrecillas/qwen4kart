@@ -576,9 +576,12 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         for (const s of [1, -1]) {
           // edgeOff: en tramos estrechos el asfalto se encoge hacia el centro
           // de curvatura; la cinta debe seguir el bordillo, no flotar sobre
-          // el césped (revisor v1.45)
-          const o1 = edgeOff(i, s, off), o2 = edgeOff(i, s, off + wid);
-          const o3 = edgeOff(j, s, off + wid), o4 = edgeOff(j, s, off);
+          // el césped (revisor v1.45). Ancho mínimo 0.15: en horquillas el
+          // clamp interior igualaba o1/o2 y dejaba quads de ancho cero (revisor v1.46)
+          const o1 = edgeOff(i, s, off);
+          const o2 = Math.max(edgeOff(i, s, off + wid), o1 + 0.15);
+          const o3 = Math.max(edgeOff(j, s, off + wid), edgeOff(j, s, off) + 0.15);
+          const o4 = edgeOff(j, s, off);
           posArr.push(
             p.x + n.x * o1 * s, 0.055, p.z + n.z * o1 * s,
             p.x + n.x * o2 * s, 0.055, p.z + n.z * o2 * s,

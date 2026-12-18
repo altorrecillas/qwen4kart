@@ -383,6 +383,29 @@ const playerHalo = new THREE.Mesh(
 playerHalo.rotation.x = -Math.PI / 2;
 scene.add(playerHalo);
 
+// Etiquetas de nombre: identifican a los rivales en carrera (fundido por
+// distancia, ocultas en TT y fuera de race/count)
+const nameTags = karts.map((k) => {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.font = '800 36px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 7; g.strokeStyle = 'rgba(8,10,18,.9)';
+  g.strokeText(k.name, 128, 34);
+  g.fillStyle = k.colorCss;
+  g.fillText(k.name, 128, 34);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false, opacity: 0,
+  }));
+  sp.scale.set(2.3, 0.58, 1);
+  sp.visible = false;
+  scene.add(sp);
+  return sp;
+});
+
 // ---------- Objetos (cajas) y bananas ----------
 // Cajas estilo arcade: cubo translúcido con "?", núcleo brillante, halo aditivo,
 // flotación y pop-in al reaparecer
@@ -1427,6 +1450,18 @@ function animate() {
   if (state === 'race' || state === 'count') {
     playerHalo.position.set(player.pos.x, 0.06, player.pos.z);
     playerHalo.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.06);
+    for (let i = 0; i < karts.length; i++) {
+      const k = karts[i], sp = nameTags[i];
+      const d = camera.position.distanceTo(k.pos);
+      const on = k !== player && !k.ttOut && d < 42;
+      sp.visible = on;
+      if (on) {
+        sp.position.set(k.pos.x, 2.75, k.pos.z);
+        sp.material.opacity = Math.min(1, (42 - d) / 14) * 0.92;
+      }
+    }
+  } else {
+    for (const sp of nameTags) sp.visible = false;
   }
   track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
@@ -1573,6 +1608,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, get state() { return state; } };
 
 animate();

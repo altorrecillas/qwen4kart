@@ -421,6 +421,16 @@ export class Kart {
     const head = find('Head');
     const flame = find('Flame');
     if (!wheels.length) return null;
+    if (flame) {
+      flame.visible = false;
+      // material por instancia: clone() del GLB comparte referencia entre los
+      // 8 karts (titileo idéntico) y el material exportado es opaco/no aditivo
+      flame.material = flame.material.clone();
+      flame.material.transparent = true;
+      flame.material.blending = THREE.AdditiveBlending;
+      flame.material.depthWrite = false;
+      flame.material.toneMapped = false;
+    }
 
     const { color, accent, lPlate } = this._skin;
     const paintGLB = paintMat(color);   // misma laca que el procedural
