@@ -1493,51 +1493,51 @@ function updateRace(dt) {
   // con dt crudo: aquí solo se comprueba si el cinematic terminó)
   if (finishPending && finishDelay <= 0) {
     finishPending = false;
-      state = 'results';
-      audio.setEngine(false, 0, false, false);
-      if (ghostMesh) ghostMesh.group.visible = false;
-      if (isTouch) ui.show('touch', false);
-      // TT sí cuenta como carrera jugada (pos 0 no suma victoria)
-      addRace({ pos: mode === 'tt' ? 0 : pos, laps: LAPS });
-      const best = getBest(TRACK_INDEX);
-      // Extras del modo: clasificación de copa o puntuación de derrape
-      let extraHtml = '';
-      if (mode === 'copa' && copa) {
-        try { for (const k of order) copa.record(karts.indexOf(k) + 1); } catch { copa = null; }
+    state = 'results';
+    audio.setEngine(false, 0, false, false);
+    if (ghostMesh) ghostMesh.group.visible = false;
+    if (isTouch) ui.show('touch', false);
+    // TT sí cuenta como carrera jugada (pos 0 no suma victoria)
+    addRace({ pos: mode === 'tt' ? 0 : pos, laps: LAPS });
+    const best = getBest(TRACK_INDEX);
+    // Extras del modo: clasificación de copa o puntuación de derrape
+    let extraHtml = '';
+    if (mode === 'copa' && copa) {
+      try { for (const k of order) copa.record(karts.indexOf(k) + 1); } catch { copa = null; }
+    }
+    if (mode === 'copa' && copa) {
+      try {
+        if (copa.isOver()) localStorage.removeItem('karts-copa');
+        else localStorage.setItem('karts-copa', copa.serial());
+      } catch { /* sin almacenamiento */ }
+      const rows = copa.standings().map((s, i) =>
+        `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="drv">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
+      extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ` · prueba ${copa.pruebasJugadas + 1}/${copa.pruebas}: ${TRACKS[(TRACK_INDEX + 1) % TRACKS.length].name}`}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
+    }
+    if (mode === 'elim' && elim && !elim.isOver()) {
+      // Con 8 pilotos y max 5 vueltas puede que quede mas de un vivo al
+      // terminar el jugador: gana el que mas ha progresado
+      const vivos = karts.filter((k) => !k.finished);
+      if (vivos.length) {
+        const w = vivos.reduce((a, b) => (a._progress > b._progress ? a : b));
+        extraHtml = `<div class="copa-head">🏆 ${w.name} gana la eliminatoria</div>`;
       }
-      if (mode === 'copa' && copa) {
-        try {
-          if (copa.isOver()) localStorage.removeItem('karts-copa');
-          else localStorage.setItem('karts-copa', copa.serial());
-        } catch { /* sin almacenamiento */ }
-        const rows = copa.standings().map((s, i) =>
-          `<tr class="${s.name === player.name ? 'me' : ''}"><td class="rk">${i + 1}</td><td class="drv">${s.name}</td><td class="tm">${s.points} pts</td></tr>`).join('');
-        extraHtml = `<div class="copa-head">🏆 Copa${copa.isOver() ? ' · ¡Copa completa!' : ` · prueba ${copa.pruebasJugadas + 1}/${copa.pruebas}: ${TRACKS[(TRACK_INDEX + 1) % TRACKS.length].name}`}</div><table class="podio-tab"><tbody>${rows}</tbody></table>`;
-      }
-      if (mode === 'elim' && elim && !elim.isOver()) {
-        // Con 8 pilotos y max 5 vueltas puede que quede mas de un vivo al
-        // terminar el jugador: gana el que mas ha progresado
-        const vivos = karts.filter((k) => !k.finished);
-        if (vivos.length) {
-          const w = vivos.reduce((a, b) => (a._progress > b._progress ? a : b));
-          extraHtml = `<div class="copa-head">🏆 ${w.name} gana la eliminatoria</div>`;
-        }
-      }
-      if (mode === 'derrape' && driftPts) {
-        const st = driftPts.state();
-        extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="drv">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="drv">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
-      }
-      ui.showRaceResults({
-        posStr: mode === 'tt' ? '⏱' : `${pos}º`,
-        timeStr: formatTime(player.finishTime),
-        standings: mode === 'tt' ? null : order.map((k) => ({
-          name: k.name, colorCss: k.colorCss, isPlayer: k.isPlayer,
-          finished: k.finished, timeStr: k.finished ? formatTime(k.finishTime) : null
-        })),
-        bestLapStr: best ? formatTime(best) : null,
-        medal: best ? medalFor(TRACK_INDEX, best) : null,
-        extraHtml
-      });
+    }
+    if (mode === 'derrape' && driftPts) {
+      const st = driftPts.state();
+      extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="drv">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="drv">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
+    }
+    ui.showRaceResults({
+      posStr: mode === 'tt' ? '⏱' : `${pos}º`,
+      timeStr: formatTime(player.finishTime),
+      standings: mode === 'tt' ? null : order.map((k) => ({
+        name: k.name, colorCss: k.colorCss, isPlayer: k.isPlayer,
+        finished: k.finished, timeStr: k.finished ? formatTime(k.finishTime) : null
+      })),
+      bestLapStr: best ? formatTime(best) : null,
+      medal: best ? medalFor(TRACK_INDEX, best) : null,
+      extraHtml
+    });
   }
 }
 
@@ -1626,8 +1626,10 @@ function animate() {
       const d = camera.position.distanceTo(k.pos);
       const on = k !== player && !k.ttOut && d < 42;
       sp.visible = on;
-      // Emote de rival: 💫 mientras gira (item) y 💨 mientras va en rebufo
-      setEmote(i, on ? (k.spinTimer > 0 ? '💫' : (k.inDraft ? '💨' : null)) : null);
+      // Emote de rival: 💫 mientras gira (item) y 💨 en rebufo; los que ya
+      // terminaron no reaccionan (goma elástica/post-meta sin efecto)
+      setEmote(i, on && !k.finished
+        ? (k.spinTimer > 0 ? '💫' : (k.inDraft ? '💨' : null)) : null);
       if (on) {
         sp.position.set(k.pos.x, 2.75, k.pos.z);
         // escala por distancia (cerca = más pequeña) + fundido <5.5 m para

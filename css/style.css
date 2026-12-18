@@ -562,6 +562,36 @@ select, input { font: inherit; }
   .podio .row button { padding: 8px 14px; }
 }
 
+/* Teléfonos muy bajos (p. ej. 844×300 tras las barras del sistema):
+   compactación extra para que el asistente quepa SIN scroll */
+@media (max-height: 340px) {
+  .menu-card { padding: 6px 12px 4px; border-radius: 12px; }
+  .menu-card h1 { font-size: clamp(17px, 4.4vh, 24px); letter-spacing: 1px; }
+  .menu-dots { gap: 6px; margin: 3px 0 2px; }
+  .menu-dots i { width: 6px; height: 6px; }
+  .sec { margin: 3px 0 4px; }
+  .sec-t { font-size: 11px; }
+  #driver-select { gap: 5px; }
+  .drv-card { padding: 2px 6px; }
+  .drv-card .drv-top { font-size: 10.5px; }
+  .drv-face { width: 20px; height: 20px; }
+  .trait { font-size: 7px; padding: 0 4px; }
+  .st-row { gap: 3px; }
+  .st-row b { font-size: 7px; width: 18px; }
+  .st-tr { height: 3px; }
+  .st-row em { font-size: 7.5px; width: 26px; }
+  .version { display: none; }
+  .menu-foot { margin-top: 5px; padding-top: 5px; }
+  .menu-foot .nav { min-width: 84px; padding: 6px 10px; font-size: 12px; }
+  .chips button { padding: 5px 9px; font-size: 12px; }
+  #btn-play { margin-top: 8px; padding: 9px 26px; font-size: 16px; }
+  #track-select { gap: 6px; }
+  .track-card .tmap { height: 28px; }
+  .track-card { padding: 4px 4px 3px; }
+  .podio { padding: 8px 14px; }
+  .podio-pos { font-size: 34px; }
+}
+
 /* Móvil táctil: el HUD se aparta de los nuevos botones grandes */
 @media (pointer: coarse) {
   #btn-pause { display: none; } /* pausa táctil arriba a la derecha (.tc-mini) */
