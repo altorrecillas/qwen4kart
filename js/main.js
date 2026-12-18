@@ -529,6 +529,30 @@ const itemBoxes = track.itemSpots.map((s, i) => {
   return { grp, mesh, core, x: s.x, z: s.z, taken: false, respawnAt: 0, popAt: -10, phase: i * 1.7 };
 });
 
+// ---------- Monedas estilo MK8: +1% de velocidad tope cada una (máx. 10) ----------
+// Filas transversales repartidas por la pista; reaparecen a los 8 s
+const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.08, 14);
+coinGeo.rotateX(Math.PI / 2);   // disco de pie, gira sobre su eje vertical
+const coinMat = new THREE.MeshLambertMaterial({ color: 0xffd24a, emissive: 0x7a5c00 });
+const coins = (() => {
+  const spots = [];
+  const pats = [[0], [-2.6, 2.6], [0, -3.4, 3.4]];
+  const step = Math.max(8, Math.floor(track.N / 18));
+  let row = 0;
+  for (let si = 10; si < track.N; si += step) {
+    const p = track.pts[si], n = track.nrm[si];
+    for (const o of pats[row % pats.length]) { row++; spots.push({ x: p.x + n.x * o, z: p.z + n.z * o }); }
+  }
+  return spots.map((s, i) => {
+    const mesh = new THREE.Mesh(coinGeo, coinMat);
+    const grp = new THREE.Group();
+    grp.add(mesh);
+    grp.position.set(s.x, 0.72, s.z);
+    scene.add(grp);
+    return { grp, mesh, x: s.x, z: s.z, taken: false, respawnAt: 0, active: true, phase: i * 0.9 };
+  });
+})();
+
 const bananaGeo = new THREE.SphereGeometry(0.55, 8, 6);
 const bananaMat = new THREE.MeshLambertMaterial({ color: 0xf7d117 });
 const bananas = [];
@@ -792,6 +816,8 @@ function startRace() {
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
   for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = mode !== 'tt'; box.popAt = -10; }
+  for (const c of coins) { c.taken = false; c.respawnAt = 0; c.active = mode !== 'tt'; c.grp.visible = mode !== 'tt'; }
+  ui.coin(0);
   placeGrid();
   raceTime = 0;
   leaderT = 0;
@@ -1340,6 +1366,30 @@ function updateRace(dt) {
     }
   }
 
+  // Monedas: giro + flotación; cualquiera las recoge; reaparecen a los 8 s
+  for (const c of coins) {
+    if (!c.active) continue;
+    c.mesh.rotation.y += dt * 3.4;
+    if (c.taken) {
+      if (raceTime > c.respawnAt) { c.taken = false; c.grp.visible = true; }
+      continue;
+    }
+    c.grp.position.y = 0.72 + Math.sin(raceTime * 2.3 + c.phase) * 0.12;
+    for (const kart of karts) {
+      if (kart.finished) continue;
+      const dx = kart.pos.x - c.x, dz = kart.pos.z - c.z;
+      if (dx * dx + dz * dz < 2.0) {
+        c.taken = true; c.grp.visible = false; c.respawnAt = raceTime + 8;
+        kart.coins++;
+        if (kart.isPlayer) {
+          audio.coin();
+          ui.coin(kart.coins);
+          if (particles) particles.emit(c.x, 1.1, c.z, 8, 0xffd24a, { spread: 2.0, up: 2.4, life: 0.5, grav: 4 });
+        }
+      }
+    }
+  }
+
   // Bananas
   for (const b of [...bananas]) {
     if (raceTime - b.born < 0.7) continue;
@@ -1539,6 +1589,7 @@ function updateRace(dt) {
       })),
       bestLapStr: best ? formatTime(best) : null,
       medal: best ? medalFor(TRACK_INDEX, best) : null,
+      coinsStr: mode !== 'tt' && player.coins > 0 ? String(player.coins) : null,
       extraHtml
     });
   }
@@ -1811,6 +1862,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();

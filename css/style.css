@@ -196,11 +196,12 @@ button:disabled { opacity: .4; pointer-events: none; }
   left: calc(12px + env(safe-area-inset-left));
   display: flex; gap: 8px;
 }
-#hud-lap, #hud-pos {
+#hud-lap, #hud-pos, #hud-coins {
   background: rgba(10, 14, 26, .68); padding: 6px 12px;
   border-radius: 10px; font-weight: 800; font-size: 15px;
 }
 #hud-pos { color: #ffd54d; }
+#hud-coins { color: #ffd54d; font-variant-numeric: tabular-nums; }
 #hud-stand {
   position: fixed; left: calc(12px + env(safe-area-inset-left));
   top: calc(54px + env(safe-area-inset-top));

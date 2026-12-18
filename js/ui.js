@@ -237,6 +237,7 @@ export class UI {
 
   lap(text) { $('hud-lap').textContent = text; }
   pos(text) { $('hud-pos').textContent = text; }
+  coin(n) { $('hud-coins').textContent = n >= 10 ? '🪙 10 ★' : '🪙 ' + n; }
   speed(n) { $('speed').textContent = Math.round(n); }
 
   item(name) {
@@ -261,7 +262,7 @@ export class UI {
 
   // Pinta la tarjeta de resultados dentro de #results (index.html no se toca:
   // el contenido se genera aquí y se re-enlazan los botones #btn-again/#btn-menu)
-  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal: medKey = null, extraHtml = '' }) {
+  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal: medKey = null, extraHtml = '', coinsStr = null }) {
     const pos = esc(posStr);
     const n = parseInt(String(posStr).replace(/\D/g, ''), 10);
     const lema = posStr === '⏱' ? '⏱ Contrarreloj'
@@ -282,6 +283,7 @@ export class UI {
           <div class="podio-pos ${this._posClass(posStr)}">${pos}</div>
           <div class="podio-stats">
             <div class="stat"><span>Tiempo total</span><strong>${esc(timeStr)}</strong></div>
+            ${coinsStr ? `<div class="stat"><span>Monedas</span><strong>🪙 ×${esc(coinsStr)}</strong></div>` : ''}
             ${bestLapStr ? `<div class="stat"><span>Mejor vuelta</span><strong>${esc(bestLapStr)}</strong></div>` : ''}
           </div>
         </div>
@@ -304,8 +306,8 @@ export class UI {
     this._renderResults({ posStr: posText, timeStr: timeText });
   }
 
-  showRaceResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '' } = {}) {
-    this._renderResults({ posStr, timeStr, standings, bestLapStr, medal, extraHtml });
+  showRaceResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '', coinsStr = null } = {}) {
+    this._renderResults({ posStr, timeStr, standings, bestLapStr, medal, extraHtml, coinsStr });
   }
 
   setTrack(track) {

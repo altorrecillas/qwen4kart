@@ -561,6 +561,11 @@ export class AudioFX {
     this.blip(1319, 0.16, 'sine', 0.22, 0.12);
   }
 
+  coin() {
+    this.blip(1568, 0.05, 'triangle', 0.2);
+    this.blip(2093, 0.08, 'sine', 0.16, 0.04);
+  }
+
   boost() {
     this.noise(0.5, 'bandpass', 350, 3200, 0.35);
     this.sweep(180, 850, 0.4, 'sawtooth', 0.16);

@@ -386,6 +386,7 @@ export class Kart {
     this.spinTimer = 0;
     this.spinAngle = 0;
     this.item = null;
+    this.coins = 0;      // monedas recogidas (+1% tope c/u, máx. 10)
     this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
     this.laps = 0;       // líneas de meta cruzadas
     this.prevS = 0;
@@ -476,6 +477,7 @@ export class Kart {
     this.spinTimer = 0;
     this.spinAngle = 0;
     this.item = null;
+    this.coins = 0;
     this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
     this.laps = 0;
     this.hint = hint;
@@ -523,7 +525,9 @@ export class Kart {
       // Rebufo: menos resistencia y más empuje si vas pegado al kart de delante
       const draftB = this.inDraft ? 1.25 : 1;
       const slowF = this.slowT > 0 ? 0.62 : 1;   // rayo: motor y tope reducidos
-      const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF;
+      // Bonus de monedas estilo MK8: +1% de velocidad tope por moneda (máx. 10)
+      const coinB = 1 + Math.min(this.coins, 10) * 0.01;
+      const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF * coinB;
       if (inp.throttle > 0) this.speed += 20 * this.stats.acc * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
       // Marcha atrás: aceleración suave (8) y tope -8 m/s; nada de "correr hacia
       // atrás" al mantener el freno pulsado de más
