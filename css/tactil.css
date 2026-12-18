@@ -113,5 +113,6 @@
     transform: translateX(-50%);
     width: 86px; height: 86px;
   }
-  #toast { top: 38%; }
+  /* Debajo del minimapa (arriba-centro táctil): nunca sobre la curva/horizonte */
+  #toast { top: calc(env(safe-area-inset-top, 0px) + 6.6rem); }
 }

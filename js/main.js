@@ -557,6 +557,7 @@ let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
 let menuAngle = 0.6;
+let countAngle = 0;   // órbita cinematográfica de la cuenta atrás
 let prevPos = 0;
 let elapsed = 0;       // tiempo global para animar decorados
 let shakeT = 0;        // sacudida de cámara tras golpes
@@ -689,6 +690,7 @@ function startRace() {
   lastCountText = '';
   finishDelay = -1;
   paused = false;
+  countAngle = player.heading + 2.2;   // la órbita empieza lateral-frontal al kart
   state = 'count';
   governor.restart();
   ui.toRace();
@@ -1339,6 +1341,13 @@ function updateCamera(dt) {
     camera.position.set(Math.cos(menuAngle) * 200, 95, Math.sin(menuAngle) * 200);
     camera.lookAt(0, 0, 0);
     fovTarget = 60;
+  } else if (state === 'count') {
+    // Órbita cinematográfica: giro lento alrededor del kart en la parrilla;
+    // en el GO la lerp de la cámara de persecución retoma sin salto
+    countAngle += dt * 0.55;
+    camera.position.set(player.pos.x + Math.cos(countAngle) * 10.5, 5.2, player.pos.z + Math.sin(countAngle) * 10.5);
+    camera.lookAt(player.pos.x, 1.2, player.pos.z);
+    fovTarget = 62;
   } else {
     // Modos de cámara (tecla V / botón táctil): cerca, lejos y cabina
     const CAM = [
