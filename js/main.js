@@ -203,11 +203,15 @@ if (W.rain) {
   cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.8';
   document.body.appendChild(cv);
   const g = cv.getContext('2d');
-  const size = () => { cv.width = innerWidth; cv.height = innerHeight; };
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const size = () => {
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);   // coords en CSS px
+  };
   size();
   addEventListener('resize', size);
   lensFX = {
-    cv, g,
+    cv, g, dirty: false,
     splat: Array.from({ length: 30 }, () => ({
       x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2.4,
     })),
@@ -220,12 +224,16 @@ if (W.rain) {
 function updateLens(dt, active) {
   if (!lensFX) return;
   const { cv, g } = lensFX;
-  g.clearRect(0, 0, cv.width, cv.height);
-  if (!active) return;
+  if (!active) {
+    // limpiar solo en la transición activo→inactivo (canvas ya vacío: no-op)
+    if (lensFX.dirty) { g.clearRect(0, 0, innerWidth, innerHeight); lensFX.dirty = false; }
+    return;
+  }
+  g.clearRect(0, 0, innerWidth, innerHeight);
   g.fillStyle = 'rgba(205,222,240,0.30)';
   for (const s of lensFX.splat) {
     g.beginPath();
-    g.arc(s.x * cv.width, s.y * cv.height, s.r, 0, 7);
+    g.arc(s.x * innerWidth, s.y * innerHeight, s.r, 0, Math.PI * 2);
     g.fill();
   }
   lensFX.spawnT -= dt;
@@ -242,22 +250,23 @@ function updateLens(dt, active) {
     s.y += s.v * dt;
     s.x += Math.sin(elapsed * 3 + s.wob) * dt * 0.008;
     if (s.y > 1.05) { lensFX.slides.splice(i, 1); continue; }
-    const px = s.x * cv.width, py = s.y * cv.height;
+    const px = s.x * innerWidth, py = s.y * innerHeight;
     g.strokeStyle = 'rgba(205,222,240,0.16)';
     g.lineWidth = s.r * 0.9;
     g.beginPath();
-    g.moveTo(px, py - s.v * cv.height * 0.12);
+    g.moveTo(px, py - s.v * innerHeight * 0.12);
     g.lineTo(px, py);
     g.stroke();
     g.fillStyle = 'rgba(215,230,245,0.5)';
     g.beginPath();
-    g.ellipse(px, py, s.r * 0.8, s.r * 1.15, 0, 0, 7);
+    g.ellipse(px, py, s.r * 0.8, s.r * 1.15, 0, 0, Math.PI * 2);
     g.fill();
     g.fillStyle = 'rgba(255,255,255,0.55)';
     g.beginPath();
-    g.arc(px - s.r * 0.25, py - s.r * 0.3, s.r * 0.28, 0, 7);
+    g.arc(px - s.r * 0.25, py - s.r * 0.3, s.r * 0.28, 0, Math.PI * 2);
     g.fill();
   }
+  lensFX.dirty = true;
 }
 // Faros delanteros (noche): spotlight real que ilumina el asfalto por delante
 // del jugador (los conos aditivos de los karts solo son visuales)
@@ -594,6 +603,7 @@ function startRace() {
   raceTime = 0;
   leaderT = 0;
   fwT = 0;
+  if (lensFX) lensFX.slides.length = 0;
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
   lastCountText = '';
@@ -1425,6 +1435,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, get state() { return state; } };
 
 animate();

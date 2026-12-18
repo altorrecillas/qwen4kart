@@ -482,6 +482,22 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const lampStatic = new THREE.Group();
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x3a4150 });
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2ae, toneMapped: false });
+    // textura del haz: degradado vertical (CanvasGradient sobre canvas 8×64)
+    const sc = document.createElement('canvas');
+    sc.width = 8; sc.height = 64;
+    const sg = sc.getContext('2d');
+    const lg2 = sg.createLinearGradient(0, 0, 0, 64);
+    lg2.addColorStop(0, 'rgba(255,226,174,0.4)');
+    lg2.addColorStop(0.6, 'rgba(255,214,150,0.13)');
+    lg2.addColorStop(1, 'rgba(255,214,150,0)');
+    sg.fillStyle = lg2;
+    sg.fillRect(0, 0, 8, 64);
+    const shaftTex = new THREE.CanvasTexture(sc);
+    shaftTex.colorSpace = THREE.SRGBColorSpace;
+    const shaftMat = new THREE.MeshBasicMaterial({
+      map: shaftTex, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
     const UP = new THREE.Vector3(0, 1, 0);
     const pools = [];
     const poolGeo = new THREE.CircleGeometry(5.4, 20);
@@ -502,6 +518,19 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), bulbMat);
       bulb.position.set(bx + dir.x * 3.6, 6.8, bz + dir.z * 3.6);
       lampStatic.add(bulb);
+      // Hacer de luz volumétrico: cono aditivo del bulbo al charco, con
+      // degradado vertical (fuerte arriba, fundido abajo)
+      {
+        const bulbP = new THREE.Vector3(bx + dir.x * 3.6, 6.8, bz + dir.z * 3.6);
+        const poolP = new THREE.Vector3(p.x + n.x * side * (HALF - 2.2), 0.04, p.z + n.z * side * (HALF - 2.2));
+        const axisV = poolP.clone().sub(bulbP);
+        const len = axisV.length();
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.1, len, 12, 1, true), shaftMat);
+        cone.position.copy(bulbP).add(poolP).multiplyScalar(0.5);
+        // ápex (+Y local) hacia el bulbo
+        cone.quaternion.setFromUnitVectors(UP, axisV.clone().negate().normalize());
+        lampStatic.add(cone);
+      }
       // charco de luz sobre el borde de la pista (decal aditivo suave)
       const g = poolGeo.clone();
       g.translate(p.x + n.x * side * (HALF - 2.2), 0.035, p.z + n.z * side * (HALF - 2.2));
