@@ -864,9 +864,17 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       // paridad espejada: el k par (lat +3.5) cae en la columna de la derecha
       const x = s % 2 ? 48 : 178, y = 1024 - 60 - s * 118 - 44;
       g.strokeRect(x, y, 70, 44);
+      // cifra girada 180° en el canvas: la lectura es correcta desde el kart
+      // mirando hacia la meta (sin esto los números salen al revés)
+      g.save();
+      g.translate(x + 35, y + 22);
+      g.rotate(Math.PI);
       g.fillStyle = 'rgba(240,240,240,.85)';
       g.font = 'bold 26px system-ui, sans-serif';
-      g.fillText(String(s + 1), x + 26, y + 31);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(s + 1), 0, 0);
+      g.restore();
     }
     const gt = new THREE.CanvasTexture(c);
     gt.colorSpace = THREE.SRGBColorSpace;

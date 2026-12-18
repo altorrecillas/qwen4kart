@@ -195,6 +195,13 @@ const fireflies = (W.night ?? 0) >= 0.6 ? new Fireflies(scene, 40) : null;
 const fireworks = fireflies ? new Fireworks(scene) : null;
 // Ondas de lluvia en el asfalto mojado (mismo gate que las gotas)
 const ripples = rainFX ? new Ripples(scene) : null;
+// Faros delanteros (noche): spotlight real que ilumina el asfalto por delante
+// del jugador (los conos aditivos de los karts solo son visuales)
+let headlight = null;
+if ((W.night ?? 0) >= 0.6) {
+  headlight = new THREE.SpotLight(0xffe9c0, 2.6, 36, 0.46, 0.55, 0);
+  scene.add(headlight, headlight.target);
+}
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
@@ -1254,6 +1261,11 @@ function animate() {
     }
   }
   sky.update(camera.position, dt);
+  if (headlight) {
+    const hfx = Math.sin(player.heading), hfz = Math.cos(player.heading);
+    headlight.position.set(player.pos.x, 1.15, player.pos.z);
+    headlight.target.position.set(player.pos.x + hfx * 15, 0.1, player.pos.z + hfz * 15);
+  }
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
   sun.position.copy(player.pos).addScaledVector(sunDir, 170);
   sun.target.position.copy(player.pos);
