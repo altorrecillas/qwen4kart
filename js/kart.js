@@ -347,7 +347,7 @@ export class Kart {
     this.shieldMesh.rotation.x = Math.PI / 2;
     this.shieldMesh.visible = false;
     this.parts.body.add(this.shieldMesh);
-    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
+    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0; this.starT = 0;
     // Pilotos traseros: resplandor rojo que sube al frenar o derrapar (el bloom lo recoge)
     this.tailGlow = [];
     for (const sx of [-0.55, 0.55]) {
@@ -387,7 +387,7 @@ export class Kart {
     this.spinAngle = 0;
     this.item = null;
     this.coins = 0;      // monedas recogidas (+1% tope c/u, máx. 10)
-    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
+    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0; this.starT = 0;
     this.laps = 0;       // líneas de meta cruzadas
     this.prevS = 0;
     this._half = false;      // ha pasado por el punto medio (evita vueltas fantasma)
@@ -478,7 +478,7 @@ export class Kart {
     this.spinAngle = 0;
     this.item = null;
     this.coins = 0;
-    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0;
+    this.shieldT = 0; this.slowT = 0; this.tripleLeft = 0; this.starT = 0;
     this.laps = 0;
     this.hint = hint;
     this.offTrack = false;
@@ -517,6 +517,7 @@ export class Kart {
       const boosting = this.boostTimer > 0;
       if (boosting) this.boostTimer -= dt;
       if (this.slowT > 0) this.slowT -= dt;
+      if (this.starT > 0) this.starT -= dt;
       // Triple turbo: encadena boosts al agotarse el actual
       if (this.boostTimer <= 0 && this.tripleLeft > 0) {
         this.tripleLeft--; this.boostTimer = 1.2; this.onEvent('miniTurbo', this);
@@ -527,7 +528,9 @@ export class Kart {
       const slowF = this.slowT > 0 ? 0.62 : 1;   // rayo: motor y tope reducidos
       // Bonus de monedas estilo MK8: +1% de velocidad tope por moneda (máx. 10)
       const coinB = 1 + Math.min(this.coins, 10) * 0.01;
-      const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF * coinB;
+      // Estrella imbatible: empuje extra de velocidad mientras dura
+      const starB = this.starT > 0 ? 1.15 : 1;
+      const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF * coinB * starB;
       if (inp.throttle > 0) this.speed += 20 * this.stats.acc * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
       // Marcha atrás: aceleración suave (8) y tope -8 m/s; nada de "correr hacia
       // atrás" al mantener el freno pulsado de más

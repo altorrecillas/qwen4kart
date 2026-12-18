@@ -61,7 +61,7 @@ export class AIDriver {
     if (k.item && this.itemTimer <= 0) {
       const gapP = playerProgress - k._progress; // >0: el jugador va delante
       let use = false;
-      if (k.item === 'escudo' || k.item === 'turbo3') use = true;
+      if (k.item === 'escudo' || k.item === 'turbo3' || k.item === 'estrella') use = true;
       else if (k.item === 'rayo') use = gapP > -15 && gapP < 90;
       else if (k.item === 'turbo') {
         let mx = 0;

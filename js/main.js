@@ -587,6 +587,7 @@ function useItem(kart) {
     for (const o of karts) {
       if (o === kart || o.finished) continue;
       if (o.shieldT > 0) { o.shieldT = 0; o.shieldMesh.visible = false; continue; }
+      if (o.starT > 0) continue;   // la estrella no se frena con rayo
       o.slowT = 3.2;
     }
     audio.boost();
@@ -595,6 +596,9 @@ function useItem(kart) {
     kart.shieldT = 1; // se guarda hasta bloquear un golpe
     kart.shieldMesh.visible = true;
     if (kart.isPlayer) ui.toast('🛡️ ESCUDO');
+  } else if (it === 'estrella') {
+    kart.starT = 3.5;
+    if (kart.isPlayer) { audio.fanfare(); ui.toast('⭐ ¡IMBATIBLE!'); }
   } else {
     spawnBanana(kart);
   }
@@ -1382,7 +1386,7 @@ function updateRace(dt) {
         const f = karts.length > 1 ? ord.indexOf(kart) / (karts.length - 1) : 0;
         const pool = f < 0.34 ? ['banana', 'escudo', 'turbo']
           : f < 0.7 ? ['turbo', 'turbo3', 'banana']
-            : ['turbo3', 'rayo', 'turbo'];
+            : ['turbo3', 'rayo', 'estrella'];
         kart.item = pool[(Math.random() * pool.length) | 0];
         box.taken = true;
         box.respawnAt = raceTime + 5;
@@ -1391,6 +1395,16 @@ function updateRace(dt) {
         if (kart.isPlayer) { audio.pickup(); ui.item(kart.item); }
         break;
       }
+    }
+  }
+
+  // Estrella imbatible: rastro arcoíris detrás de quien la lleva
+  if (particles) {
+    const STAR_COLS = [0xff5252, 0xffd54d, 0x4ade80, 0x60a5fa, 0xf472b6];
+    for (const kart of karts) {
+      if (kart.starT <= 0 || kart.finished) continue;
+      if (Math.random() < 0.6) particles.emit(kart.pos.x, 0.8, kart.pos.z, 1,
+        STAR_COLS[((raceTime * 9) | 0) % STAR_COLS.length], { spread: 1.6, up: 1.8, life: 0.45, grav: 3 });
     }
   }
 
@@ -1432,6 +1446,7 @@ function updateRace(dt) {
     if (raceTime - b.born < 0.7) continue;
     for (const kart of karts) {
       if (kart === b.owner || kart.finished || kart.spinTimer > 0) continue;
+      if (kart.starT > 0) { removeBanana(b); continue; }   // la estrella arrolla la banana
       const dx = kart.pos.x - b.x, dz = kart.pos.z - b.z;
       if (dx * dx + dz * dz < 2.6) {
         const spun = kart.spinOut();
@@ -1479,6 +1494,15 @@ function updateRace(dt) {
         a.pos.x -= nx * push; a.pos.z -= nz * push;
         b.pos.x += nx * push; b.pos.z += nz * push;
         a.speed *= 0.985; b.speed *= 0.985;
+        // Estrella ofensiva: arrollar a un rival sin estrella lo hace girar (MK)
+        for (const [x, y] of [[a, b], [b, a]]) {
+          if (x.starT > 0 && y.starT <= 0 && y.hitCooldown <= 0 && y.spinOut()) {
+            y.hitCooldown = 1.3;   // sin re-golpe inmediato al acabar el giro
+            if (particles) particles.emit(y.pos.x, 0.7, y.pos.z, 10, 0xffd54d, { spread: 4, up: 3, life: 0.45, grav: 8 });
+            if (y.isPlayer) { audio.thud(); shakeT = 0.35; ui.toast('⭐ ¡Arrollado por una estrella!'); }
+            else audio.thud();
+          }
+        }
         if ((a.isPlayer || b.isPlayer) && (a.hitCooldown <= 0 || b.hitCooldown <= 0)) {
           audio.thud();
           shakeT = 0.35;
