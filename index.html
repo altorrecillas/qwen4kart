@@ -112,7 +112,7 @@
         </div>
         <button id="btn-next" class="nav">Siguiente →</button>
       </footer>
-      <p class="version">Karts de barrio · v1.70.0</p>
+      <p class="version">Karts de barrio · v1.70.1</p>
     </div>
   </div>
 
@@ -236,6 +236,14 @@
 
   <div id="fatal" class="hidden"><p>😢 No se pudo iniciar WebGL en este dispositivo/navegador.</p></div>
 
+  <script>
+    // Restaurar el paso del asistente YA (antes del módulo): al elegir circuito
+    // la página recarga y sin esto se ve la pantalla de piloto parpadeando
+    try {
+      const sp = Number(sessionStorage.getItem('karts-pane')) || 0;
+      if (sp > 0) document.querySelectorAll('.mpane').forEach((p, j) => p.classList.toggle('active', j === sp));
+    } catch { }
+  </script>
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>
