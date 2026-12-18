@@ -557,6 +557,8 @@ const coins = (() => {
 const bananaGeo = new THREE.SphereGeometry(0.55, 8, 6);
 const bananaMat = new THREE.MeshLambertMaterial({ color: 0xf7d117 });
 const bananas = [];
+// Colores del rastro arcoíris de la estrella (fuera del bucle caliente)
+const STAR_COLS = [0xff5252, 0xffd54d, 0x4ade80, 0x60a5fa, 0xf472b6];
 
 function spawnBanana(kart) {
   const x = kart.pos.x - Math.sin(kart.heading) * 2.6;
@@ -1417,7 +1419,6 @@ function updateRace(dt) {
 
   // Estrella imbatible: rastro arcoíris detrás de quien la lleva
   if (particles) {
-    const STAR_COLS = [0xff5252, 0xffd54d, 0x4ade80, 0x60a5fa, 0xf472b6];
     for (const kart of karts) {
       if (kart.starT <= 0 || kart.finished) continue;
       if (Math.random() < 0.6) particles.emit(kart.pos.x, 0.8, kart.pos.z, 1,
@@ -1463,7 +1464,7 @@ function updateRace(dt) {
     if (raceTime - b.born < 0.7) continue;
     for (const kart of karts) {
       if (kart === b.owner || kart.finished || kart.spinTimer > 0) continue;
-      if (kart.starT > 0) { removeBanana(b); continue; }   // la estrella arrolla la banana
+      if (kart.starT > 0) { removeBanana(b); break; }   // la estrella arrolla la banana (break: como la rama normal)
       const dx = kart.pos.x - b.x, dz = kart.pos.z - b.z;
       if (dx * dx + dz * dz < 2.6) {
         const spun = kart.spinOut();
@@ -1560,15 +1561,17 @@ function updateRace(dt) {
         b.pos.x += nx * push; b.pos.z += nz * push;
         a.speed *= 0.985; b.speed *= 0.985;
         // Estrella ofensiva: arrollar a un rival sin estrella lo hace girar (MK)
+        let starHit = false;
         for (const [x, y] of [[a, b], [b, a]]) {
           if (x.starT > 0 && y.starT <= 0 && y.hitCooldown <= 0 && y.spinOut()) {
             y.hitCooldown = 1.3;   // sin re-golpe inmediato al acabar el giro
+            starHit = true;
             if (particles) particles.emit(y.pos.x, 0.7, y.pos.z, 10, 0xffd54d, { spread: 4, up: 3, life: 0.45, grav: 8 });
-            if (y.isPlayer) { audio.thud(); shakeT = 0.35; ui.toast('⭐ ¡Arrollado por una estrella!'); }
+            if (y.isPlayer) { audio.thud(); shakeT = 0.4; ui.toast('⭐ ¡Arrollado por una estrella!'); if (settings.vibe !== false) navigator.vibrate?.(80); }
             else audio.thud();
           }
         }
-        if ((a.isPlayer || b.isPlayer) && (a.hitCooldown <= 0 || b.hitCooldown <= 0)) {
+        if (!starHit && (a.isPlayer || b.isPlayer) && (a.hitCooldown <= 0 || b.hitCooldown <= 0)) {
           audio.thud();
           shakeT = 0.35;
           a.hitCooldown = 0.4; b.hitCooldown = 0.4;
