@@ -151,6 +151,11 @@ function bakeKartStatic(root, body) {
 // Hornea la plantilla GLB una sola vez: los clones heredan userData.baked
 // y las geometrías fusionadas compartidas (8 karts, un solo bake)
 export function bakeKartTemplate(root) {
+  // aserto una sola vez: los nodos animados deben existir (si el GLB los
+  // renombra, el bake los congelaría en silencio y no hay diagnóstico)
+  for (const n of ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'SteerFL', 'SteerFR', 'Head']) {
+    if (!root.getObjectByName(n)) console.warn('[kart] GLB sin el nodo animado', n);
+  }
   bakeKartStatic(root, root.getObjectByName('Body') || root);
 }
 
@@ -411,19 +416,15 @@ export class Kart {
     const head = find('Head');
     const flame = find('Flame');
     if (!wheels.length) return null;
-    // aserto: los nodos animados deben existir (si el GLB los renombra, el
-    // bake los congelaría en silencio)
-    for (const n of ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'SteerFL', 'SteerFR', 'Head']) {
-      if (!find(n)) console.warn('[kart] GLB sin el nodo animado', n);
-    }
 
     const { color, accent, lPlate } = this._skin;
     const paintGLB = paintMat(color);   // misma laca que el procedural
     const accMat = new THREE.MeshStandardMaterial({ color: accent ?? 0x2a3242, roughness: 0.3, metalness: 0.4, envMapIntensity: 1.0 });
     root.traverse((o) => {
       if (!o.isMesh || !o.material) return;
-      if (o.material.name === 'Paint') o.material = paintGLB;
-      else if (o.material.name === 'Accent') o.material = accMat;
+      // también con materiales en array (monomaterial hoy, robustez futura)
+      const swap = (m) => (m.name === 'Paint' ? paintGLB : m.name === 'Accent' ? accMat : m);
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
       o.castShadow = true;
     });
     // fusionar estáticas antes de reparentar escudo/faros/llama (dinámicos)

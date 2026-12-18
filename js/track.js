@@ -20,7 +20,9 @@ function mergeStatic(container) {
       // NO deben fundirse (perderían textura o orden de dibujo)
       const key = o.material.type + ':' + o.material.color.getHex() + ':' +
         (o.material.map ? o.material.map.uuid : '-') + ':' +
-        (o.material.transparent ? 1 : 0) + ':' + o.material.side;
+        (o.material.transparent ? 1 : 0) + ':' + o.material.side + ':' +
+        o.material.opacity + ':' + o.material.blending + ':' +
+        (o.material.depthWrite ? 1 : 0) + ':' + (o.material.toneMapped ? 1 : 0);
       if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
       buckets.get(key).geos.push(g);
     });
