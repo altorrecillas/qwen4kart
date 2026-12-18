@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks, Birds, Fireflies } from './fx.js';
+import { Particles, SkidMarks, Birds, Fireflies, BoostTrail } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -140,18 +140,22 @@ const GradeShader = {
 };
 let composer = null, bloomPass = null, gradePass = null;
 const BLOOM_BASE = 0.34;
-// Bloom según clima: la noche/atardecer lucen luces y bloom; la lluvia apaga
-let bloomBase = BLOOM_BASE;
-if ((W.night ?? 0) >= 0.6) bloomBase = 0.5;
-else if ((W.night ?? 0) >= 0.15) bloomBase = 0.42;
-else if (W.rain) bloomBase = 0.3;
+// Bloom según clima: la noche/atardecer lucen luces y bloom; la lluvia apaga.
+// Función pura: lista para clima dinámico si algún día se cambia en runtime
+function computeBloomBase(w) {
+  if ((w.night ?? 0) >= 0.6) return 0.5;
+  if ((w.night ?? 0) >= 0.15) return 0.42;
+  if (w.rain) return 0.3;
+  return BLOOM_BASE;
+}
+const bloomBase = computeBloomBase(W);
 if (Q.tier !== 'low') {
   try {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     if (Q.tier === 'high') {
       // Bloom solo en tier de referencia: los tier medio (Intel/iGPU) no pagan mips extra
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), BLOOM_BASE, 0.5, 0.85);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), bloomBase, 0.5, 0.85);
       composer.addPass(bloomPass);
     }
     gradePass = new ShaderPass(GradeShader);
@@ -195,6 +199,8 @@ const karts = ROSTER.map((r, i) => {
   scene.add(kart.parts.group);
   return kart;
 });
+// Estelas de boost: una cinta aditiva por kart (color del accent de cada piloto)
+const trails = karts.map((k) => new BoostTrail(scene, k._skin.accent ?? 0x7fd4ff));
 const driverMap = new Map();
 // Dificultad: skill de la IA, goma elástica asimétrica (catch-up/catch-down),
 // precisión de línea, agresividad de frenada y frecuencia de objetos
@@ -471,6 +477,7 @@ function startRace() {
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
   skids.reset();
   for (const k of karts) { k._wasDrift = false; k._skidAt = null; k._fxAcc = 0; }
+  for (const t of trails) t.reset();
   // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
   for (const k of karts) {
     k.ttOut = mode === 'tt' && k !== player;
@@ -829,6 +836,7 @@ function updateRace(dt) {
   }
   for (const kart of karts) kart._raceTime = raceTime;
   for (const kart of karts) kartFx(kart, dt);
+  for (let i = 0; i < trails.length; i++) trails[i].update(karts[i], dt);
   if (particles) particles.update(dt);
 
   // Fantasma: grabar la vuelta en curso y reproducir la mejor guardada
@@ -1244,6 +1252,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, get state() { return state; } };
 
 animate();

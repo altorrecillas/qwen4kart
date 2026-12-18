@@ -248,3 +248,69 @@ export class Fireflies {
     this.points.geometry.attributes.position.needsUpdate = true;
   }
 }
+
+// Estela de boost: cinta aditiva que sigue al kart mientras turbo.
+// Muestreo por distancia (~0.55 m/segmento) y desvanecido hacia la cola.
+export class BoostTrail {
+  constructor(scene, colorHex) {
+    this.SEG = 16;
+    this.hist = [];
+    const g = new THREE.BufferGeometry();
+    this.posArr = new Float32Array(this.SEG * 2 * 3);
+    this.colArr = new Float32Array(this.SEG * 2 * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(this.posArr, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.colArr, 3));
+    const idx = [];
+    for (let i = 0; i < this.SEG - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide, fog: false,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    // accent mezclado con blanco: legible sobre asfalto claro y de noche
+    this.c = new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.45);
+    scene.add(this.mesh);
+  }
+  reset() { this.hist.length = 0; this.mesh.visible = false; }
+  update(kart, dt) {
+    const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
+    const rx = kart.pos.x - fx * 1.55, rz = kart.pos.z - fz * 1.55;
+    if (kart.boostTimer > 0) {
+      // un punto por frame: la cinta mide ~8 m a 60 fps y 30 m/s
+      this.hist.unshift({ x: rx, z: rz });
+      if (this.hist.length > this.SEG) this.hist.pop();
+    } else if (this.hist.length > 2) {
+      this.hist.pop();   // se retira rápido al acabar el turbo
+    }
+    // teleporte/respawn: si salta decenas de metros, limpiar la cinta
+    const h0 = this.hist[0];
+    if (h0 && Math.hypot(rx - h0.x, rz - h0.z) > 30) { this.hist.length = 0; }
+    const n = this.hist.length;
+    if (n < 2) { this.mesh.visible = false; return; }
+    this.mesh.visible = true;
+    for (let i = 0; i < this.SEG; i++) {
+      const p = this.hist[Math.min(i, n - 1)];
+      const q = this.hist[Math.min(i + 1, n - 1)];
+      let tx = p.x - q.x, tz = p.z - q.z;
+      const L = Math.hypot(tx, tz) || 1;
+      tx /= L; tz /= L;
+      const sx = -tz, sz = tx;   // perpendicular a la marcha
+      const w = 0.46 * (1 - i / this.SEG) + 0.06;
+      const f = Math.pow(1 - i / this.SEG, 1.6);
+      const o = i * 6;
+      this.posArr[o] = p.x + sx * w; this.posArr[o + 1] = 0.5; this.posArr[o + 2] = p.z + sz * w;
+      this.posArr[o + 3] = p.x - sx * w; this.posArr[o + 4] = 0.5; this.posArr[o + 5] = p.z - sz * w;
+      const r = this.c.r * f, g2 = this.c.g * f, b = this.c.b * f;
+      this.colArr[o] = r; this.colArr[o + 1] = g2; this.colArr[o + 2] = b;
+      this.colArr[o + 3] = r; this.colArr[o + 4] = g2; this.colArr[o + 5] = b;
+    }
+    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+}
