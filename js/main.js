@@ -18,6 +18,7 @@ import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
+import { createMenuFX } from './menufx.js';
 import { createChevrons } from './flechas.js';
 import { WEATHER, createRain } from './weather.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
@@ -698,6 +699,7 @@ function placeGrid() {
 }
 
 function startRace() {
+  menuFX.setVisible(false);
   playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
   player = karts[playerIdx];
   karts.forEach((k, i) => { k.isPlayer = i === playerIdx; });
@@ -794,6 +796,7 @@ function toMenu() {
   state = 'menu';
   paused = false;
   ui.toMenu();
+  menuFX.setVisible(true);
   setPane(0);           // el asistente vuelve a la primera pantalla
   buildTrackCards();   // refresca badges de medalla conseguidos
   // Si veníamos de una contrarreloj, la parrilla debe volver a verse en la órbita
@@ -944,6 +947,28 @@ function setPane(i) {
 btnPrev.addEventListener('click', () => setPane(paneIdx - 1));
 btnNext.addEventListener('click', () => setPane(paneIdx + 1));
 setPane(0);
+
+// Destellos del menú (capa 2D sobre la tarjeta; se apaga en carrera)
+const menuFX = createMenuFX(document.getElementById('menu-fx'));
+
+// Fullscreen automático al entrar en horizontal (primera pantalla del juego):
+// el API exige gesto en móvil → si el intento inicial falla, el primer toque
+// o tecla lo completa; orientationchange reintenta (retrato→apaisado en vivo)
+const fsOnce = () => {
+  window.removeEventListener('pointerdown', fsOnce);
+  window.removeEventListener('keydown', fsOnce);
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { });
+};
+const tryAutoFS = () => {
+  if (document.fullscreenElement) return;
+  if (!matchMedia('(orientation: landscape) and (pointer: coarse)').matches) return;
+  document.documentElement.requestFullscreen?.().catch(() => {
+    window.addEventListener('pointerdown', fsOnce);
+    window.addEventListener('keydown', fsOnce);
+  });
+};
+tryAutoFS();
+window.addEventListener('orientationchange', tryAutoFS, { passive: true });
 
 // ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
 const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
