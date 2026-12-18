@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks, Birds, Fireflies, BoostTrail } from './fx.js';
+import { Particles, SkidMarks, Birds, Fireflies, BoostTrail, Fireworks } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -191,6 +191,8 @@ scene.add(boltLight, boltLight.target);
 let boltT = 2.5 + Math.random() * 4, bolt = 0;
 // Luciérnagas en circuitos nocturnos
 const fireflies = (W.night ?? 0) >= 0.6 ? new Fireflies(scene, 40) : null;
+// Fuegos artificiales: mismos gates que las luciérnagas (noche)
+const fireworks = fireflies ? new Fireworks(scene) : null;
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
@@ -396,6 +398,7 @@ let state = 'menu';      // menu | count | race | results
 let paused = false;
 let raceTime = 0;
 let leaderT = 0;         // throttling del tablón LED
+let fwT = 0;             // throttling de fuegos artificiales de resultados
 let countdown = 0;
 let lastCountText = '';
 let finishDelay = -1;
@@ -515,6 +518,8 @@ function startRace() {
   for (const box of itemBoxes) { box.taken = false; box.respawnAt = 0; box.grp.visible = mode !== 'tt'; box.popAt = -10; }
   placeGrid();
   raceTime = 0;
+  leaderT = 0;
+  track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
   lastCountText = '';
   finishDelay = -1;
@@ -1249,6 +1254,21 @@ function animate() {
     if (hiddenCountdown) { ui.countdown(null); hiddenCountdown = false; }
   }
 
+  // Fuegos artificiales en los resultados de circuito nocturno
+  if (state === 'results' && fireworks) {
+    fwT -= dt;
+    if (fwT <= 0) {
+      fwT = 1.1 + Math.random() * 0.9;
+      const a = Math.random() * Math.PI * 2;
+      const fx2 = player.pos.x + Math.cos(a) * (6 + Math.random() * 14);
+      const fz2 = player.pos.z + Math.sin(a) * (6 + Math.random() * 14);
+      const fy = 22 + Math.random() * 14;
+      const FW = [0xffd23e, 0xe86aa6, 0x7fd4ff, 0x9dffb0, 0xff8a5c];
+      fireworks.burst(fx2, fy, fz2, FW[(Math.random() * FW.length) | 0]);
+    }
+  }
+  if (fireworks) fireworks.update(dt);
+
   updateCamera(dt);
   // El bloom respira con el turbo: golpe de luz al acelerar
   if (bloomPass) {
@@ -1272,6 +1292,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, get state() { return state; } };
 
 animate();

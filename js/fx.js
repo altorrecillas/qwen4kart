@@ -48,6 +48,8 @@ export class Particles {
       this.col[i3 + 1] = this._c.g * b;
       this.col[i3 + 2] = this._c.b * b;
     }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.geometry.attributes.color.needsUpdate = true;
   }
 
   update(dt) {
@@ -316,5 +318,78 @@ export class BoostTrail {
     }
     this.mesh.geometry.attributes.position.needsUpdate = true;
     this.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+}
+
+// Fuegos artificiales de resultados (circuito nocturno): pool propio con
+// puntos aditivos grandes y desvanecido por partícula (base × vida).
+export class Fireworks {
+  constructor(scene, max = 260) {
+    this.max = max;
+    this.pos = new Float32Array(max * 3);
+    this.col = new Float32Array(max * 3);
+    this.base = new Float32Array(max * 3);
+    this.vel = new Float32Array(max * 3);
+    this.life = new Float32Array(max);
+    this.maxLife = new Float32Array(max);
+    this.cursor = 0;
+    for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -999;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.points = new THREE.Points(geo, new THREE.PointsMaterial({
+      size: 1.5, vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      sizeAttenuation: true, fog: false,
+    }));
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+    this._c = new THREE.Color();
+  }
+  burst(x, y, z, colorHex, n = 40) {
+    this._c.setHex(colorHex);
+    for (let k = 0; k < n; k++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % this.max;
+      const i3 = i * 3;
+      this.pos[i3] = x; this.pos[i3 + 1] = y; this.pos[i3 + 2] = z;
+      // velocidad esférica (estallido) con sesgo hacia arriba
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(2 * Math.random() - 1);
+      const sp = 4.5 + Math.random() * 4.5;
+      this.vel[i3] = Math.sin(ph) * Math.cos(th) * sp;
+      this.vel[i3 + 1] = Math.cos(ph) * sp * 0.8 + 1.5;
+      this.vel[i3 + 2] = Math.sin(ph) * Math.sin(th) * sp;
+      const l = 1.3 + Math.random() * 0.7;
+      this.life[i] = l; this.maxLife[i] = l;
+      // ligera variación de tinte por partícula
+      const v = 0.85 + Math.random() * 0.3;
+      this.base[i3] = this._c.r * v;
+      this.base[i3 + 1] = this._c.g * v;
+      this.base[i3 + 2] = this._c.b * v;
+      // color inicial inmediato (visible aunque update no corra este frame)
+      this.col[i3] = this.base[i3];
+      this.col[i3 + 1] = this.base[i3 + 1];
+      this.col[i3 + 2] = this.base[i3 + 2];
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.geometry.attributes.color.needsUpdate = true;
+  }
+  update(dt) {
+    const P = this.pos, V = this.vel, L = this.life, M = this.maxLife, B = this.base, C = this.col;
+    for (let i = 0; i < this.max; i++) {
+      if (L[i] <= 0) continue;
+      L[i] -= dt;
+      const i3 = i * 3;
+      if (L[i] <= 0) { P[i3 + 1] = -999; C[i3] = C[i3 + 1] = C[i3 + 2] = 0; continue; }
+      V[i3 + 1] -= 3.2 * dt;
+      P[i3] += V[i3] * dt;
+      P[i3 + 1] += V[i3 + 1] * dt;
+      P[i3 + 2] += V[i3 + 2] * dt;
+      const f = Math.pow(L[i] / M[i], 1.3);
+      C[i3] = B[i3] * f; C[i3 + 1] = B[i3 + 1] * f; C[i3 + 2] = B[i3 + 2] * f;
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.geometry.attributes.color.needsUpdate = true;
   }
 }

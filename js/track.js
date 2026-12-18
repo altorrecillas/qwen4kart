@@ -741,6 +741,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     lc.width = 512; lc.height = 256;
     const lt = new THREE.CanvasTexture(lc);
     lt.colorSpace = THREE.SRGBColorSpace;
+    lt.anisotropy = 4;   // legibilidad en ángulos rasantes
     const led = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3),
       new THREE.MeshBasicMaterial({ map: lt, side: THREE.DoubleSide }));
     led.position.set(bx, 3.4, bz);
@@ -758,7 +759,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       for (let y = 0; y < 256; y += 8) g2.fillRect(0, y, 512, 2);
       g2.font = 'bold 27px system-ui, sans-serif';
       g2.textBaseline = 'middle';
-      entries.slice(0, 8).forEach((e, idx) => {
+      (entries ?? []).slice(0, 8).forEach((e, idx) => {
         const y = 24 + idx * 29;
         g2.fillStyle = '#39d98a';
         g2.fillText('P' + (idx + 1), 20, y);
