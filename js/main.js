@@ -331,6 +331,14 @@ function kartFx(kart, dt) {
   const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
   const rx = Math.cos(kart.heading), rz = -Math.sin(kart.heading);
   if (kart.drifting && Math.abs(kart.speed) > 4) {
+    // ráfaga de humo al INICIAR el derrape (chirridera de neumático)
+    if (!kart._wasDrift && particles) {
+      for (const side of [-0.8, 0.8]) {
+        particles.emit(kart.pos.x - fx * 1.05 + rx * side, 0.25, kart.pos.z - fz * 1.05 + rz * side,
+          5, 0xe8e4dc, { spread: 2.4, up: 2.0, life: 1.0, grav: 1.6 });
+      }
+    }
+    kart._wasDrift = true;
     if (particles) {
       const x = kart.pos.x - fx * 1.05 + rx * 0.8;
       const z = kart.pos.z - fz * 1.05 + rz * 0.8;
@@ -349,6 +357,7 @@ function kartFx(kart, dt) {
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
     }
   }
+  if (!kart.drifting) kart._wasDrift = false;
 }
 
 // ---------- Audio / input ----------
