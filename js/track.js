@@ -569,16 +569,21 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const off = HALF + 0.35, wid = 0.55;
       const posArr = [], idx = [];
       let vi = 0;
-      const step = 2;
+      const step = quality === 'low' ? 4 : 2;   // low: cinta más barata (N=800 par en todos los tracks)
       for (let i = 0; i < N; i += step) {
         const j = (i + step) % N;
         const p = pts[i], n = nrm[i], q = pts[j], m = nrm[j];
         for (const s of [1, -1]) {
+          // edgeOff: en tramos estrechos el asfalto se encoge hacia el centro
+          // de curvatura; la cinta debe seguir el bordillo, no flotar sobre
+          // el césped (revisor v1.45)
+          const o1 = edgeOff(i, s, off), o2 = edgeOff(i, s, off + wid);
+          const o3 = edgeOff(j, s, off + wid), o4 = edgeOff(j, s, off);
           posArr.push(
-            p.x + n.x * off * s, 0.055, p.z + n.z * off * s,
-            p.x + n.x * (off + wid) * s, 0.055, p.z + n.z * (off + wid) * s,
-            q.x + m.x * (off + wid) * s, 0.055, q.z + m.z * (off + wid) * s,
-            q.x + m.x * off * s, 0.055, q.z + m.z * off * s
+            p.x + n.x * o1 * s, 0.055, p.z + n.z * o1 * s,
+            p.x + n.x * o2 * s, 0.055, p.z + n.z * o2 * s,
+            q.x + m.x * o3 * s, 0.055, q.z + m.z * o3 * s,
+            q.x + m.x * o4 * s, 0.055, q.z + m.z * o4 * s
           );
           idx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
           vi += 4;
@@ -1193,6 +1198,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   function updateDecor(t) {
+    // pulso del neón: congelado en pausa (elapsed no avanza) — aceptable,
+    // la escena está estática en pausa (revisor v1.45)
     if (neonMat) neonMat.opacity = 0.32 + 0.14 * Math.sin(t * 2.2);
     for (const s of swayers) {
       s.obj.rotation.z = Math.sin(t * 0.9 + s.phase) * 0.035;

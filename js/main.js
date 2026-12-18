@@ -707,7 +707,7 @@ function startRace() {
     speedFX.vigOn = false;
     speedFX.vig.classList.remove('on');
   }
-  revT = 0;   // timing determinista del primer rev de la siguiente cuenta atrás
+  revT = 0.1;   // timing determinista del primer rev (sin humo en el frame 1)
   track.leaderboard.draw(standings().map((k) => ({ name: k.name, color: k.colorCss })));
   countdown = 3.9;
   lastCountText = '';

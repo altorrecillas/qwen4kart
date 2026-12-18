@@ -270,10 +270,15 @@ export function buildKartMesh(color, accent = null, lPlate = false) {
 
   const flame = new THREE.Mesh(
     new THREE.ConeGeometry(0.24, 0.9, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffa63d, transparent: true, opacity: 0.9 })
+    // chorro aditivo: púa hacia atrás (−z), titila en update (opacidad+escala)
+    new THREE.MeshBasicMaterial({
+      color: 0xffa63d, transparent: true, opacity: 0.9,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    })
   );
-  flame.rotation.x = Math.PI / 2;
-  flame.position.set(0, 0.6, -1.75);
+  flame.name = 'Flame';
+  flame.rotation.x = -Math.PI / 2;
+  flame.position.set(0, 0.78, -1.8);
   flame.visible = false;
   body.add(flame);
 
@@ -611,6 +616,7 @@ export class Kart {
     if (p.flame.visible) {
       const k = 0.8 + Math.random() * 0.5;
       p.flame.scale.set(k, k, k);
+      if (p.flame.material) p.flame.material.opacity = 0.55 + Math.random() * 0.45;
     }
     // Pilotos traseros: encendidos al frenar o derrapar, pulso suave en derrape
     const tailOn = inp.throttle < -0.1 || this.drifting;
