@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createTrack } from './track.js';
 import { createSky } from './sky.js';
 import { ROSTER, TRACKS } from './tracks-data.js';
-import { Kart, setPaintClearcoat, disposeProceduralKart } from './kart.js';
+import { Kart, setPaintClearcoat, disposeProceduralKart, bakeKartTemplate } from './kart.js';
 import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
@@ -695,6 +695,8 @@ gltf.load('./assets/models/arch.glb', (g) => track.useArch(g.scene), undefined, 
 gltf.load('./assets/models/stand.glb', (g) => track.useStand(g.scene), undefined, () => { });
 // Karts de Blender: sustituyen la malla procedural cuando cargan
 gltf.load('./assets/models/kart.glb', (g) => {
+  // un solo bake en la plantilla: los 8 clones comparten geometrías fusionadas
+  bakeKartTemplate(g.scene);
   for (const k of karts) {
     const old = k.parts.group;
     const root = k.useModel(g.scene);

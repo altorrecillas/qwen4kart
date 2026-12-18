@@ -112,6 +112,8 @@ function paintMat(color) {
 // material (~69 → ~10 draw calls por kart). Excluye nodos animados:
 // ruedas (giro), dirección (steer), cabeza (balanceo) y llama (boost).
 function bakeKartStatic(root, body) {
+  if (root.userData.baked) return;   // plantilla ya horneada: los clones heredan
+  root.userData.baked = true;
   root.updateMatrixWorld(true);
   body.updateMatrixWorld(true);
   // horneado en espacio de `body`: robusto aunque Body traiga transform
@@ -144,6 +146,12 @@ function bakeKartStatic(root, body) {
     m.castShadow = true;
     body.add(m);
   }
+}
+
+// Hornea la plantilla GLB una sola vez: los clones heredan userData.baked
+// y las geometrías fusionadas compartidas (8 karts, un solo bake)
+export function bakeKartTemplate(root) {
+  bakeKartStatic(root, root.getObjectByName('Body') || root);
 }
 
 // Libera los recursos del kart procedural descartado al migrar a GLB.
