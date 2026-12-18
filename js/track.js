@@ -342,6 +342,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   // ---- Charcos de lluvia (solo con pista mojada): discos casi espejo que
   // reflejan el environment PMREM del domo ----
   const puddles = new THREE.Group();
+  const puddleSpots = [];   // centros para el salpicazón al pasar por ellos
   {
     const geos = [];
     for (let i = 0; i < 16; i++) {
@@ -356,6 +357,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       g.rotateY(Math.atan2(-t.z, t.x));
       g.translate(p.x + n.x * off, 0.028, p.z + n.z * off);
       geos.push(g);
+      puddleSpots.push({ x: p.x + n.x * off, z: p.z + n.z * off, rx: rr * 1.6, rz: rr, tx: t.x, tz: t.z });
     }
     const merged = mergeGeometries(geos, false);
     if (merged) {
@@ -1217,6 +1219,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
     get wet() { return wet; },
+    puddleSpots,
     leaderboard: { draw: (entries) => leaderDraw && leaderDraw(entries) },
     setCrowdExcite(v) { crowdEx = THREE.MathUtils.clamp(v, 0, 1); },
     // Asfalto mojado (lluvia): material especular con reflejos + cesped apagado

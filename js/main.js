@@ -199,7 +199,7 @@ const ripples = rainFX ? new Ripples(scene) : null;
 // del jugador (los conos aditivos de los karts solo son visuales)
 let headlight = null;
 if ((W.night ?? 0) >= 0.6) {
-  headlight = new THREE.SpotLight(0xffe9c0, 2.6, 36, 0.46, 0.55, 0);
+  headlight = new THREE.SpotLight(0xffe9c0, 20, 42, 0.46, 0.55, 0.9);
   scene.add(headlight, headlight.target);
 }
 
@@ -866,6 +866,26 @@ function updateRace(dt) {
     if (karts[i].ttOut) continue;   // contrarreloj: estelas ocultas
     trails[i].update(karts[i], dt);
   }
+  // Pasar por charcos (pista mojada): ondas grandes + salpicadura de agua
+  if (track.wet) {
+    for (const k of karts) {
+      k._pudCd = (k._pudCd || 0) - dt;
+      if (k._pudCd > 0 || k.speed < 6) continue;
+      for (const s of track.puddleSpots) {
+        const dx = k.pos.x - s.x, dz = k.pos.z - s.z;
+        const al = dx * s.tx + dz * s.tz;          // eje a lo largo de la pista
+        const pe = dx * s.tz - dz * s.tx;          // perpendicular
+        if ((al * al) / (s.rx * s.rx) + (pe * pe) / (s.rz * s.rz) < 1) {
+          k._pudCd = 0.45;
+          for (let w = 0; w < 3; w++) {
+            if (ripples) ripples.spawn(k.pos.x + (Math.random() - 0.5) * 2.4, k.pos.z + (Math.random() - 0.5) * 2.4, 1.15);
+          }
+          if (particles) particles.emit(k.pos.x, 0.2, k.pos.z, 7, 0xb8cfe0, { spread: 2.6, up: 3.4, life: 0.55, grav: 9 });
+          break;
+        }
+      }
+    }
+  }
   // Tablón LED: clasificación en vivo ~1 vez/segundo
   leaderT += dt;
   if (leaderT > 1) {
@@ -1242,19 +1262,22 @@ function animate() {
     }
     // Gotas que impactan en el asfalto: anillos de onda alrededor del jugador
     // (radio corto: HALF=8, para que caigan en pista) y de vez en cuando tras
-    // los karts rápidos. Solo fuera del menú (cámara lejano, invisible).
-    if (ripples && state !== 'menu') {
-      rippleT -= dt;
-      if (rippleT <= 0) {
-        rippleT = 0.07;
-        for (let i = 0; i < 2; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const r = 3 + Math.random() * 8;
-          ripples.spawn(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r);
-        }
-        for (const k of karts) {
-          if (!k.offTrack && k.speed > 10 && Math.random() < 0.25) {
-            ripples.spawn(k.pos.x + (Math.random() - 0.5) * 3, k.pos.z + (Math.random() - 0.5) * 3, 0.7);
+    // los karts rápidos. El spawn solo fuera del menú; el update SIEMPRE
+    // (si no, las ondas activas se congelan a medias al volver al menú).
+    if (ripples) {
+      if (state !== 'menu') {
+        rippleT -= dt;
+        if (rippleT <= 0) {
+          rippleT = 0.07;
+          for (let i = 0; i < 2; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 3 + Math.random() * 3.5;
+            ripples.spawn(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r);
+          }
+          for (const k of karts) {
+            if (!k.offTrack && k.speed > 10 && Math.random() < 0.25) {
+              ripples.spawn(k.pos.x + (Math.random() - 0.5) * 3, k.pos.z + (Math.random() - 0.5) * 3, 0.7);
+            }
           }
         }
       }
@@ -1264,7 +1287,8 @@ function animate() {
   sky.update(camera.position, dt);
   if (headlight) {
     const hfx = Math.sin(player.heading), hfz = Math.cos(player.heading);
-    headlight.position.set(player.pos.x, 1.15, player.pos.z);
+    // elevado y 0.6 m delante: evita el hotspot plano sobre el propio kart
+    headlight.position.set(player.pos.x + hfx * 0.6, 1.35, player.pos.z + hfz * 0.6);
     headlight.target.position.set(player.pos.x + hfx * 15, 0.1, player.pos.z + hfz * 15);
   }
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
