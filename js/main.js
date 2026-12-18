@@ -235,32 +235,42 @@ let speedFX = null;
   };
   size();
   addEventListener('resize', size);
-  speedFX = { cv, g, dirty: false };
+  // Rayos persistentes (semilla fija): sin parpadeo ruido por frame (revisor v1.40)
+  speedFX = {
+    cv, g, dirty: false, t: 0,
+    rays: Array.from({ length: 26 }, () => ({
+      a: Math.random() * Math.PI * 2, ph: Math.random() * 6.28, sp: 2 + Math.random() * 3,
+      r: 0.42 + Math.random() * 0.08, len: 0.14 + Math.random() * 0.26,
+      al: 0.14 + Math.random() * 0.22, w: 1.2 + Math.random() * 1.6,
+    })),
+  };
 }
 
 // T = intensidad (0 oculto): turbo → 1; velocidad alta → rampa 24..33 m/s
 function updateSpeedFX(dt, active) {
   if (!speedFX) return;
   const { cv, g } = speedFX;
-  const t = !active ? 0 : (player.boostTimer > 0 ? 1
+  const target = !active ? 0 : (player.boostTimer > 0 ? 1
     : Math.max(0, Math.min(1, (player.speed - 24) / 9)));
+  speedFX.t += (target - speedFX.t) * Math.min(1, 8 * dt);   // fundido suave
+  const t = speedFX.t;
   if (t <= 0.04) {
     if (speedFX.dirty) { g.clearRect(0, 0, innerWidth, innerHeight); speedFX.dirty = false; }
+    speedFX.t = 0;
     return;
   }
   g.clearRect(0, 0, innerWidth, innerHeight);
-  const w = innerWidth, h = innerHeight;
-  const cx = w / 2, cy = h / 2;
-  const base = Math.min(w, h);
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const base = Math.min(innerWidth, innerHeight);
   g.lineCap = 'round';
-  const n = 26;
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r0 = base * (0.30 + Math.random() * 0.10);
-    const len = base * (0.14 + Math.random() * 0.30) * t;
-    g.strokeStyle = 'rgba(245,248,255,' + (0.12 + Math.random() * 0.24) * t + ')';
-    g.lineWidth = 1.2 + Math.random() * 2;
-    const ca = Math.cos(a), sa = Math.sin(a);
+  for (const s of speedFX.rays) {
+    // r0 ≥ 0.42·min(w,h): nunca sobre el kart central (revisor v1.40)
+    const r0 = base * s.r;
+    const len = base * s.len * (0.5 + 0.5 * t);
+    const tw = 0.55 + 0.45 * Math.sin(s.ph + elapsed * s.sp);  // titilar continuo
+    g.strokeStyle = 'rgba(245,248,255,' + (s.al * tw * t) + ')';
+    g.lineWidth = s.w;
+    const ca = Math.cos(s.a), sa = Math.sin(s.a);
     g.beginPath();
     g.moveTo(cx + ca * r0, cy + sa * r0);
     g.lineTo(cx + ca * (r0 + len), cy + sa * (r0 + len));
@@ -358,8 +368,10 @@ driverMap.get(player).skill = ROSTER[playerIdx].skill;
 const playerHalo = new THREE.Mesh(
   new THREE.RingGeometry(1.35, 1.72, 32),
   new THREE.MeshBasicMaterial({
-    color: new THREE.Color(player.colorCss), transparent: true, opacity: 0.55,
-    depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    // mezclado con blanco: pilotos oscuros (Ivan #7a5230) apenas se leían
+    color: new THREE.Color(player.colorCss).lerp(new THREE.Color(0xffffff), 0.35),
+    transparent: true, opacity: 0.55,
+    depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
   })
 );
 playerHalo.rotation.x = -Math.PI / 2;
@@ -1398,8 +1410,10 @@ function animate() {
   }
 
   elapsed += dt;
-  playerHalo.position.set(player.pos.x, 0.06, player.pos.z);
-  playerHalo.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.06);
+  if (state === 'race' || state === 'count') {
+    playerHalo.position.set(player.pos.x, 0.06, player.pos.z);
+    playerHalo.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.06);
+  }
   track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
   updateConfetti(dt);

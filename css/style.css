@@ -207,6 +207,11 @@ button:active { transform: scale(.95); }
   background: rgba(10, 14, 26, .72); padding: 6px 14px; border-radius: 10px;
   font-weight: 800; font-size: 14px; white-space: nowrap;
 }
+/* Ventana estrecha vertical: 54px pisa clasificación/caja de objeto →
+   abajo de la columna de clasificación (revisor v1.40) */
+@media (max-width: 480px) {
+  #toast { top: 256px; max-width: 92vw; white-space: normal; text-align: center; }
+}
 
 /* ---------- Menú / paneles ---------- */
 #menu {
