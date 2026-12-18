@@ -1175,7 +1175,7 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
 });
 // Clima: el elegido se aplica en la carga del módulo (arriba); cambiarlo recarga
 const weatherEl = document.getElementById('set-weather');
-weatherEl.value = settings.weather ?? 'auto';
+weatherEl.value = WEATHER[settings.weather] ? settings.weather : 'auto';
 weatherEl.addEventListener('change', (e) => { settings.weather = e.target.value; saveSettings(); location.reload(); });
 // Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
 const volEl = document.getElementById('set-vol');
