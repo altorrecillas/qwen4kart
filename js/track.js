@@ -321,6 +321,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.copy(roadTex.repeat);
+    t.anisotropy = 8;   // igual que el albedo: sin shimmer a ángulos rasantes
     return t;
   })();
   // Seco: estándar con rugosidad alta modulada (sombreado real, no Lambert plano)
@@ -330,7 +331,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   });
   // Mojado: estandar con roughness baja → reflejos del cielo (PMREM) en el asfalto
   const roadWetMat = new THREE.MeshStandardMaterial({
-    map: roadTex, roughnessMap: roadRoughTex, roughness: 0.34, metalness: 0.06,
+    map: roadTex, roughnessMap: roadRoughTex, roughness: 0.28, metalness: 0.06,
     envMapIntensity: 1.5,
     color: 0x868d97,
   });
