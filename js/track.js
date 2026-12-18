@@ -886,6 +886,37 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
   group.add(bushes);
 
+  // Alfombras de flores junto a la pista (instanciadas, un draw call)
+  {
+    const n = quality === 'low' ? 60 : 140;
+    const flGeo = new THREE.IcosahedronGeometry(0.09, 0);
+    flGeo.translate(0, 0.16, 0);
+    const flowers = new THREE.InstancedMesh(flGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+    const PAL = [0xffffff, 0xffd23e, 0xe86aa6, 0x9db8ff];
+    let put = 0, gd = 0;
+    while (put < n && gd++ < n * 30) {
+      const i = (Math.random() * N) | 0;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const off = HALF + 2.6 + Math.random() * 5;
+      const x = pts[i].x + nrm[i].x * side * off;
+      const z = pts[i].z + nrm[i].z * side * off;
+      if (!clearOfTrack(x, z, 1.5)) continue;
+      d.position.set(x, 0, z);
+      d.scale.setScalar(0.8 + Math.random() * 0.7);
+      d.updateMatrix();
+      flowers.setMatrixAt(put, d.matrix);
+      col.setHex(PAL[(Math.random() * PAL.length) | 0]);
+      flowers.setColorAt(put, col);
+      put++;
+    }
+    flowers.count = put;
+    flowers.instanceMatrix.needsUpdate = true;
+    if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
+    group.add(flowers);
+  }
+
   // ---- Matas de césped pegadas a la pista (una sola llamada de dibujo) ----
   {
     const n = quality === 'low' ? 260 : 720;

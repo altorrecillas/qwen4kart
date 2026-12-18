@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks, Birds } from './fx.js';
+import { Particles, SkidMarks, Birds, Fireflies } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -180,6 +180,8 @@ const storm = !!W.storm;
 const boltLight = new THREE.DirectionalLight(0xdfe9ff, 0);
 scene.add(boltLight, boltLight.target);
 let boltT = 2.5 + Math.random() * 4, bolt = 0;
+// Luciérnagas en circuitos nocturnos
+const fireflies = (W.night ?? 0) >= 0.6 ? new Fireflies(scene, 40) : null;
 
 const karts = ROSTER.map((r, i) => {
   const kart = new Kart(r.body, i === 0, r.accent, r.lPlate, r.name, r.stats);
@@ -1153,6 +1155,7 @@ function animate() {
   if (particles) particles.update(dt);
   skids.update(dt);
   if (birds) birds.update(dt);
+  if (fireflies) fireflies.update(dt);
   if (storm) {
     // relámpago: cuenta atrás → doble pulso de luz y se apaga
     boltT -= dt;

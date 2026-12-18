@@ -202,3 +202,49 @@ export class Birds {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+// Luciérnagas nocturnas: puntos aditivos que flotan y parpadean sobre la
+// hierba (solo circuitos de noche). 40 puntos, coste trivial.
+export class Fireflies {
+  constructor(scene, n = 40) {
+    const pos = new Float32Array(n * 3);
+    this.n = n;
+    this.base = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 30 + Math.random() * 160;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const y = 0.6 + Math.random() * 2.2;
+      pos.set([x, y, z], i * 3);
+      this.base.push({ x, y, z, ph: Math.random() * 6.28, w: 0.5 + Math.random() });
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.mat = new THREE.PointsMaterial({
+      color: 0xffe08a, size: 0.5, sizeAttenuation: true, transparent: true,
+      opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    this.points = new THREE.Points(g, this.mat);
+    this.points.frustumCulled = false;
+    this.t = 0;
+    scene.add(this.points);
+  }
+  update(dt) {
+    this.t += dt;
+    const arr = this.points.geometry.attributes.position.array;
+    let vis = 0;
+    for (let i = 0; i < this.n; i++) {
+      const b = this.base[i];
+      // deriva lenta + parpadeo (el parpadeo se hace moviendo el punto lejos
+      // cuando "apaga": truco barato sin shader)
+      const tw = Math.sin(this.t * b.w * 2.2 + b.ph);
+      arr[i * 3] = b.x + Math.sin(this.t * 0.35 + b.ph) * 1.6;
+      arr[i * 3 + 1] = b.y + Math.sin(this.t * 0.8 + b.ph * 2) * 0.5;
+      arr[i * 3 + 2] = b.z + Math.cos(this.t * 0.3 + b.ph) * 1.6;
+      if (tw < -0.55) arr[i * 3 + 1] = -50;   // apagada: bajo el suelo
+      else vis++;
+    }
+    this.mat.opacity = 0.55 + 0.4 * Math.min(1, vis / this.n + 0.4);
+    this.points.geometry.attributes.position.needsUpdate = true;
+  }
+}
