@@ -940,7 +940,7 @@ input.driftMode = settings.driftMode;
 // Reutilizable: toMenu() las repinta para refrescar los badges de medalla
 const buildTrackCards = () => ui.buildTracks(TRACKS, TRACK_INDEX, (i) => { settings.track = i; saveSettings(); location.search = '?track=' + i; });
 buildTrackCards();
-ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); applyPaint(i); });
+ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); applyPaint(i); setPane(paneIdx + 1); });
 
 // ---------- Asistente del menú: una pantalla cada vez (piloto → pintura → circuito → carrera) ----------
 const PANES = [...document.querySelectorAll('#menu .mpane')];
@@ -955,10 +955,17 @@ function setPane(i) {
   [...dotsBox.children].forEach((d, j) => d.classList.toggle('on', j === paneIdx));
   btnPrev.disabled = paneIdx === 0;
   btnNext.classList.toggle('hidden', paneIdx === PANES.length - 1);
+  // el elegir circuito recarga la página: conservar el paso del asistente
+  try { sessionStorage.setItem('karts-pane', paneIdx); } catch { }
 }
 btnPrev.addEventListener('click', () => setPane(paneIdx - 1));
 btnNext.addEventListener('click', () => setPane(paneIdx + 1));
-setPane(0);
+// restaurar el paso tras la recarga del selector de circuito
+{
+  let sp = 0;
+  try { sp = Number(sessionStorage.getItem('karts-pane')) || 0; } catch { }
+  setPane(sp);
+}
 
 // Destellos del menú (capa 2D sobre la tarjeta; se apaga en carrera)
 const menuFX = createMenuFX(document.getElementById('menu-fx'));
@@ -989,7 +996,7 @@ const applyPaint = (idx = settings.driver ?? playerIdx ?? 0) => {
   karts[idx]?.parts.paintMat?.color.setHex(PAINTS[settings.paint] ?? PAINTS[0]);
 };
 ui.buildPaint(PAINTS, settings.paint, (i) => {
-  settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint();
+  settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint(); setPane(paneIdx + 1);
 });
 applyPaint();
 const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
