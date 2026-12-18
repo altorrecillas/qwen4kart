@@ -1021,6 +1021,9 @@ for (const kart of karts) {
       armFinish(2.0); audio.fanfare(); spawnConfetti();
       // Victoria en 1ª: triple flor de partículas sobre la meta (todos los tiers)
       if (standings()[0] === kart) victoryBursts();
+      // Foto de meta: un rival cruzó la línea a menos de 0.3 s de tú
+      if (karts.some((k) => k !== kart && k.finished && Math.abs(k.finishTime - kart.finishTime) < 0.3))
+        ui.toast('📸 ¡Foto de meta!');
     }
   };
 }
