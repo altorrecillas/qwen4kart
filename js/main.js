@@ -1111,8 +1111,12 @@ const btnNext = document.getElementById('btn-next');
 PANES.forEach(() => dotsBox.appendChild(document.createElement('i')));
 let paneIdx = 0;
 function setPane(i) {
+  const back = i < paneIdx;
   paneIdx = THREE.MathUtils.clamp(i, 0, PANES.length - 1);
-  PANES.forEach((p, j) => p.classList.toggle('active', j === paneIdx));
+  PANES.forEach((p, j) => {
+    p.classList.toggle('active', j === paneIdx);
+    p.classList.toggle('back', j === paneIdx && back);
+  });
   [...dotsBox.children].forEach((d, j) => d.classList.toggle('on', j === paneIdx));
   btnPrev.disabled = paneIdx === 0;
   // la primera pantalla no tiene hacia dónde volver: el botón se oculta
@@ -1261,6 +1265,15 @@ vibeEl.addEventListener('change', (e) => { settings.vibe = e.target.checked; sav
 fovEl.addEventListener('input', (e) => { settings.fov = +e.target.value; saveSettings(); });
 sensEl.addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); input.steerRate = settings.sens; });
 input.steerRate = settings.sens ?? 11;
+// Sliders con relleno dorado progresivo (visual; los listeners de settings quedan arriba)
+const rangeFill = (el) => {
+  const p = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.background = `linear-gradient(90deg, #ffd54d ${p}%, rgba(255,255,255,.14) ${p}%)`;
+};
+[volEl, musicEl, fovEl, sensEl].forEach((el) => {
+  rangeFill(el);
+  el.addEventListener('input', () => rangeFill(el));
+});
 
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { });

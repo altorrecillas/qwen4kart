@@ -538,8 +538,10 @@ export class Kart {
       this.speed -= this.speed * (this.offTrack ? 0.9 : 0.25) * dt;
       this.speed = THREE.MathUtils.clamp(this.speed, -8, maxS);
 
-      // Derrape y carga de mini-turbo
-      const wantDrift = inp.drift && Math.abs(this.steer) > 0.25 && this.speed > 9 && !this.offTrack;
+      // Derrape y carga de mini-turbo: umbral bajo (7 m/s) para que sea fácil
+      // de enganchar con DERRAPE + dirección; el deslizamiento escala con la
+      // velocidad (6→12 m/s laterales) para que el kart corra hacia el giro
+      const wantDrift = inp.drift && Math.abs(this.steer) > 0.25 && this.speed > 7 && !this.offTrack;
       if (wantDrift) {
         this.drifting = true;
         this.charge += dt;
@@ -566,7 +568,9 @@ export class Kart {
     // Desplazamiento
     _fwd.set(Math.sin(this.heading), 0, Math.cos(this.heading));
     _right.set(Math.cos(this.heading), 0, -Math.sin(this.heading));
-    const latTarget = this.drifting ? -this.steer * 7 * (0.55 + 0.45 * this.grip) : 0;
+    const latTarget = this.drifting
+      ? -this.steer * (6 + 6 * THREE.MathUtils.clamp(Math.abs(this.speed) / 30, 0, 1)) * (0.55 + 0.45 * this.grip)
+      : 0;
     this.latV += (latTarget - this.latV) * Math.min(1, 6 * dt);
     this.pos.addScaledVector(_fwd, this.speed * dt);
     this.pos.addScaledVector(_right, this.latV * dt);

@@ -113,64 +113,87 @@
         </div>
         <button id="btn-next" class="nav">Siguiente →</button>
       </footer>
-      <p class="version">Karts de barrio · v1.80.0</p>
+      <p class="version">Karts de barrio · v1.81.0</p>
     </div>
   </div>
 
-  <!-- Ajustes -->
+  <!-- Ajustes: tarjeta con grupos, selects con chevron, toggles y sliders dorados -->
   <div id="settings" class="panel hidden">
-    <h2>⚙ Ajustes</h2>
-    <div class="set-field">
-      <span class="set-l">Gráficos</span>
-      <div class="row chips" id="set-quality-chips">
-        <button data-q="auto">Auto</button>
-        <button data-q="high">Alto</button>
-        <button data-q="medium">Medio</button>
-        <button data-q="low">Bajo</button>
+    <div class="set-card">
+      <h2>⚙ Ajustes</h2>
+
+      <div class="set-group">
+        <span class="set-l">Gráficos</span>
+        <div class="row chips" id="set-quality-chips">
+          <button data-q="auto">Auto</button>
+          <button data-q="high">Alto</button>
+          <button data-q="medium">Medio</button>
+          <button data-q="low">Bajo</button>
+        </div>
       </div>
+
+      <div class="set-group row2">
+        <div class="set-field">
+          <span class="set-l">Dificultad</span>
+          <select id="set-difficulty">
+            <option value="facil">Fácil</option>
+            <option value="normal" selected>Normal</option>
+            <option value="dificil">Difícil</option>
+          </select>
+        </div>
+        <div class="set-field">
+          <span class="set-l">🌦️ Clima</span>
+          <select id="set-weather">
+            <option value="auto" selected>Circuito</option>
+            <option value="random">🎲 Aleatorio</option>
+            <option value="clear">☀️ Despejado</option>
+            <option value="rain">🌧️ Lluvia</option>
+            <option value="dusk">🌇 Atardecer</option>
+            <option value="night">🌙 Noche</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint" style="margin:-6px 0 0">Fácil: IA relajada · Normal: todo reñido hasta la meta · Difícil: IA al límite con catch-up agresivo</p>
+
+      <button id="btn-install" class="install-btn">📲 Cómo instalar la app</button>
+
+      <div class="set-group">
+        <label class="toggle">🔊 Sonido <input type="checkbox" id="set-sound" checked></label>
+        <div class="set-field">
+          <span class="set-l">Volumen general</span>
+          <input type="range" id="set-vol" min="0" max="100" value="80">
+        </div>
+        <div class="set-field">
+          <span class="set-l">Música</span>
+          <input type="range" id="set-music" min="0" max="100" value="55">
+        </div>
+      </div>
+
+      <div class="set-group row2">
+        <div class="set-field">
+          <span class="set-l">Campo de visión</span>
+          <input type="range" id="set-fov" min="55" max="85" value="66">
+        </div>
+        <div class="set-field">
+          <span class="set-l">Sensibilidad dirección</span>
+          <input type="range" id="set-sens" min="4" max="18" value="11">
+        </div>
+      </div>
+
+      <div class="set-group">
+        <label class="toggle">📳 Vibración <input type="checkbox" id="set-vibe" checked></label>
+      </div>
+
+      <div class="sec"><span class="sec-t">💨 Derrape</span></div>
+      <div class="row chips" id="drift-chips">
+        <button data-drift="mantener">✊ Mantener</button>
+        <button data-drift="auto">🌀 Auto</button>
+        <button data-drift="pulso">👆 Pulsación</button>
+      </div>
+      <p class="hint">Mantener: sostén el botón ámbar al girar (clasico) · Auto: derrapa solo al girar el dedo · Pulsacion: un toque activa el derrape y otro lo suelta</p>
+      <p class="hint">Cambiar la calidad recargará el juego.</p>
+      <button id="btn-settings-back">← Volver</button>
     </div>
-    <label>Dificultad
-      <select id="set-difficulty">
-        <option value="facil">Fácil</option>
-        <option value="normal" selected>Normal</option>
-        <option value="dificil">Difícil</option>
-      </select>
-    </label>
-    <p class="hint" style="margin-top:-8px">Fácil: IA relajada · Normal: todo reñido hasta la meta · Difícil: IA al límite con catch-up agresivo</p>
-    <label>🌦️ Clima
-      <select id="set-weather">
-        <option value="auto" selected>Circuito</option>
-        <option value="random">🎲 Aleatorio</option>
-        <option value="clear">☀️ Despejado</option>
-        <option value="rain">🌧️ Lluvia</option>
-        <option value="dusk">🌇 Atardecer</option>
-        <option value="night">🌙 Noche</option>
-      </select>
-    </label>
-    <button id="btn-install" class="install-btn">📲 Cómo instalar la app</button>
-    <label>🔊 Sonido <input type="checkbox" id="set-sound" checked></label>
-    <label>Volumen general
-      <input type="range" id="set-vol" min="0" max="100" value="80">
-    </label>
-    <label>Música
-      <input type="range" id="set-music" min="0" max="100" value="55">
-    </label>
-    <label>Campo de visión
-      <input type="range" id="set-fov" min="55" max="85" value="66">
-    </label>
-    <label>Sensibilidad de dirección
-      <input type="range" id="set-sens" min="4" max="18" value="11">
-    </label>
-    <label>Vibración <input type="checkbox" id="set-vibe" checked></label>
-    <div class="sec"><span class="sec-t">💨 Derrape</span></div>
-    <div class="row chips" id="drift-chips">
-      <button data-drift="mantener">✊ Mantener</button>
-      <button data-drift="auto">🌀 Auto</button>
-      <button data-drift="pulso">👆 Pulsación</button>
-    </div>
-    <p class="hint">Mantener: sostén el botón ámbar al girar (clasico) · Auto: derrapa solo al girar el dedo · Pulsacion: un toque activa el derrape y otro lo suelta</p>
-    <p class="hint">Cambiar la calidad recargará el juego.</p>
-    <button id="btn-settings-back">← Volver</button>
   </div>
 
   <!-- Resultados -->
