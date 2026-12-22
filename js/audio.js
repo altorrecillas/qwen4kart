@@ -589,6 +589,12 @@ export class AudioFX {
     this.noise(0.6, 'highpass', 2000, 6000, 0.12);
   }
 
+  horn() {
+    // Bocina: doble nota cuadrada corta (rival al pasarse)
+    this.blip(415, 0.16, 'square', 0.2);
+    this.blip(523, 0.2, 'square', 0.18, 0.03);
+  }
+
   thunder(vol = 1) {
     // Trueno: retumbado grave de ruido + barrido sísmico (bajo la luz del rayo)
     this.noise(1.6, 'lowpass', 320, 55, 0.5 * vol);

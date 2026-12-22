@@ -769,6 +769,8 @@ let countAngle = 0;   // órbita cinematográfica de la cuenta atrás
 let prevPos = 0;
 let elapsed = 0;       // tiempo global para animar decorados
 let shakeT = 0;        // sacudida de cámara tras golpes
+let driftT = 0;        // segundos de derrape continuo (combo de monedas)
+let hornCd = 0;        // cooldown global de bocinas de rival
 let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
 let confetti = null;   // confeti del finish
 let camMode = 0;       // 0 cerca, 1 lejos (tecla V / botón táctil)
@@ -831,6 +833,8 @@ function startRace() {
   prevPos = 0;   // 0 = primer frame de carrera: no dispara tostones de "adelantado"
   lapStart = 0;
   shakeT = 0;
+  driftT = 0;
+  hornCd = 0;
   input.emoteQueued = false;   // pulsación encolada en el menú no salta al arrancar
   audio.rain(W.rain);   // lluvia sonora en circuitos mojados
   if (W.rain) ui.toast('🌧️ Asfalto mojado: agarre reducido');
@@ -980,7 +984,11 @@ function eliminationRound() {
 for (const kart of karts) {
   kart.onEvent = (type) => {
     if (type === 'miniTurbo' && kart.isPlayer) {
-      audio.boost(); ui.toast('⚡ ¡MINI-TURBO!');
+      audio.boost();
+      // Combo: derrape largo (>=0.9 s) suma 1 moneda al banco
+      const combo = driftT >= 0.9;
+      if (combo) { coinBank += 1; saveBank(); ui.refreshBank(coinBank); }
+      ui.toast(combo ? '⚡ ¡MINI-TURBO +1🪙!' : '⚡ ¡MINI-TURBO!');
       if (settings.vibe !== false) navigator.vibrate?.(35);
     }
     if (type === 'lap' && kart.isPlayer) {
@@ -1370,6 +1378,16 @@ function updateRace(dt) {
   }
   player.update(dt, pinp, false);
 
+  // Derrape del jugador: combo de monedas (driftT) y chispas cuando la carga brilla
+  if (player.drifting) driftT += dt;
+  else if (driftT > 0) driftT = 0;
+  if (particles && player.drifting && player.charge > 0.45 && !player.offTrack &&
+      Math.random() < dt * 26) {
+    particles.emit(player.pos.x - Math.sin(player.heading) * 1.15, 0.15,
+      player.pos.z - Math.cos(player.heading) * 1.15, 2, 0xffa62b,
+      { spread: 0.8, up: 2.4, life: 0.35, grav: 9 });
+  }
+
   // Resto de la parrilla (IA): en contrarreloj nadie más corre
   if (mode !== 'tt') {
     for (const [kart, drv] of driverMap) {
@@ -1380,6 +1398,17 @@ function updateRace(dt) {
     }
   }
   for (const kart of karts) kart._raceTime = raceTime;
+  // Bocina de rival al pasarse cerca (cooldown global; solo en parrillas)
+  hornCd = Math.max(0, hornCd - dt);
+  if (mode !== 'tt' && hornCd === 0) {
+    for (const k of karts) {
+      if (k === player || k.finished || k.ttOut) continue;
+      const dx = k.pos.x - player.pos.x, dz = k.pos.z - player.pos.z;
+      if (dx * dx + dz * dz < 17 && Math.abs(k.speed - player.speed) > 5) {
+        audio.horn(); hornCd = 2.2; break;
+      }
+    }
+  }
   for (const kart of karts) kartFx(kart, dt);
   for (let i = 0; i < trails.length; i++) {
     if (karts[i].ttOut) continue;   // contrarreloj: estelas ocultas
@@ -1918,6 +1947,7 @@ function animate() {
         Math.hypot(player.pos.x - pd.x, player.pos.z - pd.z) < 2.6) {
       pd.cd = 2; pd.flash = 0.5;
       player.boostTimer = Math.max(player.boostTimer, 0.9);
+      shakeT = Math.max(shakeT, 0.12);   // empujón de cámara al cruzar la rampa
       audio.boost(); ui.toast('💨 ¡RAMPA!');
       if (settings.vibe !== false) navigator.vibrate?.(25);
     }

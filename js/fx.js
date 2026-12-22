@@ -18,12 +18,29 @@ export class Particles {
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     this.points = new THREE.Points(geo, new THREE.PointsMaterial({
-      size: 0.5, vertexColors: true, transparent: true, opacity: 0.85,
+      size: 0.55, map: Particles.dotTex(), vertexColors: true, transparent: true, opacity: 0.85,
       depthWrite: false, sizeAttenuation: true
     }));
     this.points.frustumCulled = false;
     scene.add(this.points);
     this._c = new THREE.Color();
+  }
+
+  // Sprite circular suave (canvas radial): antes los puntos eran cuadraditos
+  static _tex = null;
+  static dotTex() {
+    if (this._tex) return this._tex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 3, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.55, 'rgba(255,255,255,.85)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    this._tex = new THREE.CanvasTexture(c);
+    return this._tex;
   }
 
   // x,y,z origen; n cuántas; color base; opciones: spread (velocidad), up, life, grav, jitter
@@ -225,7 +242,7 @@ export class Fireflies {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
-      color: 0xffe08a, size: 0.5, sizeAttenuation: true, transparent: true,
+      color: 0xffe08a, size: 0.55, map: Particles.dotTex(), sizeAttenuation: true, transparent: true,
       opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     this.points = new THREE.Points(g, this.mat);
@@ -270,7 +287,7 @@ export class BoostTrail {
     }
     g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
-      vertexColors: true, transparent: true, opacity: 0.95,
+      vertexColors: true, transparent: true, opacity: 0.55,
       blending: THREE.AdditiveBlending, depthWrite: false,
       side: THREE.DoubleSide, fog: false,
     }));
@@ -288,8 +305,12 @@ export class BoostTrail {
       // flanco de subida: limpiar historia previa para no unir el punto
       // nuevo con la cola antigua (tira de conexión de metros)
       if (!this._on) { this.hist.length = 0; this._on = true; }
-      this.hist.unshift({ x: rx, z: rz });
-      if (this.hist.length > this.SEG) this.hist.pop();
+      // muestreo por DISTANCIA (no por frame): cinta uniforme sin cuadraditos
+      const h0 = this.hist[0];
+      if (!h0 || Math.hypot(rx - h0.x, rz - h0.z) >= 0.45) {
+        this.hist.unshift({ x: rx, z: rz });
+        if (this.hist.length > this.SEG) this.hist.pop();
+      }
     } else {
       this._on = false;
       this.hist.pop();   // se retira rápido al acabar el turbo (hasta vaciar)
@@ -307,7 +328,7 @@ export class BoostTrail {
       const L = Math.hypot(tx, tz) || 1;
       tx /= L; tz /= L;
       const sx = -tz, sz = tx;   // perpendicular a la marcha
-      const w = 0.46 * (1 - i / this.SEG) + 0.06;
+      const w = 0.34 * (1 - i / this.SEG) + 0.05;
       const f = Math.pow(1 - i / this.SEG, 1.6);
       const o = i * 6;
       this.posArr[o] = p.x + sx * w; this.posArr[o + 1] = 0.5; this.posArr[o + 2] = p.z + sz * w;
@@ -338,7 +359,7 @@ export class Fireworks {
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     this.points = new THREE.Points(geo, new THREE.PointsMaterial({
-      size: 1.5, vertexColors: true, transparent: true,
+      size: 1.5, map: Particles.dotTex(), vertexColors: true, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false,
       sizeAttenuation: true, fog: false,
     }));
