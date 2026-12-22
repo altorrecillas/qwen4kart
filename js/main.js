@@ -1237,13 +1237,26 @@ addEventListener('beforeinstallprompt', (e) => {
 addEventListener('appinstalled', () => { installEl.hidden = true; deferredInstall = null; });
 installEl.addEventListener('click', async () => {
   if (deferredInstall && typeof deferredInstall.prompt === 'function') {
-    deferredInstall.prompt();
-    try { await deferredInstall.userChoice; } catch { }
-    deferredInstall = null;
-    installEl.hidden = true;
-    ui.toast('📲 ¡App instalada!');
+    // El usuario puede cancelar el prompt nativo: solo se oculta si aceptó.
+    // Race de 4 s: si el navegador nunca resuelve userChoice (banner
+    // suprimido/headless), se trata como cancelado y el botón sigue vivo.
+    let outcome = 'dismissed';
+    try {
+      deferredInstall.prompt();
+      outcome = await Promise.race([
+        deferredInstall.userChoice.then((c) => c?.outcome ?? 'dismissed'),
+        new Promise((res) => setTimeout(() => res('dismissed'), 4000)),
+      ]);
+    } catch { }
+    if (outcome === 'accepted') {
+      deferredInstall = null;
+      installEl.hidden = true;
+      ui.toast('📲 ¡App instalada!');
+    } else {
+      ui.toast('📲 Instalación cancelada · el botón sigue disponible');
+    }
   } else {
-    const iOS = /iphone|ipad|ipod/.test(navigator.userAgent);
+    const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     ui.toast(iOS ? '📲 iPhone: Compartir → «Añadir a pantalla de inicio»'
                  : '📲 Menú del navegador → «Instalar app / Añadir a pantalla de inicio»');
   }
