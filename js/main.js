@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks, Birds, Fireflies, BoostTrail, Fireworks, Ripples } from './fx.js';
+import { Particles, SkidMarks, Birds, Fireflies, Fireworks, Ripples } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -356,8 +356,10 @@ const karts = ROSTER.map((r, i) => {
   scene.add(kart.parts.group);
   return kart;
 });
-// Estelas de boost: una cinta aditiva por kart (color del accent de cada piloto)
-const trails = karts.map((k) => new BoostTrail(scene, k._skin.accent ?? 0x7fd4ff));
+// Estelas de boost ELIMINADAS (v1.80, petición del usuario): invaden entre
+// coches al arrancar. El boost se sigue leyendo con la llama del kart.
+// __dbg.trails se conserva (vacío) para no romper tests.
+const trails = [];
 const driverMap = new Map();
 // Dificultad: skill de la IA, goma elástica asimétrica (catch-up/catch-down),
 // precisión de línea, agresividad de frenada y frecuencia de objetos
@@ -859,7 +861,7 @@ function startRace() {
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
   skids.reset();
   for (const k of karts) { k._wasDrift = false; k._skidAt = null; k._fxAcc = 0; k._draftCd = 0; }
-  for (const t of trails) t.reset();
+
   // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
   for (const k of karts) {
     k.ttOut = mode === 'tt' && k !== player;
@@ -1217,6 +1219,31 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
 const weatherEl = document.getElementById('set-weather');
 weatherEl.value = ['auto', 'random', 'clear', 'rain', 'dusk', 'night'].includes(settings.weather) ? settings.weather : 'auto';
 weatherEl.addEventListener('change', (e) => { settings.weather = e.target.value; saveSettings(); location.reload(); });
+// Instalación PWA: boton en Ajustes. Con beforeinstallprompt dispara el prompt
+// nativo; si el navegador no lo ofrece (iOS, ya instalada…), muestra instrucciones
+const installEl = document.getElementById('btn-install');
+let deferredInstall = null;
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if (isStandalone) installEl.hidden = true;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  installEl.textContent = '📲 Instalar la app';
+});
+addEventListener('appinstalled', () => { installEl.hidden = true; deferredInstall = null; });
+installEl.addEventListener('click', async () => {
+  if (deferredInstall && typeof deferredInstall.prompt === 'function') {
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch { }
+    deferredInstall = null;
+    installEl.hidden = true;
+    ui.toast('📲 ¡App instalada!');
+  } else {
+    const iOS = /iphone|ipad|ipod/.test(navigator.userAgent);
+    ui.toast(iOS ? '📲 iPhone: Compartir → «Añadir a pantalla de inicio»'
+                 : '📲 Menú del navegador → «Instalar app / Añadir a pantalla de inicio»');
+  }
+});
 // Sliders de volumen y vibración (enlazados aquí; el panel de ajustes vive en index.html)
 const volEl = document.getElementById('set-vol');
 const musicEl = document.getElementById('set-music');
@@ -1410,10 +1437,6 @@ function updateRace(dt) {
     }
   }
   for (const kart of karts) kartFx(kart, dt);
-  for (let i = 0; i < trails.length; i++) {
-    if (karts[i].ttOut) continue;   // contrarreloj: estelas ocultas
-    trails[i].update(karts[i], dt);
-  }
   // Pasar por charcos (pista mojada): ondas grandes + salpicadura de agua
   if (track.wet) {
     for (const k of karts) {
