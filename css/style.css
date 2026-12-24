@@ -414,10 +414,29 @@ button:disabled { opacity: .4; pointer-events: none; }
 }
 .menu-foot .nav { min-width: 118px; font-weight: 700; }
 .menu-foot #btn-prev.ghost { visibility: hidden; }
-.menu-actions button { white-space: nowrap; }
 .menu-foot .nav:hover { transform: translateY(-1px); border-color: rgba(255,213,77,.6); box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(255,213,77,.22); }
-.menu-actions { margin-top: 0; }
-.menu-actions button { flex: 1; }
+/* v1.104: ajustes y maximizar en esquinas superiores, fuera del kart y la ficha */
+.menu-util {
+  position: absolute; z-index: 3; pointer-events: none;
+  top: calc(9px + env(safe-area-inset-top)); left: 12px; right: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.util-btn {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 7px;
+  height: 38px; padding: 0 13px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid rgba(255,213,77,.42); color: #ffe9a8;
+  background: linear-gradient(180deg, rgba(30,41,68,.82), rgba(13,18,34,.82));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
+  font-size: 12.5px; font-weight: 800; letter-spacing: .03em;
+  transition: transform .14s, border-color .14s, box-shadow .14s, color .14s;
+}
+.util-btn:hover {
+  transform: translateY(-1px); color: #ffd54d; border-color: rgba(255,213,77,.75);
+  box-shadow: 0 12px 30px rgba(0,0,0,.55), 0 0 18px rgba(255,213,77,.22);
+}
+.util-btn:active { transform: scale(.96); }
+.util-ico { width: 17px; height: 17px; flex: none; filter: drop-shadow(0 0 6px rgba(255,213,77,.25)); }
 .hint { opacity: .6; font-size: 12.5px; margin-top: 18px; line-height: 1.7; }
 .version { opacity: .45; font-size: 11.5px; margin-top: 8px; letter-spacing: .06em; }
 /* Versión en la esquina inferior derecha de pantalla (usuario v1.90): fuera de
@@ -653,6 +672,9 @@ select, input { font: inherit; }
   .dstats .st-tr { height: 5px; }
   .version { margin-top: 2px; }
   .hint { display: none; }
+  .menu-util { top: calc(7px + env(safe-area-inset-top)); left: 9px; right: 9px; }
+  .util-btn { height: 34px; padding: 0 10px; font-size: 11.5px; }
+  .util-ico { width: 16px; height: 16px; }
   .menu-foot { margin-top: 8px; padding-top: 8px; }
   .menu-foot .nav { min-width: 96px; padding: 8px 12px; font-size: 13px; }
   #btn-play { margin-top: 10px; padding: 11px 30px; font-size: 18px; border-radius: 14px; }
@@ -687,6 +709,9 @@ select, input { font: inherit; }
   #driver-select { gap: 5px; }
   .dhero { padding: 6px 10px; }
   .dhero-name { font-size: 17px; }
+  .util-btn { height: 30px; width: 34px; padding: 0; justify-content: center; }
+  .util-btn span { display: none; }
+  .util-ico { width: 16px; height: 16px; }
 
   .menu-foot { margin-top: 5px; padding-top: 5px; }
   .menu-foot .nav { min-width: 84px; padding: 6px 10px; font-size: 12px; }

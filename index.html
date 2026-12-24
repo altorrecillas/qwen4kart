@@ -61,6 +61,17 @@
     <!-- Posición crítica EN LÍNEA: si el CSS llega viejo (transición del SW) el
          canvas no puede convertirse en item flex y empujar la tarjeta fuera -->
     <canvas id="menu-fx" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas>
+    <!-- Controles globales en esquinas superiores: lejos del kart y de la ficha -->
+    <div class="menu-util">
+      <button id="btn-settings" class="util-btn" aria-label="Ajustes" title="Ajustes">
+        <svg class="util-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2.8v2.5M12 18.7v2.5M4.5 12H2.8M21.2 12h-1.7M6.7 6.7 4.9 4.9M19.1 19.1l-1.8-1.8M17.3 6.7l1.8-1.8M4.9 19.1l1.8-1.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span>Ajustes</span>
+      </button>
+      <button id="btn-fs" class="util-btn" aria-label="Pantalla completa" title="Pantalla completa">
+        <svg class="util-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Maximizar</span>
+      </button>
+    </div>
     <div class="menu-card">
       <header class="menu-head">
         <div class="checker-strip" aria-hidden="true"></div>
@@ -107,10 +118,6 @@
 
       <footer class="menu-foot">
         <button id="btn-prev" class="nav">← Atrás</button>
-        <div class="row menu-actions">
-          <button id="btn-settings">⚙ Ajustes</button>
-          <button id="btn-fs">⛶</button>
-        </div>
         <button id="btn-next" class="nav">Siguiente →</button>
       </footer>
     </div>
@@ -277,6 +284,6 @@
   <script type="module" src="./js/main.js"></script>
   <!-- Versión en la esquina inferior derecha: visible solo con menú/ajustes
        abiertos (fuera de los paneles: su backdrop-filter anclaba el fixed) -->
-  <p class="version ver-badge">v1.103.0</p>
+  <p class="version ver-badge">v1.104.0</p>
 </body>
 </html>
