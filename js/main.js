@@ -1073,8 +1073,6 @@ document.getElementById('set-sound').checked = settings.sound;
 // Selector de modo y vueltas (chips del menú): se guardan y leen al pulsar Jugar
 settings.mode ??= 'carrera';
 settings.laps ??= 3;
-settings.driftMode ??= 'mantener';
-input.driftMode = settings.driftMode;
 // Tarjetas de piloto/circuito PRIMERO (antes que cualquier cableado de ajustes).
 // Reutilizable: toMenu() las repinta para refrescar los badges de medalla
 let pickTapped = -1;
@@ -1205,7 +1203,6 @@ const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
 };
 wireChips('mode-chips', 'mode', 'mode');
 wireChips('laps-chips', 'laps', 'laps', (v) => +v);
-wireChips('drift-chips', 'drift', 'driftMode', (v) => v, (v) => { input.driftMode = v; });
 document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
 document.getElementById('set-difficulty').addEventListener('change', (e) => {
   settings.difficulty = e.target.value;
@@ -1285,8 +1282,8 @@ settings.tbSep ??= 0;
 settings.hand ??= 'der';
 const applyTact = () => {
   // En vertical (no jugable: overlay #rotate) se recorta el ajuste al máximo:
-  // a 390 px de ancho, 130% + separación 80 colisionan GAS×DERRAPE/FRENO
-  // (revisor v1.86). El clamp se reaplica al rotar el dispositivo.
+  // a 390 px de ancho, 130% + separación 80 colisionan los pedales juntos
+  // GAS×FRENO (revisor v1.86). El clamp se reaplica al rotar el dispositivo.
   const port = matchMedia('(orientation: portrait)').matches;
   const ts = port ? Math.min(settings.tbScale, 1.15) : settings.tbScale;
   const tx = port ? Math.min(settings.tbSep, 36) : settings.tbSep;

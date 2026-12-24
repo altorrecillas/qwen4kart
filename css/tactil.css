@@ -47,6 +47,8 @@ body:has(#touch.mirror) #gauge-canvas {
     --tbm: calc(env(safe-area-inset-bottom, 0px) + .9rem);
   }
   .tc-item:not(.has) span { display: none; }    /* solo el icono del regalo (con objeto, emoji) */
+  /* Cuadrada: con ts 1.15 + sep 36 el pill ancho pisaba al FRENO junto al GAS */
+  .tc-item { width: calc(var(--tb) * .72 * var(--ts)); }
   .tc span { font-size: .52rem; }
   #minimap {
     /* 15rem: deja libre la clasificación de 8 pilotos (acaba ~14.2rem) */
@@ -69,9 +71,9 @@ body:has(#touch.mirror) #gauge-canvas {
   }
   #hud-stand .st { font-size: 11px; padding: 2px 7px 2px 5px; }
   #toast { top: 36%; font-size: 15px; }
-  /* Sector chip abajo-centro sobre la turbo: arriba-centro pisaba el
-     minimapa y las monedas (usuario v1.89) */
-  #sector-chip { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); }
+  /* Vertical: chip bajo las pastillas de arriba (abajo-centro pisaba al FRENO
+     nuevo, que ahora va junto al GAS); en apaisado sigue abajo-centro */
+  #sector-chip { top: calc(env(safe-area-inset-top, 0px) + 52px); bottom: auto; }
   #turbo-wrap { width: 110px; }
   /* La aguja baja un poco: sin solapar los botones camara/pausa (.tc-arr) */
   #gauge-canvas { top: calc(env(safe-area-inset-top, 0px) + 5.4rem); }

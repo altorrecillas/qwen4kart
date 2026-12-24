@@ -680,8 +680,24 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       for (let i = 0; i < 16; i++) {
         const p = pts[(i * 37) % N], n = nrm[(i * 37) % N];
         const side = i % 2 ? 1 : -1;
-        const off = HALF + 4 + ((i * 53) % 100) / 10;
-        const x = p.x + n.x * side * off, z = p.z + n.z * side * off;
+        let off = HALF + 4 + ((i * 53) % 100) / 10;
+        let x = p.x + n.x * side * off, z = p.z + n.z * side * off;
+        // Revisor v1.90 menor #1: en circuitos con tramos cercanos la normal
+        // propia podía dejarla sobre el asfalto de OTRA sección; si cae a
+        // menos de HALF+2 de cualquier muestra de centro, se empuja hacia
+        // fuera (el bamboleo ±0.8 de updateDecor no la devuelve al asfalto)
+        for (let tries = 0; tries < 6; tries++) {
+          let near = Infinity;
+          for (let j = 0; j < N; j++) {
+            const dx = x - pts[j].x, dz = z - pts[j].z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < near) near = d2;
+          }
+          if (Math.sqrt(near) >= HALF + 2) break;
+          off += 6;
+          x = p.x + n.x * side * off;
+          z = p.z + n.z * side * off;
+        }
         const y = 0.7 + ((i * 29) % 100) / 62;
         fireflyData.base.push({ x, z, y, ph: (i * 1.7) % 6.28, sp: 0.5 + ((i * 13) % 10) / 14 });
         fpos.set([x, y, z], i * 3);

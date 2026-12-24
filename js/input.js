@@ -5,8 +5,7 @@ export class Input {
     this.steerTouch = 0;
     this.gasTouch = false;
     this.brakeTouch = false;
-    this.driftTouch = false;
-    this.driftMode = 'mantener'; // mantener | auto | pulso (ajuste táctil)
+    this._driftHold = 0;         // s de giro sostenido (derrape automático táctil)
     this.itemQueued = false;
     this.cameraQueued = false;
     this.respawnQueued = false;
@@ -26,8 +25,7 @@ export class Input {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => {
       this.keys.clear(); this.gasTouch = false; this.brakeTouch = false;
-      this.driftTouch = false; this.steerTouch = 0;
-      document.querySelectorAll('[data-ctl="drift"].on').forEach((el) => el.classList.remove('on'));
+      this.steerTouch = 0; this._driftHold = 0;
     });
     addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -93,43 +91,6 @@ export class Input {
 
     press('gas', (v) => { this.gasTouch = v; });
     press('brake', (v) => { this.brakeTouch = v; });
-    // Derrape: mantener (sostener + arrastrar sobre el botón para girar),
-    // pulso (un toque activa, otro suelta)
-    for (const el of all('drift')) {
-      let dragId = null, dragX0 = 0;
-      const span = () => Math.max(44, innerWidth * 0.085);
-      el.addEventListener('pointerdown', (e) => {
-        if (this.driftMode === 'pulso') {
-          this.driftTouch = !this.driftTouch;
-          el.classList.toggle('on', this.driftTouch);
-          if (!this.driftTouch) pop(el); // suelta el pulso: pop de feedback
-        } else {
-          el.classList.add('on');
-          this.driftTouch = true;
-          // Captura + arrastre horizontal sobre el propio botón: se derrapa y
-          // se gira con el mismo dedo (multi-touch: el otro dedo puede girar
-          // en la zona libre como siempre)
-          el.setPointerCapture(e.pointerId);
-          dragId = e.pointerId; dragX0 = e.clientX;
-        }
-        e.preventDefault();
-      });
-      el.addEventListener('pointermove', (e) => {
-        if (this.driftMode === 'pulso' || e.pointerId !== dragId || !this.driftTouch) return;
-        const dx = dragX0 - e.clientX; // dedo a la izquierda → giro a la izquierda (+)
-        this.steerTouch = Math.max(-1, Math.min(1, dx / span()));
-      });
-      const offDrift = (e) => {
-        if (this.driftMode !== 'pulso') {
-          this.driftTouch = false; el.classList.remove('on');
-          if (e.pointerId === dragId) { dragId = null; this.steerTouch = 0; }
-          pop(el);
-        }
-        e.preventDefault();
-      };
-      el.addEventListener('pointerup', offDrift);
-      el.addEventListener('pointercancel', offDrift);
-    }
 
     for (const el of all('item')) {
       el.addEventListener('pointerdown', (e) => {
@@ -192,9 +153,12 @@ export class Input {
     if (k.has('ArrowUp') || k.has('KeyW') || this.gasTouch) throttle = 1;
     else if (k.has('ArrowDown') || k.has('KeyS') || this.brakeTouch) throttle = -1;
 
-    let drift = k.has('Space') || this.driftTouch;
-    // Auto: al girar con fuerza el kart derrapa solo (sin pulsar nada)
-    if (this.driftMode === 'auto' && Math.abs(steer) > 0.25) drift = true;
+    let drift = k.has('Space');
+    // Táctil: giro sostenido → derrape automático (usuario v1.91, fuera el botón
+    // DERRAPE): ~0.4 s deslizando con fuerza el dedo y el kart entra en derrape
+    if (Math.abs(this.steerTouch) > 0.3) this._driftHold += dt;
+    else this._driftHold = 0;
+    if (this._driftHold > 0.4) drift = true;
 
     // Gamepad: eje izquierdo = dirección (con zona muerta), gatillos = gas/freno,
     // A = objeto, RB/LB o cross = derrape, Start = pausa

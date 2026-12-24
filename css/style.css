@@ -398,6 +398,17 @@ button:disabled { opacity: .4; pointer-events: none; }
 .menu-actions button { flex: 1; }
 .hint { opacity: .6; font-size: 12.5px; margin-top: 18px; line-height: 1.7; }
 .version { opacity: .45; font-size: 11.5px; margin-top: 8px; letter-spacing: .06em; }
+/* Versión en la esquina inferior derecha de pantalla (usuario v1.90): fuera de
+   los paneles (su backdrop-filter anclaba el fixed a la tarjeta) y visible solo
+   con menú o ajustes abiertos */
+.ver-badge {
+  position: fixed; right: 10px; bottom: calc(6px + env(safe-area-inset-bottom));
+  margin: 0; pointer-events: none; display: none; z-index: 12;
+}
+body:has(#menu:not(.hidden)) .ver-badge,
+body:has(#settings:not(.hidden)) .ver-badge { display: block; }
+.menu-foot { padding-right: 52px; }  /* el pie cede la esquina a la versión */
+#btn-settings-back { align-self: center; }
 
 .panel {
   position: fixed; inset: 0; z-index: 11;
@@ -518,9 +529,9 @@ select, input { font: inherit; }
 .steer-hint.r { right: calc(env(safe-area-inset-right, 0px) + 4%); }
 .tc-steer.sl .steer-hint.l, .tc-steer.sr .steer-hint.r { opacity: 1; }
 
-/* Pedales: GAS a la derecha (pulgar derecho), FRENO y DERRAPE apilados a la
-   izquierda (pulgar izquierdo libre: la dirección va por deslizamiento, no hay
-   botones laterales que obliguen a soltar el acelerador) */
+/* Pedales juntos a la derecha (usuario v1.91): GAS y FRENO lado a lado para
+   cambiarlos con el mismo pulgar; el derrape ya no tiene botón (giro sostenido
+   = derrape automático) y OBJETO ocupa la esquina izquierda libre */
 .tc-gas {
   right: calc(var(--tr) + var(--tx)); bottom: var(--tbm);
   width: calc(var(--tb) * 1.06 * var(--ts)); height: calc(var(--tb) * 1.75 * var(--ts)); border-radius: 1.5rem;
@@ -541,7 +552,7 @@ select, input { font: inherit; }
               inset 0 3px 12px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
 }
 .tc-freno {
-  left: calc(var(--tl) + var(--tx)); bottom: var(--tbm);
+  right: calc(var(--tr) + var(--tx) + var(--tb) * 1.06 * var(--ts) + .6rem); bottom: var(--tbm);
   width: calc(var(--tb) * 1.06 * var(--ts)); height: calc(var(--tb) * 1.06 * var(--ts)); border-radius: 50%;
   border-color: rgba(255, 59, 46, .9);
   background:
@@ -558,28 +569,9 @@ select, input { font: inherit; }
   box-shadow: 0 5px 14px rgba(0, 0, 0, .55), 0 0 24px rgba(255, 59, 46, .7), 0 0 56px rgba(255, 59, 46, .32),
               inset 0 3px 12px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
 }
-/* Derrape encima del freno: el pulgar izquierdo viaja en vertical */
-.tc-mano {
-  left: calc(var(--tl) + var(--tx)); bottom: calc(var(--tbm) + var(--tb) * 1.06 * var(--ts) + .9rem);
-  width: calc(var(--tb) * 1.06 * var(--ts)); height: calc(var(--tb) * 1.06 * var(--ts)); border-radius: 50%;
-  border-color: rgba(242, 179, 61, .85);
-  background:
-    radial-gradient(130% 90% at 50% -12%, rgba(255, 255, 255, .2), transparent 55%),
-    linear-gradient(180deg, rgba(242, 179, 61, .4), rgba(70, 48, 8, .6));
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .5), 0 0 20px rgba(242, 179, 61, .25),
-              inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -10px 18px rgba(0, 0, 0, .4);
-}
-.tc-mano.on {
-  background:
-    radial-gradient(130% 90% at 50% -12%, rgba(255, 255, 255, .1), transparent 55%),
-    linear-gradient(180deg, rgba(186, 132, 34, .88), rgba(52, 34, 4, .82));
-  border-color: #ffc95a;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, .55), 0 0 24px rgba(242, 179, 61, .7), 0 0 56px rgba(242, 179, 61, .32),
-              inset 0 3px 12px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
-}
-/* Objeto: encima del derrape, misma columna izquierda */
+/* Objeto: esquina izquierda (la que dejaba libre el derrape fuera) */
 .tc-item {
-  left: calc(var(--tl) + var(--tx)); bottom: calc(var(--tbm) + (var(--tb) * 1.06 * var(--ts) + .9rem) * 2 + .4rem);
+  left: calc(var(--tl) + var(--tx)); bottom: var(--tbm);
   width: calc(var(--tb) * 1.06 * var(--ts)); height: calc(var(--tb) * .72 * var(--ts)); flex-direction: row; gap: .35rem;
   border-radius: 1.1rem;
   border-color: rgba(178, 102, 255, .85);
@@ -600,9 +592,10 @@ select, input { font: inherit; }
 }
 /* Objeto en mano: el botón OBJETO se tiñe de dorado para que destaque */
 .tc-item.has { border-color: #ffd54d; box-shadow: 0 8px 22px rgba(0, 0, 0, .5), 0 0 18px rgba(255, 213, 77, .5); }
-/* Zurdo (ajuste táctil): layout espejado — pedales a la izquierda, columna a la derecha */
+/* Zurdo (ajuste táctil): layout espejado — pedales a la izquierda, objeto a la derecha */
 #touch.mirror .tc-gas { left: calc(var(--tl) + var(--tx)); right: auto; }
-#touch.mirror .tc-freno, #touch.mirror .tc-mano, #touch.mirror .tc-item { left: auto; right: calc(var(--tr) + var(--tx)); }
+#touch.mirror .tc-freno { left: calc(var(--tl) + var(--tx) + var(--tb) * 1.06 * var(--ts) + .6rem); right: auto; }
+#touch.mirror .tc-item { left: auto; right: calc(var(--tr) + var(--tx)); }
 #hud-coins.pulse { animation: coinPop .3s ease; }
 @keyframes coinPop { 50% { transform: scale(1.22); } }
 .tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .45rem; }
@@ -677,7 +670,7 @@ select, input { font: inherit; }
   .st-row b { font-size: 7px; width: 18px; }
   .st-tr { height: 3px; }
   .st-row em { font-size: 7.5px; width: 26px; }
-  .version { display: none; }
+
   .menu-foot { margin-top: 5px; padding-top: 5px; }
   .menu-foot .nav { min-width: 84px; padding: 6px 10px; font-size: 12px; }
   .chips button { padding: 5px 9px; font-size: 12px; }
@@ -889,6 +882,8 @@ button:active { transform: scale(.96) translateY(0); }
   label.toggle { font-size: 13.5px; }
   .set-card .sec { margin: 2px 0; }
   #btn-settings-back { padding: 8px 14px; font-size: 13px; }
+  /* La tarjeta llena el alto: el volver cede la esquina a la versión */
+  .set-card #btn-settings-back { grid-column: 1 / -1; justify-self: center; }
 }
 
 /* Apaisado muy bajo (390 px): comprime un pelín más para que la tarjeta
