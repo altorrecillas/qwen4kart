@@ -439,6 +439,59 @@ scene.add(playerHalo);
 const haloBase = playerHalo.material.color.clone();
 const haloDraft = new THREE.Color(0x7fd8ff);
 
+// ---------- Showroom del menú (v1.102): carrusel 3D de pilotos ----------
+// Los 8 karts se alinean en un anillo sobre un disco-escenario asentado en
+// el infield; el del frente (cámara) se agranda y el aro tiñe con su color.
+// Deslizar gira el anillo (vista previa al vivo); tocar un kart lo elige.
+const SHOW_R = 6.4;
+const SHOW_STEP = (Math.PI * 2) / karts.length;
+const STAGE_Y = (() => { const h = track.heightAt?.(0, 0); return Number.isFinite(h) ? h : 0; })();
+const stage = new THREE.Group();
+const stageDisc = new THREE.Mesh(
+  new THREE.CylinderGeometry(9.6, 10.3, 0.6, 64),
+  new THREE.MeshStandardMaterial({ color: 0x151b2b, roughness: 0.5, metalness: 0.45 })
+);
+stageDisc.position.y = STAGE_Y + 0.02;
+stageDisc.receiveShadow = true;
+const stageRim = new THREE.Mesh(
+  new THREE.TorusGeometry(9.55, 0.1, 10, 80),
+  new THREE.MeshBasicMaterial({ color: 0xffd54d, toneMapped: false })
+);
+stageRim.rotation.x = -Math.PI / 2;
+stageRim.position.y = STAGE_Y + 0.34;
+stage.add(stageDisc, stageRim);
+scene.add(stage);
+// arranca con el piloto guardado al frente (no lo pisa el primer frame)
+let showAngle = -playerIdx * SHOW_STEP, showTarget = showAngle, showDrag = null, showT = 0;
+const showIdx = () => {
+  const n = karts.length;
+  return ((Math.round(-showAngle / SHOW_STEP) % n) + n) % n;
+};
+// Girar el anillo hasta llevar `idx` al frente por el camino más corto
+const showSnapTo = (idx) => {
+  let d = (-idx * SHOW_STEP - showAngle) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  showTarget = showAngle + d;
+};
+const _rimCol = new THREE.Color();
+const _rimMix = new THREE.Color(0xffffff);
+function showLayout(dt) {
+  if (!showDrag) showAngle += (showTarget - showAngle) * (1 - Math.exp(-9 * dt));
+  const sel = showIdx();
+  for (let i = 0; i < karts.length; i++) {
+    const g = karts[i].parts.group;
+    const th = showAngle + i * SHOW_STEP;
+    g.position.set(Math.sin(th) * SHOW_R, STAGE_Y + 0.32, Math.cos(th) * SHOW_R);
+    g.rotation.y = th;
+    const want = i === sel ? 1.45 : 1;
+    g.scale.setScalar(g.scale.x + (want - g.scale.x) * (1 - Math.exp(-8 * dt)));
+  }
+  _rimCol.set(karts[sel].colorCss).lerp(_rimMix, 0.25);
+  stageRim.material.color.copy(_rimCol);
+  return sel;
+}
+
 // Etiquetas de nombre: identifican a los rivales en carrera (fundido por
 // distancia, ocultas en TT y fuera de race/count)
 const nameTags = karts.map((k) => {
@@ -865,6 +918,7 @@ function placeGrid() {
     kart._totalLaps = LAPS;
     kart._raceTime = 0;
     kart.reset(new THREE.Vector3(p.x + n.x * lat, p.y, p.z + n.z * lat), track.headingOf(track.tan[idx]), idx);
+    kart.parts.group.scale.setScalar(1);   // el showroom agranda al elegido
     // Clima: agarre (lluvia resbala) y faros encendidos
     kart.grip = W.grip ?? 1;
     kart.lightsOn = !!W.lights;
@@ -880,6 +934,8 @@ function startRace() {
     ui.toast('🎲 Clima: ' + W.label);
   }
   menuFX.setVisible(false);
+  stage.visible = false;          // el escenario 3D es solo del menú
+  playerHalo.visible = true;
   playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
   player = karts[playerIdx];
   karts.forEach((k, i) => { k.isPlayer = i === playerIdx; });
@@ -994,6 +1050,10 @@ function toMenu() {
   // Si veníamos de una contrarreloj, la parrilla debe volver a verse en la órbita
   for (const k of karts) { k.ttOut = false; k.parts.group.visible = true; }
   placeGrid();
+  // Escenario del carrusel 3D: visible y con el elegido al frente
+  stage.visible = true;
+  playerHalo.visible = false;
+  showAngle = showTarget = -(ui.driverActive ?? playerIdx) * SHOW_STEP;
 }
 
 function togglePause(force) {
@@ -1159,6 +1219,7 @@ const previewDriver = (i) => {
   const idx = ((i % n) + n) % n;
   settings.driver = idx; saveSettings();
   ui.setDriverActive(idx); applyPaint(idx);
+  showSnapTo(idx);   // el anillo 3D lleva ese piloto al frente
   audio.blip(620 + idx * 36, 0.07, 'triangle', 0.22);
 };
 ui.buildDrivers(ROSTER, playerIdx, previewDriver);
@@ -1169,8 +1230,58 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) + 1); }
 });
 
+// Deslizar (dedo o ratón) gira el carrusel 3D del menú; un toque sin
+// desplazamiento elige el kart tocado (raycast sobre el anillo)
+const pickRay = new THREE.Raycaster();
+const pickNdc = new THREE.Vector2();
+const kartIndexOf = (o) => {
+  while (o) {
+    const i = karts.findIndex((k) => k.parts.group === o);
+    if (i >= 0) return i;
+    o = o.parent;
+  }
+  return -1;
+};
+addEventListener('pointerdown', (e) => {
+  if (state !== 'menu' || showDrag) return;
+  if (e.target.closest?.('button, .dc, .dcar-track, input, select, a, .sw, .chips')) return;
+  showDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, a0: showAngle, moved: 0 };
+}, { passive: true });
+addEventListener('pointermove', (e) => {
+  if (!showDrag || e.pointerId !== showDrag.id) return;
+  const dx = e.clientX - showDrag.x, dy = e.clientY - showDrag.y;
+  showDrag.moved = Math.max(showDrag.moved, Math.abs(dx), Math.abs(dy));
+  showAngle = showDrag.a0 + dx * 0.0085;
+  showTarget = showAngle;
+}, { passive: true });
+const endShowDrag = (e) => {
+  if (!showDrag || e.pointerId !== showDrag.id) return;
+  const d = showDrag;
+  showDrag = null;
+  if (e.type === 'pointerup' && d.moved < 10) {
+    // Toque: ¿un kart del anillo? → al frente + elegido + fanfarria
+    pickNdc.set((d.x / innerWidth) * 2 - 1, -(d.y / innerHeight) * 2 + 1);
+    pickRay.setFromCamera(pickNdc, camera);
+    const hit = pickRay.intersectObjects(karts.map((k) => k.parts.group), true)[0];
+    const i = hit ? kartIndexOf(hit.object) : -1;
+    if (i >= 0) {
+      previewDriver(i);
+      audio.fanfare();
+      ui.toast(`🏎️ ¡${ROSTER[i].name} al volante!`);
+      return;
+    }
+  }
+  const idx = showIdx();
+  showSnapTo(idx);
+  if (idx !== (ui.driverActive ?? -1)) previewDriver(idx);
+};
+addEventListener('pointerup', endShowDrag, { passive: true });
+addEventListener('pointercancel', endShowDrag, { passive: true });
+
 // ---------- Asistente del menú: una pantalla cada vez (piloto → pintura → circuito → carrera) ----------
 const PANES = [...document.querySelectorAll('#menu .mpane')];
+const menuCard = document.querySelector('.menu-card');
+const menuEl = document.getElementById('menu');
 const dotsBox = document.getElementById('menu-dots');
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
@@ -1184,6 +1295,9 @@ function setPane(i) {
     p.classList.toggle('back', j === paneIdx && back);
   });
   [...dotsBox.children].forEach((d, j) => d.classList.toggle('on', j === paneIdx));
+  // Paso de piloto = modo escenario: tarjeta cristal + fondo claro (v1.102)
+  menuCard.classList.toggle('stage', paneIdx === 0);
+  menuEl.classList.toggle('stage', paneIdx === 0);
   btnPrev.disabled = paneIdx === 0;
   // la primera pantalla no tiene hacia dónde volver: el botón se oculta
   // (visibility, no display) para no descuadrar el space-between del pie
@@ -1988,10 +2102,17 @@ function updateRace(dt) {
 
 function updateCamera(dt) {
   if (state === 'menu') {
-    menuAngle += dt * 0.12;
-    camera.position.set(Math.cos(menuAngle) * 200, 95, Math.sin(menuAngle) * 200);
-    camera.lookAt(0, 0, 0);
-    fovTarget = 60;
+    // Showroom (v1.102): frontal al anillo con vaivén sutil; showLayout mueve
+    // los karts, agranda al del frente, tiñe el aro y devuelve el elegido
+    showT += dt;
+    const sel = showLayout(dt);
+    // Vista previa al vivo SOLO durante el arrastre: en el snap, los pasos
+    // intermedios no doivent re-apuntar el anillo (romperían saltos de 2+)
+    if (showDrag && sel !== (ui.driverActive ?? -1)) previewDriver(sel);
+    playerHalo.visible = false;   // el halo del jugador es solo de carrera/count
+    camera.position.set(Math.sin(showT * 0.4) * 1.6, STAGE_Y + 4.9 + Math.sin(showT * 0.7) * 0.3, 15.6);
+    camera.lookAt(0, STAGE_Y + 1.3, 0);
+    fovTarget = 55;
   } else if (state === 'count') {
     // Órbita cinematográfica: giro lento alrededor del kart en la parrilla;
     // en el GO la lerp de la cámara de persecución retoma sin salto
@@ -2255,6 +2376,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, coins, pads, audio, get weather() { return WKEY; }, get cam() { return camMode; }, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, stage, show: { get idx() { return showIdx(); }, get angle() { return showAngle; }, get dragging() { return !!showDrag; } },
+  pickAt: (x, y) => {
+    pickNdc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    pickRay.setFromCamera(pickNdc, camera);
+    const h = pickRay.intersectObjects(karts.map((k) => k.parts.group), true)[0];
+    return h ? kartIndexOf(h.object) : -1;
+  },
+  coins, pads, audio, get weather() { return WKEY; }, get cam() { return camMode; }, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();
