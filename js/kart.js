@@ -558,6 +558,11 @@ export class Kart {
       // Estrella imbatible: empuje extra de velocidad mientras dura
       const starB = this.starT > 0 ? 1.15 : 1;
       const maxS = (this.offTrack ? 12 : 30) * this.stats.speed * (boosting ? 1.4 : 1) * (this.inDraft ? 1.06 : 1) * slowF * coinB * starB;
+      // Física de pendientes: subida frena, bajada empuja (arcade, suave).
+      // Pendiente = dy/dx a lo largo del rumbo (muestra a 3 m delante)
+      const sf = Math.sin(this.heading), scf = Math.cos(this.heading);
+      const slope = THREE.MathUtils.clamp((track.heightAt(this.pos.x + sf * 3, this.pos.z + scf * 3) - this.pos.y) / 3, -0.25, 0.25);
+      this.speed -= slope * 10 * dt;
       if (inp.throttle > 0) this.speed += 20 * this.stats.acc * (boosting ? 1.7 : 1) * draftB * dt * inp.throttle * slowF;
       // Marcha atrás: aceleración suave (8) y tope -8 m/s; nada de "correr hacia
       // atrás" al mantener el freno pulsado de más
