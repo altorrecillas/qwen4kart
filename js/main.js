@@ -775,7 +775,7 @@ let driftT = 0;        // segundos de derrape continuo (combo de monedas)
 let hornCd = 0;        // cooldown global de bocinas de rival
 let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
 let confetti = null;   // confeti del finish
-let camMode = 0;       // 0 cerca, 1 lejos (tecla V / botón táctil)
+let camMode = settings.cam ?? 0;   // 0 cerca, 1 lejos, 2 cabina (V / botón táctil 📷); persistido
 
 // Modos de juego (lógica pura en js/modos.js)
 let mode = 'carrera';        // carrera | copa | elim | derrape
@@ -1430,6 +1430,7 @@ function updateRace(dt) {
 
   if (input.takeCamera()) {
     camMode = (camMode + 1) % 3;
+    settings.cam = camMode; saveSettings();
     ui.toast(['📷 Cámara cerca', '📷 Cámara lejos', '📷 Cabina'][camMode]);
   }
   // Emote del jugador (tecla E / botón 💬): flota sobre su kart 1.6 s
@@ -2183,6 +2184,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, audio, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, audio, get cam() { return camMode; }, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();
