@@ -882,7 +882,6 @@ function startRace() {
   ghost = gData ? new GhostPlayer(gData) : null;
   if (!ghostMesh) { ghostMesh = makeGhostMesh(); scene.add(ghostMesh.group); }
   ghostMesh.group.visible = !!ghost;
-  if (ghost) ui.toast('👻 Fantasma: tu mejor vuelta');
   if (confetti) { scene.remove(confetti.points); confetti = null; }
   track.setStartLights(0);
   for (const b of [...bananas]) removeBanana(b);
@@ -923,8 +922,10 @@ function startRace() {
   ui.toRace();
   if (isTouch) ui.show('touch', true);
   ui.item(null);
+  // El aviso del fantasma va fusionado en el toast de modo (revisor v1.93 M2:
+  // como toast suyo se sobreescrivía en el mismo tick); TT ya lo menciona
   const modeTxt = { carrera: '🏁 ¡Carrera!', copa: '🏆 Copa · prueba en curso', elim: '💀 ¡Eliminación! El último cae cada vuelta', derrape: '💨 ¡Encadena derrapes para puntos!', tt: '⏱ Contrarreloj · bate a tu fantasma' }[mode];
-  if (modeTxt) ui.toast(modeTxt);
+  if (modeTxt) ui.toast(ghost && mode !== 'tt' ? `${modeTxt} · 👻 fantasma activo` : modeTxt);
   audio.init();
   audio.resume();
 }

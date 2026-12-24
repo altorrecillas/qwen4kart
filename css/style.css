@@ -639,15 +639,21 @@ select, input { font: inherit; }
   .menu-foot { margin-top: 8px; padding-top: 8px; }
   .menu-foot .nav { min-width: 96px; padding: 8px 12px; font-size: 13px; }
   #btn-play { margin-top: 10px; padding: 11px 30px; font-size: 18px; border-radius: 14px; }
-  .podio { width: min(94vw, 620px); padding: 12px 18px; border-radius: 16px; }
-  .podio-lema { font-size: 12px; margin-bottom: 6px; }
-  .podio-top { gap: 14px; margin-bottom: 8px; flex-wrap: nowrap; }
+  /* Revisor v1.93 M1: con standings+monedas+Historial el podio desbordaba 32 px
+     en 844×390 (botones recortados 19 px); más compresión para que quepa */
+  .podio { width: min(94vw, 620px); padding: 10px 16px; border-radius: 16px; }
+  .podio-lema { font-size: 12px; margin-bottom: 4px; }
+  .podio-top { gap: 14px; margin-bottom: 6px; flex-wrap: nowrap; }
   .podio-medal .med { width: 48px; height: 48px; }
   .podio-pos { font-size: 42px; }
-  .podio-stats { gap: 4px; }
+  /* Stats en rejilla 2×2 en apaisado bajo: la columna de 4 filas apiladas
+     (148 px) era el granero del desborde (revisor v1.93 M1) */
+  .podio-stats { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 22px; }
+  .podio-stats .stat span { font-size: 10px; }
   .podio-stats .stat strong { font-size: 15px; }
-  .podio-tab td { padding: 3px 8px; font-size: 12px; }
-  .podio .row { margin-top: 8px; }
+  .podio-tab td { padding: 2px 8px; font-size: 11.5px; }
+  .podio-tab tr + tr td { border-top-width: 1px; }
+  .podio .row { margin-top: 6px; }
   .podio .big { padding: 9px 22px; font-size: 16px; border-radius: 12px; }
   .podio .row button { padding: 8px 14px; }
 }
