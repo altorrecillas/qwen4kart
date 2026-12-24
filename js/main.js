@@ -15,7 +15,7 @@ import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
 import { Particles, SkidMarks, Birds, Fireflies, Fireworks, Ripples } from './fx.js';
 import { Gauge } from './gauge.js';
-import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors } from './records.js';
+import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors, stats } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
 import { createMenuFX } from './menufx.js';
@@ -878,7 +878,7 @@ function startRace() {
   ghostToastCd = 0;
   ghostRec = new GhostRecorder();
   ghostRec.reset();
-  const gData = loadGhost(TRACK_INDEX);
+  const gData = settings.ghost !== false ? loadGhost(TRACK_INDEX) : null;  // toggle 👻 en ajustes
   ghost = gData ? new GhostPlayer(gData) : null;
   if (!ghostMesh) { ghostMesh = makeGhostMesh(); scene.add(ghostMesh.group); }
   ghostMesh.group.visible = !!ghost;
@@ -1272,6 +1272,11 @@ sensEl.value = settings.sens ?? 11;
 volEl.addEventListener('input', (e) => { settings.vol = e.target.value / 100; saveSettings(); audio.setMaster(settings.vol); });
 musicEl.addEventListener('input', (e) => { settings.music = e.target.value / 100; saveSettings(); audio.setMusic(settings.music); });
 vibeEl.addEventListener('change', (e) => { settings.vibe = e.target.checked; saveSettings(); });
+// Fantasma: se aplica en la próxima carrera (la grabación sigue aunque esté
+// apagado, así al reactivarlo hay datos de la vuelta guardada)
+const ghostEl = document.getElementById('set-ghost');
+ghostEl.checked = settings.ghost !== false;
+ghostEl.addEventListener('change', (e) => { settings.ghost = e.target.checked; saveSettings(); });
 fovEl.addEventListener('input', (e) => { settings.fov = +e.target.value; saveSettings(); });
 sensEl.addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); input.steerRate = settings.sens; });
 input.steerRate = settings.sens ?? 11;
@@ -1862,6 +1867,7 @@ function updateRace(dt) {
     if (isTouch) ui.show('touch', false);
     // TT sí cuenta como carrera jugada (pos 0 no suma victoria)
     addRace({ pos: mode === 'tt' ? 0 : pos, laps: LAPS });
+    const st = stats();   // historial tras sumar la carrera
     const best = getBest(TRACK_INDEX);
     // Extras del modo: clasificación de copa o puntuación de derrape
     let extraHtml = '';
@@ -1901,6 +1907,7 @@ function updateRace(dt) {
       bestLapStr: best ? formatTime(best) : null,
       medal: best ? medalFor(TRACK_INDEX, best) : null,
       coinsStr: mode !== 'tt' && player.coins > 0 ? String(player.coins) : null,
+      statsStr: `${st.carreras} carreras · ${st.victorias} victorias`,
       extraHtml
     });
   }

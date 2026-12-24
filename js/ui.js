@@ -302,7 +302,7 @@ export class UI {
 
   // Pinta la tarjeta de resultados dentro de #results (index.html no se toca:
   // el contenido se genera aquí y se re-enlazan los botones #btn-again/#btn-menu)
-  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal: medKey = null, extraHtml = '', coinsStr = null }) {
+  _renderResults({ posStr, timeStr, standings = null, bestLapStr = null, medal: medKey = null, extraHtml = '', coinsStr = null, statsStr = null }) {
     const pos = esc(posStr);
     const n = parseInt(String(posStr).replace(/\D/g, ''), 10);
     const lema = posStr === '⏱' ? '⏱ Contrarreloj'
@@ -325,6 +325,7 @@ export class UI {
             <div class="stat"><span>Tiempo total</span><strong>${esc(timeStr)}</strong></div>
             ${coinsStr ? `<div class="stat"><span>Monedas → banco</span><strong>🪙 ×${esc(coinsStr)}</strong></div>` : ''}
             ${bestLapStr ? `<div class="stat"><span>Mejor vuelta</span><strong>${esc(bestLapStr)}</strong></div>` : ''}
+            ${statsStr ? `<div class="stat"><span>Historial</span><strong>${esc(statsStr)}</strong></div>` : ''}
           </div>
         </div>
         ${filas ? `<table class="podio-tab"><tbody>${filas}</tbody></table>` : ''}
@@ -346,8 +347,8 @@ export class UI {
     this._renderResults({ posStr: posText, timeStr: timeText });
   }
 
-  showRaceResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '', coinsStr = null } = {}) {
-    this._renderResults({ posStr, timeStr, standings, bestLapStr, medal, extraHtml, coinsStr });
+  showRaceResults({ posStr, timeStr, standings = null, bestLapStr = null, medal = null, extraHtml = '', coinsStr = null, statsStr = null } = {}) {
+    this._renderResults({ posStr, timeStr, standings, bestLapStr, medal, extraHtml, coinsStr, statsStr });
   }
 
   setTrack(track) {
