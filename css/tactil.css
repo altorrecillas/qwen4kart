@@ -69,6 +69,9 @@ body:has(#touch.mirror) #gauge-canvas {
   }
   #hud-stand .st { font-size: 11px; padding: 2px 7px 2px 5px; }
   #toast { top: 36%; font-size: 15px; }
+  /* Sector chip abajo-centro sobre la turbo: arriba-centro pisaba el
+     minimapa y las monedas (usuario v1.89) */
+  #sector-chip { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); }
   #turbo-wrap { width: 110px; }
   /* La aguja baja un poco: sin solapar los botones camara/pausa (.tc-arr) */
   #gauge-canvas { top: calc(env(safe-area-inset-top, 0px) + 5.4rem); }
@@ -134,6 +137,9 @@ body:has(#touch.mirror) #gauge-canvas {
     transform: translateX(-50%);
     width: 86px; height: 86px;
   }
+  /* Sector chip abajo-centro sobre la turbo: arriba-centro pisaba el
+     minimapa arriba-centro y las monedas (usuario v1.89) */
+  #sector-chip { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); }
   /* Toast: la pastilla compacta la define style.css (top+bottom:auto; aquí
      no se toca para no volver a estirarlo por top/bottom simultáneos) */
 }
