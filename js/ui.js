@@ -1,9 +1,19 @@
 const $ = (id) => document.getElementById(id);
 
-import { medal } from './records.js';
+import { medal, getBest, medalFor, lapLength } from './records.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// v1.107: tiempos de vuelta y clima de la ficha de circuito
+const fmtLap = (s) => {
+  const m = Math.floor(s / 60);
+  return `${m}:${(s - m * 60).toFixed(3).padStart(6, '0')}`;
+};
+const WEATHER_UI = {
+  clear: ['☀️', 'Despejado'], rain: ['🌧️', 'Lluvia'],
+  dusk: ['🌇', 'Atardecer'], night: ['🌙', 'Noche'],
+};
 
 // Paleta de medallas (círculo con degradado y brillo en SVG)
 const MEDALLAS = {
@@ -90,13 +100,16 @@ export class UI {
     </svg>`;
   }
 
-  // v1.106: circuito en carrusel horizontal con flechas y snap al centro
+  // v1.107: carrusel de circuitos + ficha del elegido (posición, longitud,
+  // vueltas, clima y mejor vuelta/medalla). Flechas y snap al centro.
   buildTracks(defs, activeIdx, cb) {
     const box = this.el('track-select');
     box.innerHTML = '';
     const MEDICON = { oro: '🥇', plata: '🥈', bronce: '🥉' };
     const root = document.createElement('div');
-    root.className = 'car-row';   // flecha · carrusel · flecha en horizontal
+    root.className = 'tsel';
+    const car = document.createElement('div');
+    car.className = 'car-row';
     const mkNav = (d, label) => {
       const n = document.createElement('button');
       n.className = 'car-nav';
@@ -119,9 +132,13 @@ export class UI {
       track.appendChild(b);
     });
     const next = mkNav(1, 'Circuito siguiente');
-    root.append(prev, track, next);
+    car.append(prev, track, next);
+    const info = document.createElement('div');
+    info.className = 'tinfo';
+    root.append(car, info);
     box.appendChild(root);
     this.trackDefs = defs;
+    this._trackInfo = info;
     this.trackBtns = [...track.children];
     prev.addEventListener('click', () => this.stepTrack(-1));
     next.addEventListener('click', () => this.stepTrack(1));
@@ -132,6 +149,20 @@ export class UI {
     this.trackActive = idx;
     this.trackBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
     this.trackBtns[idx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const d = this.trackDefs?.[idx];
+    if (d && this._trackInfo) {
+      const n = this.trackDefs.length;
+      const [wIcon, wName] = WEATHER_UI[d.weather] ?? ['🌤️', d.weather ?? '—'];
+      const best = getBest(idx);
+      const med = best ? medalFor(idx, best) : null;
+      const bestTxt = best ? `⏱ ${fmtLap(best)}${med ? ' ' + { oro: '🥇', plata: '🥈', bronce: '🥉' }[med] : ''}` : '⏱ Sin récord';
+      this._trackInfo.innerHTML =
+        `<span class="ti-pos">🗺️ ${idx + 1}/${n}</span>`
+        + `<span>📏 ${Math.round(lapLength(idx))} m</span>`
+        + `<span>🏁 ${d.laps} vueltas</span>`
+        + `<span>${wIcon} ${wName}</span>`
+        + `<span class="ti-best">${bestTxt}</span>`;
+    }
   }
 
   stepTrack(d) {

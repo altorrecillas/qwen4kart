@@ -1231,9 +1231,18 @@ const previewDriver = (i) => {
 ui.buildDrivers(ROSTER, playerIdx, previewDriver);
 // ← → en el paso de piloto: el carrusel también se maneja por teclado
 addEventListener('keydown', (e) => {
-  if (state !== 'menu' || paneIdx !== 0) return;
-  if (e.key === 'ArrowLeft') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) - 1); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) + 1); }
+  if (state !== 'menu') return;
+  if (paneIdx === 0) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) + 1); }
+  } else if (paneIdx === 1) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); ui.stepPaint(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); ui.stepPaint(1); }
+  } else if (paneIdx === 2) {
+    // v1.107: ← → también giran el carrusel de circuitos (y su ficha)
+    if (e.key === 'ArrowLeft') { e.preventDefault(); ui.stepTrack(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); ui.stepTrack(1); }
+  }
 });
 
 // Deslizar (dedo o ratón) gira el carrusel 3D del menú; un toque sin
