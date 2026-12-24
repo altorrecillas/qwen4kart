@@ -90,10 +90,25 @@ export class UI {
     </svg>`;
   }
 
+  // v1.106: circuito en carrusel horizontal con flechas y snap al centro
   buildTracks(defs, activeIdx, cb) {
     const box = this.el('track-select');
     box.innerHTML = '';
     const MEDICON = { oro: '🥇', plata: '🥈', bronce: '🥉' };
+    const root = document.createElement('div');
+    root.className = 'car-row';   // flecha · carrusel · flecha en horizontal
+    const mkNav = (d, label) => {
+      const n = document.createElement('button');
+      n.className = 'car-nav';
+      n.setAttribute('aria-label', label);
+      n.innerHTML = `<svg class="car-ico" viewBox="0 0 24 24" aria-hidden="true">`
+        + `<path d="M${d < 0 ? '15 5l-7 7 7 7' : '9 5l7 7-7 7'}" fill="none" stroke="currentColor" `
+        + `stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      return n;
+    };
+    const prev = mkNav(-1, 'Circuito anterior');
+    const track = document.createElement('div');
+    track.className = 'car-track';
     defs.forEach((d, i) => {
       const b = document.createElement('button');
       b.className = 'track-card';
@@ -101,14 +116,28 @@ export class UI {
       b.innerHTML = `${this.trackOutlineSVG(d.controls)}<span class="tc-name">${d.name}</span>`
         + (med ? `<span class="tc-m" title="Medalla en tu mejor vuelta">${med}</span>` : '');
       b.addEventListener('click', () => cb(i));
-      box.appendChild(b);
+      track.appendChild(b);
     });
-    this.trackBtns = [...box.children];
+    const next = mkNav(1, 'Circuito siguiente');
+    root.append(prev, track, next);
+    box.appendChild(root);
+    this.trackDefs = defs;
+    this.trackBtns = [...track.children];
+    prev.addEventListener('click', () => this.stepTrack(-1));
+    next.addEventListener('click', () => this.stepTrack(1));
     this.setTrackActive(activeIdx);
   }
 
   setTrackActive(idx) {
+    this.trackActive = idx;
     this.trackBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    this.trackBtns[idx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+
+  stepTrack(d) {
+    const n = this.trackDefs?.length ?? this.trackBtns?.length ?? 0;
+    if (!n) return;
+    this.setTrackActive(((this.trackActive ?? 0) + d + n) % n);
   }
 
   buildDrivers(roster, activeIdx, cb) {
@@ -166,15 +195,32 @@ export class UI {
     hero.classList.add('pop');
   }
 
+  // v1.106: lacas en carrusel horizontal con flechas y snap al centro
   buildPaint(colors, activeIdx, opts = {}) {
     const { unlocked = null, prices = [], bank = 0, onPick = () => { }, onBuy = () => { } } = opts;
     const box = this.el('paint-select');
     box.innerHTML = '';
+    const root = document.createElement('div');
+    root.className = 'psel';
     const bankRow = document.createElement('div');
     bankRow.className = 'bank';
     this._bankEl = bankRow;
     this.refreshBank(bank);
-    box.appendChild(bankRow);
+    root.appendChild(bankRow);
+    const car = document.createElement('div');
+    car.className = 'car-row';
+    const mkNav = (d, label) => {
+      const n = document.createElement('button');
+      n.className = 'car-nav';
+      n.setAttribute('aria-label', label);
+      n.innerHTML = `<svg class="car-ico" viewBox="0 0 24 24" aria-hidden="true">`
+        + `<path d="M${d < 0 ? '15 5l-7 7 7 7' : '9 5l7 7-7 7'}" fill="none" stroke="currentColor" `
+        + `stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      return n;
+    };
+    const prev = mkNav(-1, 'Laca anterior');
+    const track = document.createElement('div');
+    track.className = 'car-track';
     colors.forEach((hex, i) => {
       const b = document.createElement('button');
       b.className = 'sw';
@@ -189,10 +235,23 @@ export class UI {
       b.addEventListener('click', () => {
         if (b.classList.contains('locked')) onBuy(i); else onPick(i);
       });
-      box.appendChild(b);
+      track.appendChild(b);
     });
-    this.paintBtns = [...box.querySelectorAll('button.sw')];
+    const next = mkNav(1, 'Laca siguiente');
+    car.append(prev, track, next);
+    root.appendChild(car);
+    box.appendChild(root);
+    this.paintDefs = colors;
+    this.paintBtns = [...track.querySelectorAll('button.sw')];
+    prev.addEventListener('click', () => this.stepPaint(-1));
+    next.addEventListener('click', () => this.stepPaint(1));
     this.setPaintActive(activeIdx);
+  }
+
+  stepPaint(d) {
+    const n = this.paintDefs?.length ?? this.paintBtns?.length ?? 0;
+    if (!n) return;
+    this.setPaintActive(((this.paintActive ?? 0) + d + n) % n);
   }
 
   refreshBank(n) {
@@ -208,7 +267,9 @@ export class UI {
 
   setPaintActive(idx) {
     if (!this.paintBtns) return;
+    this.paintActive = idx;
     this.paintBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    this.paintBtns[idx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }
 
   turbo(v) {

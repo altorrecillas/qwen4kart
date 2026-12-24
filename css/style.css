@@ -60,8 +60,16 @@ button:disabled { opacity: .4; pointer-events: none; }
 .install-btn:hover { border-color: #ffd54d; }
 .install-btn:active { transform: scale(.98); }
 .install-btn[hidden] { display: none; }
-#btn-dice { background: rgba(28,39,64,.9); border: 1.5px solid rgba(255,213,77,.45); border-radius: 10px; font-size: 15px; line-height: 1; padding: 3px 9px; cursor: pointer; transition: border-color .12s, transform .12s; }
-#btn-dice:hover { border-color: #ffd54d; transform: scale(1.08); }
+/* Dados: misma familia cristal/dorado que ajustes y carruseles */
+#btn-dice {
+  width: 34px; height: 34px; padding: 0; border-radius: 999px; font-size: 15px; line-height: 1;
+  border: 1px solid rgba(255,213,77,.42); color: #ffe9a8;
+  background: linear-gradient(180deg, rgba(30,41,68,.82), rgba(13,18,34,.82));
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12);
+  transition: border-color .14s, transform .14s, box-shadow .14s;
+}
+#btn-dice:hover { border-color: rgba(255,213,77,.75); transform: translateY(-1px) scale(1.06); box-shadow: 0 10px 26px rgba(0,0,0,.5), 0 0 16px rgba(255,213,77,.22); }
 
 .checker-strip {
   height: 10px; border-radius: 5px; margin-bottom: 14px; opacity: .85;
@@ -69,17 +77,39 @@ button:disabled { opacity: .4; pointer-events: none; }
   box-shadow: 0 2px 12px rgba(0,0,0,.4);
 }
 
-/* Tarjetas de circuito con mini-mapa SVG */
-#track-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
+/* v1.106: carruseles de pintura y circuito (flechas de cristal + snap) */
+.tsel, .psel { display: flex; flex-direction: column; gap: 8px; }
+.car-row { display: flex; align-items: center; gap: 8px; }
+.car-track {
+  flex: 1; min-width: 0; display: flex; gap: 12px; overflow-x: auto;
+  scroll-snap-type: x mandatory; scrollbar-width: none; padding: 10px 4px;
+  touch-action: pan-x;
+}
+.car-track::-webkit-scrollbar { display: none; }
+.car-nav {
+  flex: none; width: 40px; height: 40px; padding: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255,213,77,.42); color: #ffe9a8;
+  background: linear-gradient(180deg, rgba(30,41,68,.82), rgba(13,18,34,.82));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
+  transition: transform .14s, border-color .14s, box-shadow .14s, color .14s;
+}
+.car-nav:hover {
+  transform: translateY(-1px); color: #ffd54d; border-color: rgba(255,213,77,.75);
+  box-shadow: 0 12px 30px rgba(0,0,0,.55), 0 0 18px rgba(255,213,77,.22);
+}
+.car-nav:active { transform: scale(.94); }
+.car-ico { width: 17px; height: 17px; filter: drop-shadow(0 0 6px rgba(255,213,77,.25)); }
 #btn-play { margin-top: 16px; width: 100%; max-width: 430px; }
 .track-card {
-  position: relative;
-  min-width: 0;   /* deja que el grid en 6 columnas estrechas encoja la tarjeta */
+  position: relative; flex: none; scroll-snap-align: center;
+  width: clamp(138px, 24vw, 178px);
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 10px 8px 8px; color: #cfd8ea;
   background: linear-gradient(180deg, rgba(28,39,64,.9), rgba(15,20,36,.9));
-  border: 1.5px solid rgba(255,255,255,.14); border-radius: 14px;
-  transition: border-color .12s, color .12s, box-shadow .12s, transform .12s;
+  border: 1.5px solid rgba(255,255,255,.14); border-radius: 16px;
+  transition: border-color .12s, color .12s, box-shadow .12s, transform .16s;
 }
 .track-card:hover { border-color: rgba(255,213,77,.5); }
 .track-card .tmap { width: 100%; height: 54px; }
@@ -109,20 +139,22 @@ button:disabled { opacity: .4; pointer-events: none; }
   .podio-medal .med, .podio-tab tr { animation: none; }
 }
 .track-card.active {
-  color: #ffd54d; border-color: #ffd54d;
-  box-shadow: 0 0 0 1px #ffd54d inset, 0 6px 22px rgba(255,213,77,.18);
-  background: linear-gradient(180deg, rgba(56,48,20,.9), rgba(24,22,12,.92));
+  color: #ffd54d; border-color: #ffd54d; transform: scale(1.06);
+  box-shadow: 0 0 0 1px #ffd54d inset, 0 10px 28px rgba(255,213,77,.28), 0 12px 30px rgba(0,0,0,.45);
+  background: linear-gradient(180deg, rgba(56,48,20,.92), rgba(24,22,12,.94));
 }
 
-/* Chips (piloto, modo, vueltas) */
+/* Chips (modo, vueltas, calidad): píldoras cristal; activa = CTA dorado */
 .drv, .chips button {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 700;
-  background: linear-gradient(180deg, rgba(28,39,64,.9), rgba(15,20,36,.9));
-  border: 1.5px solid rgba(255,255,255,.16); color: #cfd8ea;
-  transition: border-color .12s, color .12s, box-shadow .12s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 800;
+  background: linear-gradient(180deg, rgba(30,41,68,.82), rgba(13,18,34,.82));
+  border: 1px solid rgba(255,255,255,.16); color: #cfd8ea;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.1);
+  transition: border-color .14s, color .14s, box-shadow .14s, background .14s, transform .14s;
 }
-.drv:hover, .chips button:hover { border-color: rgba(255,213,77,.5); }
+.drv:hover, .chips button:hover { border-color: rgba(255,213,77,.55); color: #ffe9a8; transform: translateY(-1px); }
 /* ---- Selector de piloto v1.103: kart grande 3D a un lado, ficha al otro ---- */
 .dsel { display: flex; flex-direction: column; gap: 10px; --dc: #ffd54d; }
 /* Ficha cristal a la derecha: nombre grande + especialidad + barras */
@@ -165,8 +197,10 @@ button:disabled { opacity: .4; pointer-events: none; }
   opacity: .85; font-variant-numeric: tabular-nums;
 }
 .drv.active, .chips button.active {
-  border-color: #ffd54d; color: #ffd54d;
-  box-shadow: 0 0 0 1px #ffd54d inset, 0 4px 16px rgba(255,213,77,.2);
+  border-color: rgba(255,213,77,.85); color: #17120a;
+  background: linear-gradient(180deg, #ffd05a, #f59e0b 58%, #df8500);
+  box-shadow: 0 8px 22px rgba(245,158,11,.42), inset 0 1px 0 rgba(255,255,255,.55);
+  text-shadow: 0 1px 0 rgba(255,255,255,.28);
 }
 .drv-ico {
   width: 16px; height: 16px; border-radius: 50%;
@@ -376,22 +410,23 @@ button:disabled { opacity: .4; pointer-events: none; }
 @keyframes paneIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 .pane-hint { margin-top: 12px; }
 #driver-select { text-align: left; }
-/* Circuitos: elevación + glow al pasar el dedo/cursor (el piloto usa .dc) */
+/* Circuitos del carrusel: elevación + glow al pasar el dedo/cursor */
 .track-card { transition: transform .16s, box-shadow .16s, border-color .16s; }
 .track-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.04);
   box-shadow: 0 10px 24px rgba(0, 0, 0, .5), 0 0 16px rgba(255, 213, 77, .18);
 }
 .track-card.active {
+  transform: scale(1.06);
   box-shadow: 0 0 0 2px rgba(255, 213, 77, .35), 0 10px 26px rgba(0, 0, 0, .55), 0 0 20px rgba(255, 213, 77, .28);
 }
-/* Chips en píldora con glow del activo */
-.chips button { border-radius: 999px; }
-.chips button.active { box-shadow: 0 0 16px rgba(255, 213, 77, .4), inset 0 0 0 1px rgba(255, 213, 77, .5); }
-#paint-select { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; padding: 8px 0; }
+/* Chips en píldora: el activo conserva el glow dorado del CTA */
+.chips button.active { box-shadow: 0 8px 22px rgba(245,158,11,.42), inset 0 1px 0 rgba(255,255,255,.55), 0 0 16px rgba(255,213,77,.25); }
+#paint-select { padding: 2px 0; }
+/* Lacas del carrusel: circunferencia de cristal, activa agrandada y con glow */
 .sw {
-  position: relative;
-  width: clamp(46px, 7.2vh, 62px); height: clamp(46px, 7.2vh, 62px);
+  position: relative; flex: none; scroll-snap-align: center;
+  width: clamp(52px, 8vh, 68px); height: clamp(52px, 8vh, 68px);
   border-radius: 50%; border: 3px solid rgba(255,255,255,.28); cursor: pointer;
   box-shadow: inset 0 2px 4px rgba(255, 255, 255, .38), inset 0 -10px 14px rgba(0,0,0,.35), 0 5px 16px rgba(0,0,0,.45);
   transition: transform .12s, border-color .12s, box-shadow .12s;
@@ -687,9 +722,12 @@ select, input { font: inherit; }
   .menu-dots { gap: 7px; }
   .menu-dots i { width: 8px; height: 8px; }
   .sec { margin: 6px 0 6px; }
-  #track-select { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .car-track { gap: 8px; padding: 6px 2px; }
+  .car-nav { width: 34px; height: 34px; }
+  .car-ico { width: 15px; height: 15px; }
+  .track-card { width: clamp(128px, 32vw, 152px); padding: 5px 5px 4px; gap: 3px; }
   .track-card .tmap { height: 36px; }
-  .track-card { padding: 5px 5px 4px; gap: 3px; }
+  .sw { width: 48px; height: 48px; }
   .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }
   /* Ficha compacta en apaisado bajo (v1.103) */
   .dhero { width: min(300px, 46%); padding: 8px 12px; }
@@ -743,9 +781,12 @@ select, input { font: inherit; }
   .menu-foot .nav { min-width: 84px; padding: 6px 10px; font-size: 12px; }
   .chips button { padding: 5px 9px; font-size: 12px; }
   #btn-play { margin-top: 8px; padding: 9px 26px; font-size: 16px; }
-  #track-select { gap: 6px; }
+  .car-track { gap: 6px; padding: 4px 2px; }
+  .car-nav { width: 30px; height: 30px; }
+  .car-ico { width: 14px; height: 14px; }
+  .track-card { width: clamp(118px, 34vw, 138px); padding: 4px 4px 3px; }
   .track-card .tmap { height: 28px; }
-  .track-card { padding: 4px 4px 3px; }
+  .sw { width: 42px; height: 42px; }
   .podio { padding: 8px 14px; }
   .podio-pos { font-size: 34px; }
   /* Resultados compactos: la tabla de 8 pilotos debe caber bajo la cabecera

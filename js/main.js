@@ -1250,7 +1250,7 @@ const kartIndexOf = (o) => {
 };
 addEventListener('pointerdown', (e) => {
   if (state !== 'menu' || showDrag) return;
-  if (e.target.closest?.('button, .dc, .dcar-track, input, select, a, .sw, .chips')) return;
+  if (e.target.closest?.('button, .car-track, .car-nav, .track-card, input, select, a, .sw, .chips')) return;
   showDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, a0: showAngle, moved: 0 };
 }, { passive: true });
 addEventListener('pointermove', (e) => {
