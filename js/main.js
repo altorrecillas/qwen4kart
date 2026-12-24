@@ -36,13 +36,13 @@ const settings = (() => {
 const saveSettings = () => {
   try { localStorage.setItem('karts-settings', JSON.stringify(settings)); } catch { }
 };
-// Clima elegido en ajustes (auto = el del circuito; random = sorpresa por carga)
-{
-  let ws = settings.weather;
-  if (ws === 'random') ws = ['clear', 'rain', 'dusk', 'night'][(Math.random() * 4) | 0];
-  if (ws && ws !== 'auto' && WEATHER[ws]) TRACK.weather = ws;
-}
-const W = WEATHER[TRACK.weather] ?? WEATHER.clear;   // clima y hora del circuito
+// Clima (v1.100): los circuitos ya NO llevan clima fijo. Por defecto ALEATORIO
+// (se re-tira en cada carrera) o el elegido en ajustes; 'auto' heredado = random.
+settings.weather ??= 'random';
+if (!WEATHER[settings.weather]) settings.weather = 'random';   // 'auto' heredado → random
+const pickWeather = () => ['clear', 'rain', 'dusk', 'night'][(Math.random() * 4) | 0];
+let WKEY = WEATHER[settings.weather] ? settings.weather : pickWeather();
+let W = WEATHER[WKEY] ?? WEATHER.clear;   // clima y hora vigentes (muta al aplicar)
 // Vueltas: URL (debug) > ajuste del menú > valor del circuito
 const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || settings.laps || TRACK.laps || 3, 1, 5);
 // Nivel: automático detecta el dispositivo; 'high'/'low' fuerzan (calidad.js)
@@ -182,32 +182,37 @@ sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 
 // ---------- Mundo ----------
-const track = createTrack(scene, Q.tier, TRACK);
+const track = createTrack(scene, Q.tier, TRACK, WKEY);
 track.setWet(W.rain);
 ui.setTrack(track);
-// Volumen de lluvia alrededor del jugador (count segun tier)
-const rainFX = W.rain ? createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200) : null;
+// Volumen de lluvia alrededor del jugador (count segun tier); se crea SIEMPRE
+// y se conmuta con el clima (v1.100: clima aleatorio/elegible sin recargar)
+const rainFX = createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200);
+rainFX.points.visible = !!W.rain;
 // Laca clearcoat en las pinturas solo en tier alto (GPU de referencia)
 setPaintClearcoat(Q.tier === 'high');
-// Bandada de aves lejanas (no con lluvia); de noche, silueta más clara
-const birds = W.rain ? null : new Birds(scene, 10, W.night >= 0.5 ? 0x6b7686 : 0x2a2f3a);
+// Bandada de aves lejanas (se oculta con lluvia); de noche, silueta más clara
+const birds = new Birds(scene, 10, (W.night ?? 0) >= 0.5 ? 0x6b7686 : 0x2a2f3a);
+birds.mesh.visible = !W.rain;
 // Tormenta: destellos de relámpago (luz direccional breve, doble pulso)
-const storm = !!W.storm;
+let storm = !!W.storm;
 const boltLight = new THREE.DirectionalLight(0xdfe9ff, 0);
 scene.add(boltLight, boltLight.target);
 let boltT = 2.5 + Math.random() * 4, bolt = 0;
-// Luciérnagas en circuitos nocturnos
-const fireflies = (W.night ?? 0) >= 0.6 ? new Fireflies(scene, 40) : null;
-// Fuegos artificiales: mismos gates que las luciérnagas (noche)
-const fireworks = fireflies ? new Fireworks(scene) : null;
+// Luciérnagas y fuegos de resultados: siempre creados, se conmutan de noche
+const fireflies = new Fireflies(scene, 40);
+fireflies.points.visible = (W.night ?? 0) >= 0.6;
+const fireworks = new Fireworks(scene);
 // Ondas de lluvia en el asfalto mojado (mismo gate que las gotas)
-const ripples = rainFX ? new Ripples(scene) : null;
+const ripples = new Ripples(scene);
+ripples.mesh.visible = !!W.rain;
 // Gotas en la "lente" (overlay 2D) bajo la lluvia: salpicaduras fijas y
 // chorreones que resbalan; barato (canvas DOM) y muy arcade
 let lensFX = null;
-if (W.rain) {
+{
   const cv = document.createElement('canvas');
   cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.8';
+  if (!W.rain) cv.style.display = 'none';   // se conmuta con el clima (v1.100)
   document.body.appendChild(cv);
   const g = cv.getContext('2d');
   const dpr = Math.min(devicePixelRatio || 1, 1.5);   // clamp: lente 2D barata
@@ -344,9 +349,48 @@ function updateLens(dt, active) {
 // Faros delanteros (noche): spotlight real que ilumina el asfalto por delante
 // del jugador (los conos aditivos de los karts solo son visuales)
 let headlight = null;
-if ((W.night ?? 0) >= 0.6) {
+{
   headlight = new THREE.SpotLight(0xffe9c0, 20, 42, 0.46, 0.55, 0.9);
+  headlight.visible = (W.night ?? 0) >= 0.6;   // se conmuta con el clima (v1.100)
   scene.add(headlight, headlight.target);
+}
+
+// Aplica un clima en caliente (v1.100): luces, cielo, niebla, exposición,
+// asfalto mojado, fauna/FX y agarre de los karts. Sin recargar la página.
+function applyWeather(ws) {
+  WKEY = ws;
+  W = WEATHER[ws] ?? WEATHER.clear;
+  const night = W.night ?? 0;
+  renderer.toneMappingExposure = W.exposure ?? 1.15;
+  sunDir.set(...(W.sunDir ?? [70, 110, 40])).normalize();
+  sun.color.set(W.sunColor ?? THEME.sun ?? 0xfff2d6);
+  sun.intensity = W.sunInt ?? 2.4;
+  const sr = Q.shadowRange * (W.wideShadow ?? 1);
+  sun.shadow.camera.left = -sr; sun.shadow.camera.right = sr;
+  sun.shadow.camera.top = sr; sun.shadow.camera.bottom = sr;
+  sun.shadow.camera.updateProjectionMatrix();
+  hemi.color.set(W.sky ?? THEME.sky);
+  hemi.groundColor.set(W.hemiGround ?? THEME.hemiGround ?? 0x3e7a46);
+  hemi.intensity = W.hemiInt ?? 0.5;
+  scene.background.set(W.sky ?? THEME.sky);
+  sky.setColors(W.sky ?? THEME.sky, W.sunColor ?? THEME.sun, W.hemiGround ?? THEME.hemiGround);
+  sky.setSunDir(sunDir);
+  sky.setNight(night);
+  sky.setCloud(W.cloud ?? 0.4, W.cloudTint ?? 0xffffff);
+  sky.refreshEnv();   // PMREM con el clima ya aplicado
+  scene.fog.color.set(W.fogColor ?? sky.horizon.getHex());
+  scene.fog.near = W.fogNear ?? 150;
+  track.setWet(!!W.rain);
+  rainFX.points.visible = !!W.rain;
+  ripples.mesh.visible = !!W.rain;
+  birds.mesh.visible = !W.rain;
+  birds.mesh.material.color.set(night >= 0.5 ? 0x6b7686 : 0x2a2f3a);
+  fireflies.points.visible = night >= 0.6;
+  if (track.night) track.night.visible = night >= 0.6;   // postes, neón, luciérnagas de pista
+  if (lensFX) lensFX.cv.style.display = W.rain ? '' : 'none';
+  headlight.visible = night >= 0.6;
+  storm = !!W.storm;
+  for (const k of karts) { k.grip = W.grip ?? 1; k.lightsOn = !!W.lights; }
 }
 
 const karts = ROSTER.map((r, i) => {
@@ -828,6 +872,13 @@ function placeGrid() {
 }
 
 function startRace() {
+  // Clima aleatorio: se re-tira en CADA carrera (distinto del anterior)
+  if (settings.weather === 'random') {
+    let ws = WKEY;
+    while (ws === WKEY) ws = pickWeather();
+    applyWeather(ws);
+    ui.toast('🎲 Clima: ' + W.label);
+  }
   menuFX.setVisible(false);
   playerIdx = THREE.MathUtils.clamp(settings.driver ?? 0, 0, karts.length - 1);
   player = karts[playerIdx];
@@ -1220,8 +1271,12 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
 });
 // Clima: el elegido se aplica en la carga del módulo (arriba); cambiarlo recarga
 const weatherEl = document.getElementById('set-weather');
-weatherEl.value = ['auto', 'random', 'clear', 'rain', 'dusk', 'night'].includes(settings.weather) ? settings.weather : 'auto';
-weatherEl.addEventListener('change', (e) => { settings.weather = e.target.value; saveSettings(); location.reload(); });
+weatherEl.value = ['random', 'clear', 'rain', 'dusk', 'night'].includes(settings.weather) ? settings.weather : 'random';
+weatherEl.addEventListener('change', (e) => {
+  settings.weather = e.target.value; saveSettings();
+  // Aplicación inmediata (v1.100): 'random' se re-tira al instante para verlo
+  applyWeather(settings.weather === 'random' ? pickWeather() : settings.weather);
+});
 // Instalación PWA: boton en Ajustes. Con beforeinstallprompt dispara el prompt
 // nativo; si el navegador no lo ofrece (iOS, ya instalada…), muestra instrucciones
 const installEl = document.getElementById('btn-install');
@@ -2041,8 +2096,8 @@ function animate() {
   updateConfetti(wDt);
   if (particles) particles.update(wDt);
   skids.update(wDt);
-  if (birds) birds.update(wDt);
-  if (fireflies) fireflies.update(wDt);
+  if (birds.mesh.visible) birds.update(wDt);
+  if (fireflies.points.visible) fireflies.update(wDt);
   if (storm) {
     // relámpago: cuenta atrás → doble pulso de luz y se apaga
     boltT -= wDt;
@@ -2058,7 +2113,7 @@ function animate() {
     if (bolt > 0) bolt -= wDt;
   }
   // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
-  if (rainFX) {
+  if (W.rain) {
     rainFX.update(wDt, player.pos);
     if (particles) {
       for (const k of karts) {
@@ -2145,7 +2200,7 @@ function animate() {
   }
 
   // Fuegos artificiales en los resultados de circuito nocturno
-  if (state === 'results' && fireworks) {
+  if (state === 'results' && (W.night ?? 0) >= 0.6) {
     fwT -= dt;
     if (fwT <= 0) {
       fwT = 1.1 + Math.random() * 0.9;
@@ -2185,6 +2240,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 // Depuración/automatización
-window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, coins, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, pads, audio, get cam() { return camMode; }, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
+window.__dbg = { karts, player, track, input, useItem, ui, camera, scene, birds, fireflies, trails, particles, fireworks, renderer, ripples, headlight, lensFX, speedFX, playerHalo, nameTags, coins, pads, audio, get weather() { return WKEY; }, get cam() { return camMode; }, get bank() { return coinBank; }, bankAdd: (n) => { coinBank += n; saveBank(); }, dbgFinish: (v) => { if (state === 'race') { finishDelay = v; finishPending = true; } }, winFx: victoryBursts, get state() { return state; } };
 
 animate();

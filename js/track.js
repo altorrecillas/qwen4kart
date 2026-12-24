@@ -209,7 +209,7 @@ function personGeo() {
 const SHIRTS = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0xe67e22, 0xecf0f1, 0x1abc9c];
 const SKINS = [0xffdbac, 0xf1c27f, 0xe0ac69, 0xc68642, 0x8d5524];
 
-export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
+export function createTrack(scene, quality = 'high', def = TRACKS[0], weather = def.weather) {
   const theme = def.theme || {};
   const N = def.samples || 360;
   const scale = def.scale || 1;
@@ -631,8 +631,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     });
   }
 
-  // ---- Alumbrado nocturno: postes con bulbo cálido y charco de luz en pista ----
-  if (def.weather === 'night') {
+  // ---- Decorado nocturno: postes con bulbo cálido y charco de luz en pista,
+  // luciérnagas y bordes neón. Se construye SIEMPRE y su visibilidad la
+  // conmuta el clima (v1.100: clima aleatorio/elegible en cualquier circuito)
+  const nightG = new THREE.Group();
+  {
     const lampStatic = new THREE.Group();
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x3a4150 });
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2ae, toneMapped: false });
@@ -693,7 +696,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       pools.push(g);
     }
     bakeStatic(lampStatic);
-    group.add(lampStatic);
+    nightG.add(lampStatic);
     const pc = document.createElement('canvas');
     pc.width = pc.height = 128;
     const pg = pc.getContext('2d');
@@ -711,7 +714,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         map: poolTex, transparent: true, depthWrite: false, toneMapped: false
       }));
       pool.renderOrder = 3;
-      group.add(pool);
+      nightG.add(pool);
     }
     // Luciérnagas: puntos cálidos aditivos que flotan junto a la pista
     {
@@ -789,7 +792,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       flies.renderOrder = 4;
       fireflyData.attr = fgeo.getAttribute('position');
       window.__flyMinD = flyMinD;  // hook de auditoría: clearance por luciérnaga
-      group.add(flies);
+      nightG.add(flies);
     }
     // Bordes neón: cintas aditivas a ambos lados de la calzada (look Tron
     // nocturno); el pulso lo da updateDecor
@@ -827,9 +830,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         color: 0x35d0ff, transparent: true, opacity: 0.4, depthWrite: false,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
       });
-      group.add(new THREE.Mesh(rg2, neonMat));
+      nightG.add(new THREE.Mesh(rg2, neonMat));
     }
   }
+  nightG.visible = weather === 'night';
+  group.add(nightG);
 
   // ---- Banderas ----
   function makeFlag(color) {
@@ -1925,6 +1930,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   };
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
+    night: nightG,
     env: { houses: houseN, corrTrees, heroTrees },
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
     heightAt,

@@ -127,6 +127,20 @@ export function createSky(scene, renderer, theme, sunDir, opts = {}) {
 
   return {
     horizon,
+    // Cambio de clima en caliente (v1.100): recolorea domo y actualiza el
+    // horizonte compartido con la niebla; el PMREM se regenera luego
+    setColors(zenithHex, sunHex, groundHex) {
+      const top = mat.uniforms.uTop.value;
+      top.set(zenithHex);
+      const hz = horizon.copy(top).lerp(new THREE.Color(0xffffff), 0.3);
+      mat.uniforms.uHorizon.value.copy(hz);
+      mat.uniforms.uGround.value.copy(top).lerp(new THREE.Color(groundHex), 0.55);
+      mat.uniforms.uSunColor.value.set(sunHex);
+    },
+    setSunDir(dir) {
+      mat.uniforms.uSunDir.value.copy(dir).normalize();
+      mat.uniforms.uMoonDir.value.set(-dir.x, Math.max(dir.y, 25), -dir.z).normalize();
+    },
     setNight(v) { mat.uniforms.uNight.value = v; },
     setCloud(cover, tint) {
       mat.uniforms.uCover.value = cover;

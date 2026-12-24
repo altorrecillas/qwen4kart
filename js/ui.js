@@ -93,14 +93,12 @@ export class UI {
   buildTracks(defs, activeIdx, cb) {
     const box = this.el('track-select');
     box.innerHTML = '';
-    const WICON = { clear: '☀️ Despejado', rain: '🌧️ Lluvia', dusk: '🌇 Atardecer', night: '🌙 Noche' };
     const MEDICON = { oro: '🥇', plata: '🥈', bronce: '🥉' };
     defs.forEach((d, i) => {
       const b = document.createElement('button');
       b.className = 'track-card';
       const med = MEDICON[medal(i)];
       b.innerHTML = `${this.trackOutlineSVG(d.controls)}<span class="tc-name">${d.name}</span>`
-        + (WICON[d.weather] ? `<span class="tc-w">${WICON[d.weather]}</span>` : '')
         + (med ? `<span class="tc-m" title="Medalla en tu mejor vuelta">${med}</span>` : '');
       b.addEventListener('click', () => cb(i));
       box.appendChild(b);
