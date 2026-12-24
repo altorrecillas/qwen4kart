@@ -117,8 +117,14 @@
       </section>
 
       <footer class="menu-foot">
-        <button id="btn-prev" class="nav">← Atrás</button>
-        <button id="btn-next" class="nav">Siguiente →</button>
+        <button id="btn-prev" class="nav nav-ghost" aria-label="Paso anterior">
+          <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Atrás</span>
+        </button>
+        <button id="btn-next" class="nav nav-next" aria-label="Paso siguiente">
+          <span>Siguiente</span>
+          <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </footer>
     </div>
   </div>
@@ -284,6 +290,6 @@
   <script type="module" src="./js/main.js"></script>
   <!-- Versión en la esquina inferior derecha: visible solo con menú/ajustes
        abiertos (fuera de los paneles: su backdrop-filter anclaba el fixed) -->
-  <p class="version ver-badge">v1.104.0</p>
+  <p class="version ver-badge">v1.105.0</p>
 </body>
 </html>

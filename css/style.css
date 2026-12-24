@@ -412,9 +412,35 @@ button:disabled { opacity: .4; pointer-events: none; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.09);
 }
-.menu-foot .nav { min-width: 118px; font-weight: 700; }
+.menu-foot .nav {
+  min-width: 118px; font-weight: 800; letter-spacing: .02em; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
 .menu-foot #btn-prev.ghost { visibility: hidden; }
 .menu-foot .nav:hover { transform: translateY(-1px); border-color: rgba(255,213,77,.6); box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(255,213,77,.22); }
+.nav-ico { width: 16px; height: 16px; flex: none; }
+/* Atrás: secundario de cristal; Siguiente: CTA dorado con barrido de luz */
+.menu-foot .nav-ghost {
+  color: #cfd8ea; border: 1px solid rgba(255,255,255,.16);
+  background: linear-gradient(180deg, rgba(30,41,68,.82), rgba(13,18,34,.82));
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.menu-foot .nav-ghost:hover { color: #ffe9a8; border-color: rgba(255,213,77,.45); }
+.menu-foot .nav-next {
+  position: relative; overflow: hidden; border: none; color: #17120a;
+  background: linear-gradient(180deg, #ffd05a, #f59e0b 58%, #df8500);
+  box-shadow: 0 10px 26px rgba(245,158,11,.42), inset 0 1px 0 rgba(255,255,255,.55);
+  text-shadow: 0 1px 0 rgba(255,255,255,.28);
+}
+.menu-foot .nav-next::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent);
+  transform: skewX(-20deg); animation: bigSheen 3s ease-in-out infinite; pointer-events: none;
+}
+.menu-foot .nav-next:hover {
+  color: #17120a; filter: brightness(1.06);
+  box-shadow: 0 13px 34px rgba(245,158,11,.62), inset 0 1px 0 rgba(255,255,255,.55);
+}
 /* v1.104: ajustes y maximizar en esquinas superiores, fuera del kart y la ficha */
 .menu-util {
   position: absolute; z-index: 3; pointer-events: none;
