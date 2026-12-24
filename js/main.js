@@ -1366,9 +1366,15 @@ const menuFX = createMenuFX(document.getElementById('menu-fx'));
 
 // Fullscreen lo antes posible: al cargar en horizontal, al girar y en cualquier
 // toque/tecla/click hasta conseguirlo. El API exige gesto en móvil → aviso una vez.
-// Ojo: NO se filtra por pointer:coarse (algunos navegadores lo reportan mal y el
-// auto-fullscreen no arrancaba; el botón Jugar sí funcionaba porque no filtra).
+// Reglas de la auditoría v1.115:
+//  - Si el usuario minimiza a propósito (botón, Escape, sistema), NO se vuelve a
+//    maximizar solo; se re-arma únicamente al girar el dispositivo de nuevo.
+//  - Nunca se maximiza dos veces: todo camino comprueba fullscreenElement y, al
+//    conseguirse, se retiran los listeners de reintento.
+//  - Sin API de elemento (iPhone), el botón se oculta y no se intenta nada.
 let fsHinted = false;
+let fsManualOff = false;
+const fsSupported = !!document.documentElement.requestFullscreen;
 const fsLandscape = () => matchMedia('(orientation: landscape)').matches;
 const fsDone = () => { syncFsBtn();
   removeEventListener('pointerdown', fsTry);
@@ -1376,15 +1382,16 @@ const fsDone = () => { syncFsBtn();
   removeEventListener('click', fsTry);
   removeEventListener('keydown', fsTry);
 };
-const fsTry = () => {
+const fsTry = (e) => {
+  if (e?.target?.closest?.('#btn-fs')) return;   // el botón ya gestiona su propia petición
   if (document.fullscreenElement) return fsDone();
-  if (!fsLandscape()) return;
+  if (fsManualOff || !fsSupported || !fsLandscape()) return;
   document.documentElement.requestFullscreen?.().then(fsDone).catch(() => {
     if (!fsHinted) { fsHinted = true; ui.toast('📱 Toca la pantalla para jugar a pantalla completa'); }
   });
 };
 const tryAutoFS = () => {
-  if (document.fullscreenElement) return;
+  if (document.fullscreenElement || fsManualOff || !fsSupported) return;
   if (!fsLandscape()) return;
   addEventListener('pointerdown', fsTry, { passive: true });   // reintenta en cada interacción hasta conseguirlo
   addEventListener('touchstart', fsTry, { passive: true });
@@ -1393,9 +1400,10 @@ const tryAutoFS = () => {
   document.documentElement.requestFullscreen?.().then(fsDone).catch(fsTry);
 };
 tryAutoFS();
-window.addEventListener('orientationchange', tryAutoFS, { passive: true });
+window.addEventListener('orientationchange', () => { fsManualOff = false; tryAutoFS(); }, { passive: true });
 window.addEventListener('resize', tryAutoFS, { passive: true });   // refuerzo: gira sin orientationchange
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tryAutoFS(); });
+if (!fsSupported) document.getElementById('btn-fs')?.style.setProperty('display', 'none');
 
 // ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
 const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
@@ -1562,13 +1570,14 @@ const rangeFill = (el) => {
 });
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen?.().then(syncFsBtn).catch(() => { });
+  if (document.fullscreenElement) { fsManualOff = true; document.exitFullscreen?.().then(syncFsBtn).catch(() => { }); }
   else document.documentElement.requestFullscreen?.().then(syncFsBtn).catch(() => { });
 }
 
-// v1.114: el botón refleja el estado real — maximizado ⇒ "Minimizar" (sale),
+// v1.114/1.115: el botón refleja el estado real — maximizado ⇒ "Minimizar" (sale),
 // minimizado ⇒ "Maximizar". Se sincroniza en cualquier cambio (auto-fullscreen,
-// Jugar, tecla, sistema) vía fullscreenchange.
+// Jugar, tecla, sistema) vía fullscreenchange; si el usuario sale, se marca
+// fsManualOff para no volver a maximizar por su cuenta hasta el próximo giro.
 function syncFsBtn() {
   const on = !!document.fullscreenElement;
   const b = document.getElementById('btn-fs');
@@ -1579,7 +1588,16 @@ function syncFsBtn() {
   b.setAttribute('aria-label', on ? 'Minimizar' : 'Pantalla completa');
   b.title = on ? 'Minimizar' : 'Pantalla completa';
 }
-document.addEventListener('fullscreenchange', syncFsBtn);
+let fsWasOn = false;
+const fsChanged = () => {
+  const on = !!document.fullscreenElement;
+  if (on) fsManualOff = false;                 // entró en fullscreen a petición → re-arma el auto
+  else if (fsWasOn) fsManualOff = true;       // el usuario salió a propósito
+  fsWasOn = on;
+  syncFsBtn();
+};
+document.addEventListener('fullscreenchange', fsChanged);
+document.addEventListener('webkitfullscreenchange', fsChanged);
 syncFsBtn();
 
 addEventListener('keydown', (e) => { if (e.code === 'Escape') togglePause(); });
