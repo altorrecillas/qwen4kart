@@ -1372,16 +1372,20 @@ const fsOnce = () => {
   window.removeEventListener('keydown', fsOnce);
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { });
 };
+let fsHinted = false;
 const tryAutoFS = () => {
   if (document.fullscreenElement) return;
   if (!matchMedia('(orientation: landscape) and (pointer: coarse)').matches) return;
   document.documentElement.requestFullscreen?.().catch(() => {
     window.addEventListener('pointerdown', fsOnce);
     window.addEventListener('keydown', fsOnce);
+    // el API exige gesto en móvil: se avisa una vez y el primer toque lo completa
+    if (!fsHinted) { fsHinted = true; ui.toast('📱 Toca la pantalla para jugar a pantalla completa'); }
   });
 };
 tryAutoFS();
 window.addEventListener('orientationchange', tryAutoFS, { passive: true });
+window.addEventListener('resize', tryAutoFS, { passive: true });   // refuerzo: gira sin orientationchange
 
 // ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
 const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];

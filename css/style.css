@@ -897,31 +897,56 @@ select, input { font: inherit; }
    En escritorio (puntero fino) nunca aparece, ni en móvil en horizontal. */
 #rotate { display: none; }
 @media (orientation: portrait) and (pointer: coarse) {
+  /* v1.111: aviso de giro premium — cielo nocturno, aro giratorio, título glow y jaea */
   #rotate {
-    display: flex;
-    position: fixed;
-    inset: 0;
-    z-index: 400;
-    align-items: center;
-    justify-content: center;
-    background: #0b0e14;
-    color: #eef2f8;
-    text-align: center;
+    display: flex; position: fixed; inset: 0; z-index: 400;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(120% 90% at 50% 0%, #1b2b4d 0%, #0b0e14 55%, #070a10 100%);
+    color: #eef2f8; overflow: hidden;
   }
-  #rotate .rotate-card { padding: 24px; }
-  #rotate .rotate-ico {
-    color: #7fd0ff;
-    animation: rotate-wiggle 1.6s ease-in-out infinite;
+  #rotate::before {   /* chispas doradas y azules */
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(circle 2px at 18% 22%, rgba(255,213,77,.8) 99%, transparent 100%),
+      radial-gradient(circle 1.5px at 78% 16%, rgba(127,208,255,.7) 99%, transparent 100%),
+      radial-gradient(circle 2px at 64% 74%, rgba(255,213,77,.55) 99%, transparent 100%),
+      radial-gradient(circle 1.5px at 30% 82%, rgba(127,208,255,.6) 99%, transparent 100%);
+    animation: rot-twinkle 2.4s ease-in-out infinite alternate;
   }
-  #rotate p { margin-top: 14px; font-size: 17px; line-height: 1.45; }
-  #rotate b { color: #7fd0ff; }
+  #rotate .rotate-card {
+    position: relative; padding: 26px 30px 22px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(28,39,64,.75), rgba(13,18,34,.85));
+    border: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.1);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .rotate-ring { position: relative; width: 108px; height: 108px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: center; }
+  .rotate-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+    border: 2px dashed rgba(255,213,77,.4); animation: menuSpin 9s linear infinite; }
+  .rotate-ring::after { content: ''; position: absolute; inset: 10px; border-radius: 50%;
+    box-shadow: 0 0 34px rgba(255,213,77,.25), inset 0 0 24px rgba(127,208,255,.18); }
+  .rotate-ico { color: #ffd54d; filter: drop-shadow(0 0 12px rgba(255,213,77,.45));
+    animation: rotate-wiggle 1.6s ease-in-out infinite; }
+  .rotate-orb { position: absolute; top: -4px; left: 50%; width: 10px; height: 10px; margin-left: -5px;
+    border-radius: 50%; background: #7fd0ff; box-shadow: 0 0 12px #7fd0ff;
+    transform-origin: 5px 53px; animation: menuSpin 2.6s linear infinite; }
+  .rotate-title { margin-top: 16px; font-size: 22px; font-weight: 900; letter-spacing: .14em;
+    color: #ffd54d; text-shadow: 0 0 18px rgba(255,213,77,.45); }
+  .rotate-sub { margin-top: 6px; font-size: 15px; color: #cfd8ea; }
+  .rotate-sub b { color: #7fd0ff; }
+  .rotate-checker { margin-top: 16px; height: 10px; border-radius: 6px; opacity: .8;
+    background: repeating-conic-gradient(#e8e8e8 0 25%, #10141b 0 50%) 0 0 / 20px 20px;
+    animation: rot-slide 1.2s linear infinite; }
 }
 @keyframes rotate-wiggle {
   0%, 100% { transform: rotate(0deg); }
   50% { transform: rotate(70deg); }
 }
+@keyframes rot-twinkle { from { opacity: .5; } to { opacity: 1; } }
+@keyframes rot-slide { to { background-position: 20px 0; } }
 @media (prefers-reduced-motion: reduce) {
-  #rotate .rotate-ico { animation: none; }
+  #rotate .rotate-ico, #rotate .rotate-ring::before, .rotate-orb, #rotate::before, .rotate-checker { animation: none; }
 }
 
 /* ---------- v1.81 UI premium: paneles fluidos, ajustes en tarjeta, toggles ---------- */
