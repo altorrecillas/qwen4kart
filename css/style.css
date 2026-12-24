@@ -606,7 +606,7 @@ select, input { font: inherit; }
 #hud-coins.pulse { animation: coinPop .3s ease; }
 @keyframes coinPop { 50% { transform: scale(1.22); } }
 .tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .45rem; }
-.tc-mini { position: static; width: 46px; height: 46px; border-radius: 50%; border-width: 1.5px; }
+.tc-mini { position: static; width: 38px; height: 38px; border-radius: 50%; border-width: 1.5px; }
 
 #fatal {
   position: fixed; inset: 0; z-index: 20; background: #0b1020;
@@ -721,15 +721,14 @@ select, input { font: inherit; }
   #turbo-wrap { width: 130px; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
 }
 
-/* Apaisado táctil: clasificación arriba en un lateral (nunca en medio, taparía
-   la parte delantera del circuito): diestra → arriba-derecha bajo los minis;
-   zurda → arriba-izquierda. Ultra-compacta en 2 columnas × 4 filas */
+/* Apaisado táctil: pila HUD arriba en el lateral libre (el de la columna de
+   botones): minis → clasificación → velocímetro. Ultra-compacta 2×4 filas,
+   nunca en medio (taparía la parte delantera del circuito) */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) {
   #hud-stand {
     display: grid; grid-template-columns: auto auto; gap: 1px 5px;
     align-content: start;
     left: auto; right: calc(12px + env(safe-area-inset-right));
-    top: calc(60px + env(safe-area-inset-top));
   }
   body:has(#touch.mirror) #hud-stand {
     left: calc(12px + env(safe-area-inset-left)); right: auto;
@@ -737,18 +736,14 @@ select, input { font: inherit; }
   #hud-stand .st { font-size: 9px; padding: 1px 5px 1px 4px; gap: 3px; }
   #hud-stand .st i { width: 7px; height: 7px; }
   #hud-stand .st b { width: 10px; font-size: 8.5px; }
-  /* Toast: pastilla compacta en un lateral, bajo la clasificación (y123) y
-     por encima de GAS/columna (y205 incluso al 130%). OJO: definir top y
-     bottom:auto a la vez — si solo se fija top, el fixed se estira por el
-     bottom heredado y ocupa medio écran (bug v1.84) */
+  /* Toast: pastilla compacta arriba-centro bajo el minimapa (los laterales
+     ocupan clasificación/velocímetro/columna). OJO: top y bottom:auto a la
+     vez — si solo se fija top, el fixed se estira (bug v1.84) */
   #toast {
-    top: calc(128px + env(safe-area-inset-top)); bottom: auto;
-    left: auto; right: calc(12px + env(safe-area-inset-right)); transform: none;
-    font-size: 12.5px; padding: 3px 10px; max-width: 42vw;
+    top: calc(env(safe-area-inset-top, 0px) + 6.3rem); bottom: auto;
+    left: 50%; right: auto; transform: translateX(-50%);
+    font-size: 12.5px; padding: 3px 10px; max-width: 46vw;
     white-space: normal; text-align: center;
-  }
-  body:has(#touch.mirror) #toast {
-    left: calc(12px + env(safe-area-inset-left)); right: auto;
   }
 }
 

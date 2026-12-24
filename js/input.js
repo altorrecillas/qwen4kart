@@ -93,8 +93,11 @@ export class Input {
 
     press('gas', (v) => { this.gasTouch = v; });
     press('brake', (v) => { this.brakeTouch = v; });
-    // Derrape: mantener (sostener), pulso (un toque activa, otro suelta)
+    // Derrape: mantener (sostener + arrastrar sobre el botón para girar),
+    // pulso (un toque activa, otro suelta)
     for (const el of all('drift')) {
+      let dragId = null, dragX0 = 0;
+      const span = () => Math.max(44, innerWidth * 0.085);
       el.addEventListener('pointerdown', (e) => {
         if (this.driftMode === 'pulso') {
           this.driftTouch = !this.driftTouch;
@@ -103,11 +106,25 @@ export class Input {
         } else {
           el.classList.add('on');
           this.driftTouch = true;
+          // Captura + arrastre horizontal sobre el propio botón: se derrapa y
+          // se gira con el mismo dedo (multi-touch: el otro dedo puede girar
+          // en la zona libre como siempre)
+          el.setPointerCapture(e.pointerId);
+          dragId = e.pointerId; dragX0 = e.clientX;
         }
         e.preventDefault();
       });
+      el.addEventListener('pointermove', (e) => {
+        if (this.driftMode === 'pulso' || e.pointerId !== dragId || !this.driftTouch) return;
+        const dx = dragX0 - e.clientX; // dedo a la izquierda → giro a la izquierda (+)
+        this.steerTouch = Math.max(-1, Math.min(1, dx / span()));
+      });
       const offDrift = (e) => {
-        if (this.driftMode !== 'pulso') { this.driftTouch = false; el.classList.remove('on'); pop(el); }
+        if (this.driftMode !== 'pulso') {
+          this.driftTouch = false; el.classList.remove('on');
+          if (e.pointerId === dragId) { dragId = null; this.steerTouch = 0; }
+          pop(el);
+        }
         e.preventDefault();
       };
       el.addEventListener('pointerup', offDrift);

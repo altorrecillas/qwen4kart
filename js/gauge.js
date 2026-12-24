@@ -29,8 +29,8 @@ export class Gauge {
   constructor(canvas) {
     this.canvas = canvas;
     this.dpr = window.devicePixelRatio || 1;
-    canvas.style.width = '130px';
-    canvas.style.height = '130px';
+    // El tamaño visual lo fija el CSS (130 base, 104 táctil, 80 zurda); el
+    // backing store 130×dpr se reduce nítido en las tallas menores
     canvas.width = Math.round(130 * this.dpr);
     canvas.height = Math.round(130 * this.dpr);
     this.x = canvas.getContext('2d');

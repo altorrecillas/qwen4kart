@@ -18,21 +18,24 @@
   width: 130px; height: 130px; pointer-events: none; z-index: 5;
 }
 @media (pointer: coarse) {
-  /* En táctil la esquina inferior derecha es de los pedales: el cuadrante va bajo la pausa */
+  /* En táctil la esquina inferior derecha es de los pedales: el cuadrante va
+     en la pila HUD del lateral libre (minis → clasificación → velocímetro) */
   #gauge-canvas {
     right: calc(env(safe-area-inset-right, 0px) + .8rem);
-    top: calc(env(safe-area-inset-top, 0px) + 4.6rem);
-    bottom: auto; width: 104px; height: 104px;
+    top: calc(env(safe-area-inset-top, 0px) + 7.6rem);
+    bottom: auto; width: 80px; height: 80px;
   }
 }
 
-/* Apaisado táctil (cualquier mano): el velocímetro va abajo-centro — libre en
-   diestra (pedales en los extremos) y en zurda (la columna espejada usa arriba-derecha) */
-@media (pointer: coarse) and (orientation: landscape) {
-  #gauge-canvas {
-    top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem);
-    left: 50%; right: auto; transform: translateX(-50%);
-  }
+/* Zurda (ajuste táctil): la pila HUD pasa al lateral izquierdo (arriba-derecha
+   es de la columna espejada) */
+body:has(#touch.mirror) #gauge-canvas {
+  left: calc(env(safe-area-inset-left, 0px) + .8rem); right: auto;
+}
+/* En vertical zurda la clasificación (izquierda, 8 filas) llega hasta y200:
+   el velocímetro va a la derecha, libre hasta la columna espejada (y513+) */
+@media (pointer: coarse) and (orientation: portrait) {
+  body:has(#touch.mirror) #gauge-canvas { left: auto; right: calc(env(safe-area-inset-right, 0px) + .8rem); }
 }
 
 /* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
@@ -55,7 +58,7 @@
   /* Chips de vueltas más pequenos y camara/pausa mas discretas: sin choque en 360px */
   #hud-top { left: calc(8px + env(safe-area-inset-left, 0px)); }
   #hud-lap, #hud-pos { font-size: 11.5px; padding: 4px 8px; }
-  .tc-mini { width: 46px; height: 46px; }
+  .tc-mini { width: 38px; height: 38px; }
   #speed-box {
     top: calc(env(safe-area-inset-top, 0px) + 9.8rem);
     left: 50%; right: auto; bottom: auto;
