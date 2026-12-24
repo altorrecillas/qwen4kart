@@ -1229,27 +1229,90 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const nTrees = quality === 'low' ? 46 : 80;
   const nRocks = quality === 'low' ? 16 : 28;
   let placed = 0, guard = 0;
-  while (placed < nTrees && guard++ < nTrees * 40) {
-    const x = (Math.random() * 2 - 1) * 210, z = (Math.random() * 2 - 1) * 210;
-    if (!clearOfTrack(x, z, 8)) continue;
-    const s = 0.8 + Math.random() * 0.9;
+  const addTree = (x, z, s) => {
     treeSpots.push({ x, z, s });
-    const t = makeTree(s, theme.tree ?? 0x2e7d32, placed % 4);
+    const t = makeTree(s, theme.tree ?? 0x2e7d32, treeSpots.length % 4);
     t.position.set(x, 0, z);
     t.rotation.y = Math.random() * Math.PI * 2;
     trees.add(t);
     swayers.push({ obj: t, phase: Math.random() * 6.28 });
-    placed++;
+  };
+  // 60% del arbolado EN CORREDOR (pegado a la pista, estilo ground-cover de
+  // Forza): nunca se conduce tramos vacíos; el resto se dispersa en la caja
+  const nCorrTrees = Math.floor(nTrees * 0.6);
+  let corrTrees = 0, heroTrees = 0, houseN = 0;
+  placed = 0; guard = 0;
+  while (placed < nCorrTrees && guard++ < nCorrTrees * 30) {
+    const i = (Math.random() * N) | 0;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const off = HALF + 6 + Math.random() * 49;
+    const x = pts[i].x + nrm[i].x * side * off + (Math.random() - 0.5) * 6;
+    const z = pts[i].z + nrm[i].z * side * off + (Math.random() - 0.5) * 6;
+    if (!clearOfTrack(x, z, 8)) continue;
+    addTree(x, z, 0.8 + Math.random() * 0.9);
+    placed++; corrTrees++;
   }
   placed = 0; guard = 0;
-  while (placed < nRocks && guard++ < nRocks * 40) {
-    const x = (Math.random() * 2 - 1) * 200, z = (Math.random() * 2 - 1) * 200;
-    if (!clearOfTrack(x, z, 7)) continue;
+  while (placed < nTrees - nCorrTrees && guard++ < nTrees * 40) {
+    const x = (Math.random() * 2 - 1) * 210, z = (Math.random() * 2 - 1) * 210;
+    if (!clearOfTrack(x, z, 8)) continue;
+    addTree(x, z, 0.8 + Math.random() * 0.9);
+    placed++;
+  }
+  // Hero trees en el exterior de las curvas más cerradas (Forza FH3 / MK:
+  // hitos que marcan la línea de visión y guían la mirada antes de la curva)
+  {
+    const cand = [];
+    for (let i = 0; i < N; i++) if (Math.abs(curv[i]) > 0.05) cand.push({ i, c: Math.abs(curv[i]) });
+    cand.sort((a, b) => b.c - a.c);
+    const hero = [];
+    let n = 0;
+    for (const { i } of cand) {
+      if (n >= 5) break;
+      let tooClose = false;
+      for (const h of hero) if (Math.min(Math.abs(h - i), N - Math.abs(h - i)) < N / 10) { tooClose = true; break; }
+      if (tooClose) continue;
+      hero.push(i);
+      const side = Math.sign(curv[i]);   // exterior de la curva
+      const off = HALF + 9 + Math.random() * 3;
+      const x = pts[i].x + nrm[i].x * side * off;
+      const z = pts[i].z + nrm[i].z * side * off;
+      if (!clearOfTrack(x, z, 8)) continue;
+      let blocked = false;
+      for (const o of obstacles) {
+        const dx = x - o.x, dz = z - o.z;
+        if (dx * dx + dz * dz < (o.r + 2.5) * (o.r + 2.5)) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      addTree(x, z, 1.9 + Math.random() * 0.7);
+      n++; heroTrees++;
+    }
+  }
+  // Rocas: 50% en corredor (HALF+5..40), 50% en la caja
+  const nCorrRocks = Math.floor(nRocks * 0.5);
+  const addRock = (x, z) => {
     const s = 0.7 + Math.random() * 1.6;
     rockSpots.push({ x, z, s });
     const r = makeRock(s);
     r.position.set(x, 0, z);
     rocks.add(r);
+  };
+  placed = 0; guard = 0;
+  while (placed < nCorrRocks && guard++ < nCorrRocks * 30) {
+    const i = (Math.random() * N) | 0;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const off = HALF + 5 + Math.random() * 35;
+    const x = pts[i].x + nrm[i].x * side * off + (Math.random() - 0.5) * 5;
+    const z = pts[i].z + nrm[i].z * side * off + (Math.random() - 0.5) * 5;
+    if (!clearOfTrack(x, z, 7)) continue;
+    addRock(x, z);
+    placed++;
+  }
+  placed = 0; guard = 0;
+  while (placed < nRocks - nCorrRocks && guard++ < nRocks * 40) {
+    const x = (Math.random() * 2 - 1) * 200, z = (Math.random() * 2 - 1) * 200;
+    if (!clearOfTrack(x, z, 7)) continue;
+    addRock(x, z);
     placed++;
   }
   group.add(trees, rocks);
@@ -1278,8 +1341,13 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const col = new THREE.Color();
     let n = 0;
     guard = 0;
+    // Arbustos en corredor (banda pegada a la pista: HALF+4..28)
     while (n < 56 && guard++ < 700) {
-      const x = (Math.random() * 2 - 1) * 200, z = (Math.random() * 2 - 1) * 200;
+      const i = (Math.random() * N) | 0;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const off = HALF + 4 + Math.random() * 24;
+      const x = pts[i].x + nrm[i].x * side * off + (Math.random() - 0.5) * 4;
+      const z = pts[i].z + nrm[i].z * side * off + (Math.random() - 0.5) * 4;
       if (!clearOfTrack(x, z, 4)) continue;
       d.position.set(x, 0.3, z);
       d.rotation.y = Math.random() * 6.28;
@@ -1406,6 +1474,21 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     bales.castShadow = true;
     const d = new THREE.Object3D();
     let put = 0, gd = 0;
+    // 50% en corredor (campos junto a la pista), 50% dispersos
+    const nCorrBales = Math.floor(n * 0.5);
+    while (put < nCorrBales && gd++ < nCorrBales * 40) {
+      const i = (Math.random() * N) | 0;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const off = HALF + 4 + Math.random() * 20;
+      const x = pts[i].x + nrm[i].x * side * off;
+      const z = pts[i].z + nrm[i].z * side * off;
+      if (!clearOfTrack(x, z, 5)) continue;
+      d.position.set(x, 0.95, z);
+      d.rotation.y = Math.random() * 3.14;
+      d.updateMatrix();
+      bales.setMatrixAt(put, d.matrix);
+      put++;
+    }
     while (put < n && gd++ < n * 40) {
       const x = (Math.random() * 2 - 1) * 190, z = (Math.random() * 2 - 1) * 190;
       if (!clearOfTrack(x, z, 5)) continue;
@@ -1448,6 +1531,61 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
   }
 
+  // ---- Casas del pueblo (def.houses): circuito del Barrio — casitas con
+  // tejado a dos aguas en el corredor, fachada mirando a la pista (Forza:
+  // densidad de pueblo, entorno que integra el circuito) ----
+  if (def.houses) {
+    const hg = new THREE.Group();
+    const WALLS = [0xe8dcc0, 0xd9b38c, 0xcfd8dc, 0xe0c8a8];
+    const ROOFS = [0xa8552e, 0x8a4a3a, 0x9c6a3c, 0x7a4a34];
+    let n = 0, gd = 0;
+    while (n < def.houses && gd++ < def.houses * 30) {
+      const i = (Math.random() * N) | 0;
+      if (pts[i].y > 1.5) continue;   // casas solo en tramos planos (junto a cuestas flotan)
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const off = HALF + 10 + Math.random() * 16;
+      const x = pts[i].x + nrm[i].x * side * off;
+      const z = pts[i].z + nrm[i].z * side * off;
+      if (!clearOfTrack(x, z, 6)) continue;
+      let blocked = false;
+      for (const o of obstacles) {
+        const dx = x - o.x, dz = z - o.z;
+        if (dx * dx + dz * dz < (o.r + 3) * (o.r + 3)) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      const h = new THREE.Group();
+      const wallMat = new THREE.MeshLambertMaterial({ color: WALLS[(Math.random() * WALLS.length) | 0] });
+      const roofMat = new THREE.MeshLambertMaterial({ color: ROOFS[(Math.random() * ROOFS.length) | 0] });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 3.2), wallMat);
+      body.position.y = 1.2;
+      body.castShadow = true;
+      h.add(body);
+      // Tejado a dos aguas: dos losas inclinadas que se juntan en la cumbrera
+      for (const s of [1, -1]) {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.14, 2.1), roofMat);
+        slab.position.set(0, 2.95, s * 0.85);
+        slab.rotation.x = s * 0.62;
+        slab.castShadow = true;
+        h.add(slab);
+      }
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.1), new THREE.MeshLambertMaterial({ color: 0x5a4632 }));
+      door.position.set(0, 0.75, 1.65);
+      h.add(door);
+      for (const wx of [-1.3, 1.3]) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.08), new THREE.MeshLambertMaterial({ color: 0x9fc4dd }));
+        win.position.set(wx, 1.5, 1.65);
+        h.add(win);
+      }
+      h.position.set(x, 0, z);
+      h.rotation.y = headingOf({ x: pts[i].x - x, z: pts[i].z - z }); // fachada a la pista
+      hg.add(h);
+      n++;
+    }
+    houseN = n;
+    group.add(hg);
+    bakeStatic(hg);
+  }
+
   // ---- Aerogeneradores como hitos lejanos: las hélices giran en updateDecor ----
   {
     const turbineMat = new THREE.MeshLambertMaterial({ color: 0xe8edf2 });
@@ -1485,11 +1623,78 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
   }
 
+  // ---- Molinos y agua: hitos cercanos con silueta (Forza: prop de campo que
+  // se ve desde muchos puntos del circuito). Las hélices giran en updateDecor ----
+  {
+    const towerMat = new THREE.MeshLambertMaterial({ color: 0xcbb89a });
+    const millRoofMat = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
+    const millBladeMat = new THREE.MeshLambertMaterial({ color: 0xf0e6d2, side: THREE.DoubleSide });
+    const millBladeGeo = new THREE.BoxGeometry(0.5, 6.5, 0.12);
+    millBladeGeo.translate(0, 3.5, 0);   // origen en el buje
+    for (let k = 0; k < 2; k++) {
+      let mx = 0, mz = 0, ok = false;
+      for (let tries = 0; tries < 80 && !ok; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 130 + Math.random() * 70;
+        mx = Math.cos(a) * r; mz = Math.sin(a) * r;
+        ok = clearOfTrack(mx, mz, 14);
+      }
+      if (!ok) continue;
+      const g = new THREE.Group();
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.6, 9, 8), towerMat);
+      tower.position.y = 4.5;
+      tower.castShadow = true;
+      g.add(tower);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.0, 2.2, 8), millRoofMat);
+      cap.position.y = 10.1;
+      cap.castShadow = true;
+      g.add(cap);
+      const rotor = new THREE.Group();
+      rotor.position.set(0, 9.2, 2.4);
+      for (let b = 0; b < 4; b++) {
+        const bl = new THREE.Mesh(millBladeGeo, millBladeMat);
+        bl.rotation.z = (b * Math.PI) / 2;
+        rotor.add(bl);
+      }
+      g.add(rotor);
+      g.position.set(mx, 0, mz);
+      g.rotation.y = headingOf({ x: -mx, z: -mz });   // el plano de las hélices mira al circuito
+      group.add(g);
+      rotors.push({ rotor, speed: 0.5 + Math.random() * 0.2, phase: Math.random() * 6.28 });
+    }
+    // Agua: depósito sobre 4 patas + casquete (hito del paisaje rural)
+    let wx = 0, wz = 0, wok = false;
+    for (let tries = 0; tries < 80 && !wok; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 150 + Math.random() * 70;
+      wx = Math.cos(a) * r; wz = Math.sin(a) * r;
+      wok = clearOfTrack(wx, wz, 10);
+    }
+    if (wok) {
+      const g = new THREE.Group();
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x9aa2ab });
+      for (const [lx, lz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 7, 6), legMat);
+        leg.position.set(lx, 3.5, lz);
+        g.add(leg);
+      }
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.4, 10), new THREE.MeshLambertMaterial({ color: 0xb9c4cc }));
+      tank.position.y = 8.4;
+      tank.castShadow = true;
+      g.add(tank);
+      const capT = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.4, 10), new THREE.MeshLambertMaterial({ color: 0x7d8a94 }));
+      capT.position.y = 10.8;
+      g.add(capT);
+      g.position.set(wx, 0, wz);
+      group.add(g);
+    }
+  }
+
   // ---- Anillo montañoso lejano (perspectiva aérea): la niebla los disuelve
   // y da profundidad al horizonte tras la cordillera media ----
   {
     const geos = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
       const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
       const r = 330 + Math.random() * 70;
       const hr = 60 + Math.random() * 50, hh = 45 + Math.random() * 50;
@@ -1509,7 +1714,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   {
     const rockGeos = [], snowGeos = [];
     const rnd = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 26; i++) {
       // Hueco real: el cono (radio 35-75) nunca pisa la calzada
       let hx = 0, hz = 0, hr = 0, hh = 0, ok = false;
       for (let tries = 0; tries < 60 && !ok; tries++) {
@@ -1720,6 +1925,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   };
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
+    env: { houses: houseN, corrTrees, heroTrees },
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
     heightAt,
     get wet() { return wet; },

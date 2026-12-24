@@ -163,6 +163,7 @@ export const TRACKS = [
     ],
     // Atardecer de barrio: sol bajo, pradera verde y colinas suaves
     theme: { sky: 0xe8956d, ground: 0x6d9e58, hill: 0x47714a, tree: 0x2e6f3a, sun: 0xffd9a0, hemiGround: 0x3c6a44 },
-    weather: 'dusk'
+    weather: 'dusk',
+    houses: 7
   }
 ];
