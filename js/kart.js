@@ -429,6 +429,7 @@ export class Kart {
     this.inDraft = false;   // rebufo activo (lo calcula main.js)
     this._wasDraft = false;
     this._pitch = 0;
+    this._slopePitch = 0;
     this._prevSpeed = 0;
     this.onEvent = () => {};
     this.wheelSpin = 0;
@@ -515,6 +516,7 @@ export class Kart {
     this._obTouch = false;
     this.inDraft = false;
     this._pitch = 0;
+    this._slopePitch = 0;
     this._prevSpeed = 0;
     const n = nearest(this._track, this.pos, hint);
     this.prevS = n.i / this._track.N * this._track.L;
@@ -654,7 +656,11 @@ export class Kart {
     this._prevSpeed = this.speed;
     const pitchTarget = THREE.MathUtils.clamp(-dAcc * 0.004, -0.06, 0.08);
     this._pitch += (pitchTarget - this._pitch) * Math.min(1, 6 * dt);
-    p.body.rotation.x = this._pitch;
+    // Pendiente (cuestas): el chasis sigue la rampa — sube = morro arriba
+    const hy = track.heightAt(this.pos.x + _fwd.x * 2, this.pos.z + _fwd.z * 2);
+    const slopeTarget = THREE.MathUtils.clamp((this.pos.y - hy) * 0.25, -0.22, 0.22);
+    this._slopePitch += (slopeTarget - this._slopePitch) * Math.min(1, 6 * dt);
+    p.body.rotation.x = this._pitch + this._slopePitch;
     p.body.position.y = this.boostTimer > 0 ? (Math.random() - 0.5) * 0.05 : 0;
     p.body.scale.setScalar(this.slowT > 0 ? 0.8 : 1); // rayo: kart encogido
     // Cabeza: rebote suave al rodar

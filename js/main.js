@@ -922,6 +922,7 @@ function startRace() {
   ui.toRace();
   if (isTouch) ui.show('touch', true);
   ui.item(null);
+  ui.resetToasts();   // el toast de modo va primero (sin cola heredada del menú)
   // El aviso del fantasma va fusionado en el toast de modo (revisor v1.93 M2:
   // como toast suyo se sobreescrivía en el mismo tick); TT ya lo menciona
   const modeTxt = { carrera: '🏁 ¡Carrera!', copa: '🏆 Copa · prueba en curso', elim: '💀 ¡Eliminación! El último cae cada vuelta', derrape: '💨 ¡Encadena derrapes para puntos!', tt: '⏱ Contrarreloj · bate a tu fantasma' }[mode];

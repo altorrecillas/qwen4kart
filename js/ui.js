@@ -247,10 +247,31 @@ export class UI {
 
   toast(msg) {
     const t = $('toast');
+    // Cola: si hay un toast activo, encola (máx. 3, se descartan los más
+    // antiguos) para no perder confirmaciones (revisor v1.95: el toast de
+    // cámara podía ser sobrescrito por uno de gameplay en <1.6 s)
+    if (!t.classList.contains('hidden')) {
+      const q = this.toastQueue ?? (this.toastQueue = []);
+      q.push(msg);
+      if (q.length > 3) q.shift();
+      return;
+    }
     t.textContent = msg;
     t.classList.remove('hidden');
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => t.classList.add('hidden'), 1600);
+    this.toastTimer = setTimeout(() => {
+      t.classList.add('hidden');
+      const q = this.toastQueue;
+      if (q && q.length) this.toast(q.shift());
+    }, 1600);
+  }
+
+  // Vacía la cola y oculta el toast (arranque de carrera: el toast de modo
+  // debe verse ya, no encolado tras uno del menú)
+  resetToasts() {
+    clearTimeout(this.toastTimer);
+    this.toastQueue = [];
+    $('toast').classList.add('hidden');
   }
 
   countdown(txt) {
