@@ -1364,28 +1364,34 @@ btnNext.addEventListener('click', () => setPane(paneIdx + 1));
 // Destellos del menú (capa 2D sobre la tarjeta; se apaga en carrera)
 const menuFX = createMenuFX(document.getElementById('menu-fx'));
 
-// Fullscreen automático al entrar en horizontal (primera pantalla del juego):
-// el API exige gesto en móvil → si el intento inicial falla, el primer toque
-// o tecla lo completa; orientationchange reintenta (retrato→apaisado en vivo)
-const fsOnce = () => {
-  window.removeEventListener('pointerdown', fsOnce);
-  window.removeEventListener('keydown', fsOnce);
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { });
-};
+// Fullscreen lo antes posible en móvil: al cargar en horizontal, al girar, y en
+// CUALQUIER toque/tecla hasta conseguirlo (el API exige gesto; un intento único
+// puede fallar por timing). Aviso una sola vez de que el toque lo completa.
 let fsHinted = false;
+const fsDone = () => {
+  removeEventListener('pointerdown', fsTry);
+  removeEventListener('touchstart', fsTry);
+  removeEventListener('keydown', fsTry);
+};
+const fsTry = () => {
+  if (document.fullscreenElement) return fsDone();
+  if (!matchMedia('(orientation: landscape) and (pointer: coarse)').matches) return;
+  document.documentElement.requestFullscreen?.().then(fsDone).catch(() => {
+    if (!fsHinted) { fsHinted = true; ui.toast('📱 Toca la pantalla para jugar a pantalla completa'); }
+  });
+};
 const tryAutoFS = () => {
   if (document.fullscreenElement) return;
   if (!matchMedia('(orientation: landscape) and (pointer: coarse)').matches) return;
-  document.documentElement.requestFullscreen?.().catch(() => {
-    window.addEventListener('pointerdown', fsOnce);
-    window.addEventListener('keydown', fsOnce);
-    // el API exige gesto en móvil: se avisa una vez y el primer toque lo completa
-    if (!fsHinted) { fsHinted = true; ui.toast('📱 Toca la pantalla para jugar a pantalla completa'); }
-  });
+  addEventListener('pointerdown', fsTry, { passive: true });   // reintenta en cada toque hasta conseguirlo
+  addEventListener('touchstart', fsTry, { passive: true });
+  addEventListener('keydown', fsTry);
+  document.documentElement.requestFullscreen?.().then(fsDone).catch(fsTry);
 };
 tryAutoFS();
 window.addEventListener('orientationchange', tryAutoFS, { passive: true });
 window.addEventListener('resize', tryAutoFS, { passive: true });   // refuerzo: gira sin orientationchange
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tryAutoFS(); });
 
 // ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
 const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
