@@ -381,14 +381,14 @@ export class Kart {
     this.lightsOn = false;
     this.grip = 1;
     this.beams = [];
-    const beamGeo = new THREE.ConeGeometry(0.62, 3.6, 12, 1, true);
+    const beamGeo = new THREE.ConeGeometry(0.5, 3.2, 12, 1, true);
     for (const sx of [-0.5, 0.5]) {
       const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
-        color: 0xffeec2, transparent: true, opacity: 0.10, alphaMap: BEAM_FADE,
+        color: 0xffeec2, transparent: true, opacity: 0.07, alphaMap: BEAM_FADE,
         depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       }));
       beam.rotation.x = -Math.PI / 2;      // punta hacia el kart; la boca se abre hacia delante
-      beam.position.set(sx, 0.5, 3.1);
+      beam.position.set(sx, 0.5, 2.9);
       this.parts.body.add(beam);
       this.beams.push(beam);
       const bulb = new THREE.Sprite(new THREE.SpriteMaterial({

@@ -891,6 +891,22 @@ button:active { transform: scale(.96) translateY(0); }
   #btn-settings-back { padding: 8px 14px; font-size: 13px; }
 }
 
+/* Apaisado muy bajo (390 px): comprime un pelín más para que la tarjeta
+   quepa sin scroll (revisor v1.88: desbordaba +13 px en 844×390) */
+@media (max-height: 400px) {
+  .panel { gap: 8px; }
+  .set-card { padding: 6px 12px; gap: 4px 10px; }
+  .set-card h2 { font-size: 16px; }
+  .set-group { gap: 4px; }
+  .set-card .set-field { gap: 6px; }
+  .set-card .set-l { margin-bottom: 2px; font-size: 9.5px; }
+  .set-card select { padding: 6px 26px 6px 9px; font-size: 12.5px; }
+  .set-card .chips button { padding: 4px 8px; font-size: 11.5px; }
+  .install-btn { padding: 6px 10px; font-size: 12.5px; }
+  label.toggle { font-size: 12.5px; }
+  #btn-settings-back { padding: 6px 12px; font-size: 12.5px; }
+}
+
 /* Aire entre etiqueta y slider (el thumb de 20px desborda la pista de 7px) */
 .set-card .set-field { gap: 9px; }
 .set-card .set-l { margin-bottom: 3px; }

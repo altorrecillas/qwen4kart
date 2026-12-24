@@ -167,7 +167,9 @@ function makeTree(s = 1, crown = 0x2e7d32, variant = 0) {
     cone.castShadow = true;
     g.add(cone);
   } else {
-    // Frondosa: copa de 3 bolas sacudidas descentradras (sombra orgánica)
+    // Frondosa: copa de 3 bolas sacudidas descentradas (sombra orgánica).
+    // Solo se ve en el fallback procedural: applyModels sustituye el arbolado
+    // por clones de tree.glb cuando el GLB carga
     for (const [y, r] of [[3.2, 1.9], [4.5, 1.5], [3.7, 1.2]]) {
       const ball = new THREE.Mesh(roughen(new THREE.IcosahedronGeometry(r * s, 1), 0.28 * s), leafMat);
       ball.position.set((Math.random() - 0.5) * 1.2 * s, y * s, (Math.random() - 0.5) * 1.2 * s);
@@ -271,6 +273,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   let neonMat = null;   // cinta neón nocturna (pulso en updateDecor)
   const flags = [];     // banderas que ondean
   const rotors = [];    // hélices de aerogeneradores (giran en updateDecor)
+  const fireflyData = { base: [], attr: null };  // luciérnagas nocturnas
   const crowds = [];    // públicos animados
   let crowdEx = 0;      // emoción 0..1 (jugador cerca de la grada)
   let startLights = []; // luces de salida del arco
@@ -496,6 +499,39 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     group.add(dirt);
   }
 
+  // ---- Línea blanca de borde sobre el asfalto: el circuito lee como
+  // trazado real (asfalto → línea → bordillo → grava → cesped) ----
+  {
+    const epos = new Float32Array((N + 1) * 2 * 2 * 3);
+    const eidx = [];
+    let vp = 0;
+    for (const side of [1, -1]) {
+      const base = vp / 3;
+      for (let i = 0; i <= N; i++) {
+        const j = i % N, p = pts[j], n = nrm[j];
+        const o0 = edgeOff(j, side, HALF - 0.62), o1 = edgeOff(j, side, HALF - 0.26);
+        epos.set([p.x + n.x * side * o0, 0.026, p.z + n.z * side * o0,
+                  p.x + n.x * side * o1, 0.026, p.z + n.z * side * o1], vp);
+        vp += 6;
+        if (i < N) {
+          const a = base + i * 2;
+          if (side > 0) eidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          else eidx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+    }
+    const eg = new THREE.BufferGeometry();
+    eg.setAttribute('position', new THREE.BufferAttribute(epos, 3));
+    eg.setIndex(eidx);
+    eg.computeVertexNormals();
+    // Basic (sin luz): el Lambert se teñía de cyan con el ambient azul
+    // nocturno y el bloom lo encendía como neón; gris constante neutro
+    const edgeLines = new THREE.Mesh(eg, new THREE.MeshBasicMaterial({
+      color: 0x98a4b0, side: THREE.DoubleSide, name: 'edge-line',
+    }));
+    group.add(edgeLines);
+  }
+
   // ---- Línea de meta ----
   const startTex = checkerTexture();
   startTex.wrapS = startTex.wrapT = THREE.RepeatWrapping;
@@ -638,6 +674,40 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       pool.renderOrder = 3;
       group.add(pool);
     }
+    // Luciérnagas: puntos cálidos aditivos que flotan junto a la pista
+    {
+      const fpos = new Float32Array(16 * 3);
+      for (let i = 0; i < 16; i++) {
+        const p = pts[(i * 37) % N], n = nrm[(i * 37) % N];
+        const side = i % 2 ? 1 : -1;
+        const off = HALF + 4 + ((i * 53) % 100) / 10;
+        const x = p.x + n.x * side * off, z = p.z + n.z * side * off;
+        const y = 0.7 + ((i * 29) % 100) / 62;
+        fireflyData.base.push({ x, z, y, ph: (i * 1.7) % 6.28, sp: 0.5 + ((i * 13) % 10) / 14 });
+        fpos.set([x, y, z], i * 3);
+      }
+      const fgeo = new THREE.BufferGeometry();
+      fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
+      const fc = document.createElement('canvas');
+      fc.width = fc.height = 32;
+      const fg = fc.getContext('2d');
+      const frg = fg.createRadialGradient(16, 16, 1, 16, 16, 16);
+      frg.addColorStop(0, 'rgba(255,236,170,1)');
+      frg.addColorStop(0.4, 'rgba(255,213,77,.5)');
+      frg.addColorStop(1, 'rgba(255,213,77,0)');
+      fg.fillStyle = frg;
+      fg.fillRect(0, 0, 32, 32);
+      const ftex = new THREE.CanvasTexture(fc);
+      ftex.colorSpace = THREE.SRGBColorSpace;
+      const flies = new THREE.Points(fgeo, new THREE.PointsMaterial({
+        map: ftex, color: 0xffe9a8, size: 0.55, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+        name: 'fireflies',
+      }));
+      flies.renderOrder = 4;
+      fireflyData.attr = fgeo.getAttribute('position');
+      group.add(flies);
+    }
     // Bordes neón: cintas aditivas a ambos lados de la calzada (look Tron
     // nocturno); el pulso lo da updateDecor
     {
@@ -778,6 +848,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     }
     return null;
   };
+  const balloonGeo = new THREE.SphereGeometry(0.42, 10, 8);
+  const balloonCols = [0xef4444, 0xffd54d, 0x3b82f6, 0x22c55e];
   for (const [si0, side0] of [[Math.floor(N * 0.03), 1], [Math.floor(N * 0.55), -1]]) {
     const spot = placeStand(si0, side0);
     if (!spot) continue;
@@ -815,6 +887,21 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const f1 = makeFlag(0xef4444); f1.position.set(-13.8, 0, 9.6);
     const f2 = makeFlag(0xffd54d); f2.position.set(13.8, 0, 9.6); f2.rotation.y = Math.PI;
     stand.add(f1, f2);
+    // Ramo de globos en las esquinas traseras: toque de feria arcade.
+    // Emisivos tenues para que se lean de noche sin quemar el bloom
+    for (const bx of [-12.6, 12.6]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 4.4, 6), postMat);
+      pole.position.set(bx, 2.2, 10.8);
+      stand.add(pole);
+      for (let bi = 0; bi < 3; bi++) {
+        const col = balloonCols[(bi + (bx > 0 ? 1 : 0)) % 4];
+        const bl = new THREE.Mesh(balloonGeo, new THREE.MeshLambertMaterial({
+          color: col, emissive: col, emissiveIntensity: 0.35, name: 'balloon',
+        }));
+        bl.position.set(bx + (bi - 1) * 0.5, 4.9 + bi * 0.5, 10.8 + (bi % 2) * 0.4);
+        stand.add(bl);
+      }
+    }
     buildCrowd(stand, 8, quality === 'low' ? 12 : 18);
 
     // Orientacion: el frente mira a la pista; el ancho (26 m) queda a lo
@@ -1209,8 +1296,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const r = 90 + Math.random() * 120;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const rr = 10 + Math.random() * 10;
-      // el borde de la laguna queda a ≥6 m del asfalto de cualquier tramo
-      if (!clearOfTrack(x, z, rr + 6)) continue;
+      // el borde escalado (1.4×) queda ≥6 m fuera del asfalto de cualquier tramo
+      if (!clearOfTrack(x, z, rr * 1.4 + 6)) continue;
       const g = new THREE.CircleGeometry(rr, 24);
       g.rotateX(-Math.PI / 2);
       g.scale(1.4, 1, 1);
@@ -1437,6 +1524,16 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       s.obj.rotation.x = Math.cos(t * 0.7 + s.phase) * 0.025;
     }
     for (const r of rotors) r.rotor.rotation.z = t * r.speed + r.phase;
+    if (fireflyData.base.length) {
+      for (let i = 0; i < fireflyData.base.length; i++) {
+        const f = fireflyData.base[i];
+        fireflyData.attr.setXYZ(i,
+          f.x + Math.sin(t * f.sp + f.ph) * 0.8,
+          f.y + Math.sin(t * 1.3 + f.ph * 2) * 0.35,
+          f.z + Math.cos(t * f.sp * 0.8 + f.ph) * 0.8);
+      }
+      fireflyData.attr.needsUpdate = true;
+    }
     for (const c of crowds) updateCrowd(c, t);
     for (const f of flags) {
       const attr = f.geo.attributes.position;
