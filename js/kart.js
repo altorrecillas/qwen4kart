@@ -599,6 +599,8 @@ export class Kart {
     this.latV += (latTarget - this.latV) * Math.min(1, 6 * dt);
     this.pos.addScaledVector(_fwd, this.speed * dt);
     this.pos.addScaledVector(_right, this.latV * dt);
+    // Cuestas: el kart sigue la altura del asfalto (pistas planas: y = 0)
+    this.pos.y = track.heightAt(this.pos.x, this.pos.z);
 
     // Vueltas / progreso
     if (!locked && !this.finished) {
@@ -692,7 +694,7 @@ export class Kart {
     if (!track) return;
     const n = nearest(track, this.pos, this.hint);
     const i = n.i, p = track.pts[i], t = track.tan[i];
-    this.pos.set(p.x, 0, p.z);
+    this.pos.set(p.x, n.y, p.z);
     this.heading = Math.atan2(t.x, t.z);
     this.speed = 0; this.latV = 0; this.steer = 0;
     this.drifting = false; this.charge = 0; this.boostTimer = 0;

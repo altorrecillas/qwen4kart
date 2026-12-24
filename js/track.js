@@ -213,12 +213,17 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const theme = def.theme || {};
   const N = def.samples || 360;
   const scale = def.scale || 1;
+  // Controles opcionales [x, z, y]: cuestas. La altura de la calzada y de todo
+  // lo colocado sobre ella sigue la curva; pistas planas (y ausente) = 0
   const curve = new THREE.CatmullRomCurve3(
-    def.controls.map(p => new THREE.Vector3(p[0] * scale, 0, p[1] * scale)), true, 'centripetal'
+    def.controls.map(p => new THREE.Vector3(p[0] * scale, (p[2] ?? 0) * scale, p[1] * scale)), true, 'centripetal'
   );
   curve.arcLengthDivisions = 1200;
   const pts = curve.getSpacedPoints(N);
   pts.pop(); // el último coincide con el primero (curva cerrada)
+  // CatmullRom puede hacer overshoot bajo 0 entre controles con y: aplanar el
+  // lóbulo negativo (la calzada nunca queda bajo el césped)
+  for (const p of pts) if (p.y < 0) p.y = 0;
   const L = curve.getLength();
 
   const tan = [], nrm = [], curv = [], limit = [];
@@ -326,8 +331,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   for (let i = 0; i <= N; i++) {
     const j = i % N, p = pts[j], n = nrm[j], v = i / N;
     const oA = edgeOff(j, 1, HALF), oB = edgeOff(j, -1, HALF);
-    pos.set([p.x + n.x * oA, 0.02, p.z + n.z * oA,
-             p.x - n.x * oB, 0.02, p.z - n.z * oB], i * 6);
+    pos.set([p.x + n.x * oA, p.y + 0.02, p.z + n.z * oA,
+             p.x - n.x * oB, p.y + 0.02, p.z - n.z * oB], i * 6);
     uv.set([0, v, 1, v], i * 4);
     nrmAttr.set([0, 1, 0, 0, 1, 0], i * 6);
     if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -387,9 +392,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       g.rotateX(-Math.PI / 2);
       g.scale(1.6, 1, 1);
       g.rotateY(Math.atan2(-t.z, t.x));
-      g.translate(p.x + n.x * off, 0.028, p.z + n.z * off);
+      g.translate(p.x + n.x * off, p.y + 0.028, p.z + n.z * off);
       geos.push(g);
-      puddleSpots.push({ x: p.x + n.x * off, z: p.z + n.z * off, rx: rr * 1.6, rz: rr, tx: t.x, tz: t.z });
+      puddleSpots.push({ x: p.x + n.x * off, z: p.z + n.z * off, y: p.y, rx: rr * 1.6, rz: rr, tx: t.x, tz: t.z });
     }
     const merged = mergeGeometries(geos, false);
     if (merged) {
@@ -430,8 +435,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         // Mismos samples que el asfalto; el offset se limita por curvatura para
         // que la cinta siga el borde sin plegarse en curvas cerradas
         const i0 = edgeOff(j, side, HALF), i1 = Math.max(edgeOff(j, side, HALF + cw), i0 + 0.15);
-        cpos.set([p.x + n.x * side * i0, 0.045, p.z + n.z * side * i0,
-                  p.x + n.x * side * i1, 0.045, p.z + n.z * side * i1], vp);
+        cpos.set([p.x + n.x * side * i0, p.y + 0.045, p.z + n.z * side * i0,
+                  p.x + n.x * side * i1, p.y + 0.045, p.z + n.z * side * i1], vp);
         cuv.set([0, v, 1, v], vu);
         vp += 6; vu += 4;
         if (i < N) {
@@ -478,8 +483,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       for (let i = 0; i <= N; i++) {
         const j = i % N, p = pts[j], n = nrm[j], v = i / N;
         const o0 = edgeOff(j, side, i0), o1 = Math.max(edgeOff(j, side, i1), o0 + 0.15);
-        dpos.set([p.x + n.x * side * o0, 0.032, p.z + n.z * side * o0,
-                  p.x + n.x * side * o1, 0.032, p.z + n.z * side * o1], vp);
+        dpos.set([p.x + n.x * side * o0, p.y + 0.032, p.z + n.z * side * o0,
+                  p.x + n.x * side * o1, p.y + 0.032, p.z + n.z * side * o1], vp);
         duv.set([0, v, 1, v], vu);
         vp += 6; vu += 4;
         if (i < N) {
@@ -499,6 +504,40 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     group.add(dirt);
   }
 
+  // ---- Faldén de tierra bajo la calzada elevada (cuestas): pared vertical
+  // desde el borde del hombro hasta el suelo; sin él la pista parecería una
+  // cinta flotante sobre las cuestas. En pistas planas no genera quads ----
+  {
+    const o = HALF + 2.95;   // borde exterior del hombro de grava
+    const sPos = new Float32Array((N + 1) * 2 * 2 * 3);
+    const sIdx = [];
+    let vp = 0;
+    for (const side of [1, -1]) {
+      const base = vp / 3;
+      for (let i = 0; i <= N; i++) {
+        const j = i % N, p = pts[j], n = nrm[j];
+        const off = edgeOff(j, side, o);
+        const x = p.x + n.x * side * off, z = p.z + n.z * side * off;
+        sPos.set([x, p.y + 0.03, z, x, -0.06, z], vp);
+        vp += 6;
+        if (i < N && (p.y > 0.04 || pts[(i + 1) % N].y > 0.04)) {
+          const a = base + i * 2;
+          if (side > 0) sIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          else sIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+    }
+    if (sIdx.length) {
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      sg.setIndex(sIdx);
+      sg.computeVertexNormals();
+      const skirt = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x8a7355, side: THREE.DoubleSide }));
+      skirt.receiveShadow = true;
+      group.add(skirt);
+    }
+  }
+
   // ---- Línea blanca de borde sobre el asfalto: el circuito lee como
   // trazado real (asfalto → línea → bordillo → grava → cesped) ----
   {
@@ -510,8 +549,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       for (let i = 0; i <= N; i++) {
         const j = i % N, p = pts[j], n = nrm[j];
         const o0 = edgeOff(j, side, HALF - 0.62), o1 = edgeOff(j, side, HALF - 0.26);
-        epos.set([p.x + n.x * side * o0, 0.026, p.z + n.z * side * o0,
-                  p.x + n.x * side * o1, 0.026, p.z + n.z * side * o1], vp);
+        epos.set([p.x + n.x * side * o0, p.y + 0.026, p.z + n.z * side * o0,
+                  p.x + n.x * side * o1, p.y + 0.026, p.z + n.z * side * o1], vp);
         vp += 6;
         if (i < N) {
           const a = base + i * 2;
@@ -542,7 +581,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   );
   start.rotation.x = -Math.PI / 2;
   start.rotation.z = headingOf(tan[0]); // ancho de la franja cruzado con la pista
-  start.position.set(pts[0].x, 0.04, pts[0].z);
+  start.position.set(pts[0].x, pts[0].y + 0.04, pts[0].z);
   group.add(start);
 
   // ---- Arco de meta con luces de salida ----
@@ -639,7 +678,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       // degradado vertical (fuerte arriba, fundido abajo)
       {
         const bulbP = new THREE.Vector3(bx + dir.x * 3.6, 6.8, bz + dir.z * 3.6);
-        const poolP = new THREE.Vector3(p.x + n.x * side * (HALF - 2.2), 0.04, p.z + n.z * side * (HALF - 2.2));
+        const poolP = new THREE.Vector3(p.x + n.x * side * (HALF - 2.2), p.y + 0.04, p.z + n.z * side * (HALF - 2.2));
         const axisV = poolP.clone().sub(bulbP);
         const len = axisV.length();
         const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, len, 12, 1, true), shaftMat);
@@ -650,7 +689,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       }
       // charco de luz sobre el borde de la pista (decal aditivo suave)
       const g = poolGeo.clone();
-      g.translate(p.x + n.x * side * (HALF - 2.2), 0.035, p.z + n.z * side * (HALF - 2.2));
+      g.translate(p.x + n.x * side * (HALF - 2.2), p.y + 0.035, p.z + n.z * side * (HALF - 2.2));
       pools.push(g);
     }
     bakeStatic(lampStatic);
@@ -725,7 +764,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
           if (d2 < near) near = d2;
         }
         flyMinD.push(Math.sqrt(near));
-        const y = 0.7 + ((i * 29) % 100) / 62;
+        const y = p.y + 0.7 + ((i * 29) % 100) / 62;
         fireflyData.base.push({ x, z, y, ph: (i * 1.7) % 6.28, sp: 0.5 + ((i * 13) % 10) / 14 });
         fpos.set([x, y, z], i * 3);
       }
@@ -772,10 +811,10 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
           const o3 = Math.max(edgeOff(j, s, off + wid), edgeOff(j, s, off) + 0.15);
           const o4 = edgeOff(j, s, off);
           posArr.push(
-            p.x + n.x * o1 * s, 0.055, p.z + n.z * o1 * s,
-            p.x + n.x * o2 * s, 0.055, p.z + n.z * o2 * s,
-            q.x + m.x * o3 * s, 0.055, q.z + m.z * o3 * s,
-            q.x + m.x * o4 * s, 0.055, q.z + m.z * o4 * s
+            p.x + n.x * o1 * s, p.y + 0.055, p.z + n.z * o1 * s,
+            p.x + n.x * o2 * s, p.y + 0.055, p.z + n.z * o2 * s,
+            q.x + m.x * o3 * s, q.y + 0.055, q.z + m.z * o3 * s,
+            q.x + m.x * o4 * s, q.y + 0.055, q.z + m.z * o4 * s
           );
           idx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
           vi += 4;
@@ -902,7 +941,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const struct = new THREE.Group();
     stand.add(struct);
     standStructs.push(struct);
-    standSpots.push(new THREE.Vector3(pts[si].x, 0, pts[si].z));
+    standSpots.push(new THREE.Vector3(pts[si].x, pts[si].y, pts[si].z));
     // fallback procedural (mismo diseño que stand.glb: 8 filas de 0.55×1.05)
     for (let r = 0; r < 8; r++) {
       const h = 0.55 * (r + 1);
@@ -971,12 +1010,12 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const p = pts[i], n = nrm[i];
     const bx = p.x + n.x * side * (HALF + 2.5), bz = p.z + n.z * side * (HALF + 2.5);
     const board = new THREE.Mesh(boardGeo, boardMats[k % boardMats.length]);
-    board.position.set(bx, 0.85, bz);
+    board.position.set(bx, p.y + 0.85, bz);
     board.rotation.y = headingOf({ x: -side * n.x, z: -side * n.z });
     group.add(board);
     for (const off of [-2.6, 2.6]) {
       const post = new THREE.Mesh(postGeo, boardPostMat);
-      post.position.set(bx + tan[i].x * off, 0.4, bz + tan[i].z * off);
+      post.position.set(bx + tan[i].x * off, p.y + 0.4, bz + tan[i].z * off);
       group.add(post);
     }
   }
@@ -1008,11 +1047,11 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       const bx = p.x + n.x * side * (HALF + 2.5) + tan[i].x * 4.2;
       const bz = p.z + n.z * side * (HALF + 2.5) + tan[i].z * 4.2;
       const board = new THREE.Mesh(distGeo, distTex(D + ' m'));
-      board.position.set(bx, 1.85, bz);
+      board.position.set(bx, p.y + 1.85, bz);
       board.rotation.y = headingOf({ x: -side * n.x, z: -side * n.z });
       group.add(board);
       const post = new THREE.Mesh(postGeo, boardPostMat);
-      post.position.set(bx, 0.9, bz);
+      post.position.set(bx, p.y + 0.9, bz);
       post.scale.y = 2.2;
       group.add(post);
     }
@@ -1082,7 +1121,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       for (let t = 0; t < 4; t++) {
         const tire = new THREE.Mesh(tireGeo, (i + t) % 5 === 0 ? tireMatW : tireMat);
         tire.rotation.x = Math.PI / 2;
-        tire.position.set(cx + tan[i].x * (t - 1.5) * 1.05, 0.26 + layer * 0.46, cz + tan[i].z * (t - 1.5) * 1.05);
+        tire.position.set(cx + tan[i].x * (t - 1.5) * 1.05, p.y + 0.26 + layer * 0.46, cz + tan[i].z * (t - 1.5) * 1.05);
         wallG.add(tire);
       }
     }
@@ -1095,7 +1134,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         const tz = cz + n.z * 2.1 + tan[i].z * (layer ? 0 : ((Math.floor(t / 2) - 0.5) * 1.08));
         const tire = new THREE.Mesh(tireGeo, tireMat);
         tire.rotation.x = Math.PI / 2;
-        tire.position.set(tx, 0.26 + layer * 0.46, tz);
+        tire.position.set(tx, p.y + 0.26 + layer * 0.46, tz);
         wallG.add(tire);
         px = tx; pz = tz;
       }
@@ -1172,7 +1211,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     );
     grid.rotation.x = -Math.PI / 2;
     grid.rotation.z = headingOf(tan[0]);
-    grid.position.set(pts[0].x - tan[0].x * 27, 0.035, pts[0].z - tan[0].z * 27);
+    grid.position.set(pts[0].x - tan[0].x * 27, pts[0].y + 0.035, pts[0].z - tan[0].z * 27);
     group.add(grid);
   }
 
@@ -1187,8 +1226,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
 
   const treeSpots = [], rockSpots = [];
   const trees = new THREE.Group(), rocks = new THREE.Group();
-  const nTrees = quality === 'low' ? 34 : 64;
-  const nRocks = quality === 'low' ? 12 : 24;
+  const nTrees = quality === 'low' ? 46 : 80;
+  const nRocks = quality === 'low' ? 16 : 28;
   let placed = 0, guard = 0;
   while (placed < nTrees && guard++ < nTrees * 40) {
     const x = (Math.random() * 2 - 1) * 210, z = (Math.random() * 2 - 1) * 210;
@@ -1450,9 +1489,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   // y da profundidad al horizonte tras la cordillera media ----
   {
     const geos = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
-      const r = 400 + Math.random() * 60;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
+      const r = 330 + Math.random() * 70;
       const hr = 60 + Math.random() * 50, hh = 45 + Math.random() * 50;
       const g = new THREE.ConeGeometry(hr, hh, 7, 1);
       g.translate(Math.cos(a) * r, hh / 2 - 5, Math.sin(a) * r);
@@ -1470,14 +1509,14 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   {
     const rockGeos = [], snowGeos = [];
     const rnd = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 20; i++) {
       // Hueco real: el cono (radio 35-75) nunca pisa la calzada
       let hx = 0, hz = 0, hr = 0, hh = 0, ok = false;
       for (let tries = 0; tries < 60 && !ok; tries++) {
         const a = Math.random() * Math.PI * 2;
-        const r = 280 + Math.random() * 60;
+        const r = 175 + Math.random() * 75;
         hr = 35 + Math.random() * 40;
-        hh = 30 + Math.random() * 45;
+        hh = 40 + Math.random() * 60;
         hx = Math.cos(a) * r; hz = Math.sin(a) * r;
         ok = true;
         const minD = hr + HALF + 14;
@@ -1528,7 +1567,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     const i = Math.floor(f * N);
     for (const lat of [-4.4, 0, 4.4]) {
       const p = pts[i], n = nrm[i];
-      itemSpots.push({ x: p.x + n.x * lat, z: p.z + n.z * lat });
+      itemSpots.push({ x: p.x + n.x * lat, z: p.z + n.z * lat, y: p.y });
     }
   }
 
@@ -1661,9 +1700,28 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   }
 
   let wet = false;   // asfalto mojado (closure: setWet no depende de `this`)
+  // Altura del asfalto en (x, z): búsqueda completa + interpolación en el
+  // segmento (cuestas). La usan karts, fantasma y objetos fuera del hint de
+  // nearest(). Closure: usa pts/N del factory
+  const heightAt = (x, z) => {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < N; i++) {
+      const p = pts[i];
+      const dx = x - p.x, dz = z - p.z;
+      const d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; bi = i; }
+    }
+    const p = pts[bi], q = pts[(bi + 1) % N];
+    const sx = q.x - p.x, sz = q.z - p.z;
+    const len2 = sx * sx + sz * sz;
+    let t = len2 > 0 ? ((x - p.x) * sx + (z - p.z) * sz) / len2 : 0;
+    t = THREE.MathUtils.clamp(t, 0, 1);
+    return p.y + (q.y - p.y) * t;
+  };
   return {
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
+    heightAt,
     get wet() { return wet; },
     puddleSpots,
     leaderboard: { draw: (entries) => leaderDraw && leaderDraw(entries) },
@@ -1708,9 +1766,18 @@ export function nearest(track, pos, hint = 0) {
     }
   }
   const p = pts[bi], n = nrm[bi];
+  // Altura interpolada a lo largo del segmento bi→bi+1 (cuestas suaves)
+  const q = pts[(bi + 1) % N];
+  const sx = q.x - p.x, sz = q.z - p.z;
+  const len2 = sx * sx + sz * sz;
+  let t = len2 > 0 ? ((pos.x - p.x) * sx + (pos.z - p.z) * sz) / len2 : 0;
+  t = THREE.MathUtils.clamp(t, 0, 1);
   return {
     i: bi,
     lat: (pos.x - p.x) * n.x + (pos.z - p.z) * n.z,
-    dist: Math.sqrt(bd)
+    dist: Math.sqrt(bd),
+    y: p.y + (q.y - p.y) * t
   };
 }
+
+// Altura del asfalto en cualquier punto: ver closure heightAt del factory

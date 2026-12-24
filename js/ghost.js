@@ -16,7 +16,7 @@
 //   const d = loadGhost(trackId);                       // data | null
 //   const gp = new GhostPlayer(d); gp.at(t)             // { x, z, h } | null
 //   const mesh = makeGhostMesh(); scene.add(mesh.group);
-//   mesh.setPose(p.x, p.z, p.h);                        // cada frame con gp.at(t)
+//   mesh.setPose(p.x, track.heightAt(p.x, p.z), p.z, p.h); // cada frame con gp.at(t)
 // El rumbo se normaliza a [0, 2π) al exportar y se interpola por shortest-arc.
 
 import * as THREE from 'three';
@@ -188,7 +188,7 @@ export class GhostPlayer {
 
 // Kart fantasma barato: caja + 4 ruedas + torso y casquete del conductor, todo
 // con un único MeshBasicMaterial azul claro semitransparente (sin luces ni
-// sombras). setPose(x, z, h) aplica posición y rumbo (h = yaw, como Kart).
+// sombras). setPose(x, y, z, h) aplica posición y rumbo (h = yaw, como Kart).
 export function makeGhostMesh() {
   const mat = new THREE.MeshBasicMaterial({
     color: 0x8fd6ff,
@@ -219,8 +219,8 @@ export function makeGhostMesh() {
   add(new THREE.BoxGeometry(0.62, 0.6, 0.5), 0, 1.05, -0.45);
   add(new THREE.SphereGeometry(0.32, 12, 8, 0, TAU, 0, Math.PI * 0.58), 0, 1.42, -0.45);
 
-  const setPose = (x, z, h) => {
-    g.position.set(x, 0, z);
+  const setPose = (x, y, z, h) => {
+    g.position.set(x, y, z);
     g.rotation.y = h;
   };
   return { group: g, setPose, material: mat };

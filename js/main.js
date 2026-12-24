@@ -507,7 +507,7 @@ const pads = [];
       map: padTex, transparent: true, depthWrite: false,
       blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.6,
     }));
-    mesh.position.set(track.pts[si].x, 0.05, track.pts[si].z);
+    mesh.position.set(track.pts[si].x, track.pts[si].y + 0.05, track.pts[si].z);
     scene.add(mesh);
     pads.push({ x: track.pts[si].x, z: track.pts[si].z, mesh, cd: 0, flash: 0 });
   }
@@ -567,9 +567,9 @@ const itemBoxes = track.itemSpots.map((s, i) => {
   const glow = new THREE.Sprite(glowMat);
   glow.scale.setScalar(4.8);
   grp.add(mesh, core, glow);
-  grp.position.set(s.x, 1.15, s.z);
+  grp.position.set(s.x, s.y + 1.15, s.z);
   scene.add(grp);
-  return { grp, mesh, core, x: s.x, z: s.z, taken: false, respawnAt: 0, popAt: -10, phase: i * 1.7 };
+  return { grp, mesh, core, x: s.x, z: s.z, y: s.y, taken: false, respawnAt: 0, popAt: -10, phase: i * 1.7 };
 });
 
 // ---------- Monedas estilo MK8: +1% de velocidad tope cada una (máx. 10) ----------
@@ -584,16 +584,16 @@ const coins = (() => {
   let row = 0;
   for (let si = 10; si < track.N; si += step) {
     const p = track.pts[si], n = track.nrm[si];
-    for (const o of pats[row % pats.length]) spots.push({ x: p.x + n.x * o, z: p.z + n.z * o });
+    for (const o of pats[row % pats.length]) spots.push({ x: p.x + n.x * o, z: p.z + n.z * o, y: p.y });
     row++;
   }
   return spots.map((s, i) => {
     const mesh = new THREE.Mesh(coinGeo, coinMat);
     const grp = new THREE.Group();
     grp.add(mesh);
-    grp.position.set(s.x, 0.72, s.z);
+    grp.position.set(s.x, s.y + 0.72, s.z);
     scene.add(grp);
-    return { grp, mesh, x: s.x, z: s.z, taken: false, respawnAt: 0, active: true, phase: i * 0.9 };
+    return { grp, mesh, x: s.x, z: s.z, y: s.y, taken: false, respawnAt: 0, active: true, phase: i * 0.9 };
   });
 })();
 
@@ -608,7 +608,7 @@ function spawnBanana(kart) {
   const z = kart.pos.z - Math.cos(kart.heading) * 2.6;
   const mesh = new THREE.Mesh(bananaGeo, bananaMat);
   mesh.scale.y = 0.5;
-  mesh.position.set(x, 0.3, z);
+  mesh.position.set(x, track.heightAt(x, z) + 0.3, z);
   scene.add(mesh);
   bananas.push({ mesh, x, z, owner: kart, born: raceTime });
 }
@@ -626,7 +626,7 @@ const shells = [];
 function fireShell(kart) {
   const mesh = new THREE.Mesh(shellGeo, shellMat);
   const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
-  mesh.position.set(kart.pos.x + fx * 2.2, 0.6, kart.pos.z + fz * 2.2);
+  mesh.position.set(kart.pos.x + fx * 2.2, track.heightAt(kart.pos.x + fx * 2.2, kart.pos.z + fz * 2.2) + 0.6, kart.pos.z + fz * 2.2);
   scene.add(mesh);
   shells.push({ mesh, x: mesh.position.x, z: mesh.position.z, owner: kart, target: null, born: raceTime, life: 4.5 });
 }
@@ -701,7 +701,7 @@ function kartFx(kart, dt) {
     // marca de neumático cada ~1.2 m recorridos (sin spam por frame)
     const lm = kart._skidAt;
     if (!lm || Math.hypot(kart.pos.x - lm.x, kart.pos.z - lm.z) > 1.2) {
-      skids.add(kart.pos.x - fx * 1.05, kart.pos.z - fz * 1.05, kart.heading);
+      skids.add(kart.pos.x - fx * 1.05, kart.pos.z - fz * 1.05, kart.heading, kart.pos.y);
       kart._skidAt = { x: kart.pos.x, z: kart.pos.z };
     }
     // Chispas de carga del turbo: naranjas desde el umbral mini, azules en
@@ -820,7 +820,7 @@ function placeGrid() {
     const kart = karts[k];
     kart._totalLaps = LAPS;
     kart._raceTime = 0;
-    kart.reset(new THREE.Vector3(p.x + n.x * lat, 0, p.z + n.z * lat), track.headingOf(track.tan[idx]), idx);
+    kart.reset(new THREE.Vector3(p.x + n.x * lat, p.y, p.z + n.z * lat), track.headingOf(track.tan[idx]), idx);
     // Clima: agarre (lluvia resbala) y faros encendidos
     kart.grip = W.grip ?? 1;
     kart.lightsOn = !!W.lights;
@@ -1508,7 +1508,7 @@ function updateRace(dt) {
               // jitter dentro de la elipse del charco (ejes a lo largo/ancho)
               const jx = (Math.random() - 0.5) * s.rx * 0.9;
               const jz = (Math.random() - 0.5) * s.rz * 0.9;
-              ripples.spawn(k.pos.x + jx * s.tx + jz * s.tz, k.pos.z + jx * s.tz - jz * s.tx, 1.15);
+              ripples.spawn(k.pos.x + jx * s.tx + jz * s.tz, k.pos.z + jx * s.tz - jz * s.tx, 1.15, s.y);
             }
           }
           if (particles) particles.emit(k.pos.x, 0.2, k.pos.z, 7, 0xb8cfe0, { spread: 2.6, up: 3.4, life: 0.55, grav: 9 });
@@ -1533,7 +1533,7 @@ function updateRace(dt) {
     if (ghost) {
       const gp = ghost.at(ghostT);
       if (gp) {
-        ghostMesh.setPose(gp.x, gp.z, gp.h);
+        ghostMesh.setPose(gp.x, track.heightAt(gp.x, gp.z), gp.z, gp.h);
         // Aviso de pase cuando el fantasma y el jugador se cruzan de posición
         const dx = gp.x - player.pos.x, dz = gp.z - player.pos.z;
         if (dx * dx + dz * dz < 100) {
@@ -1580,7 +1580,7 @@ function updateRace(dt) {
     const pop = Math.min(1, (raceTime - box.popAt) / 0.35);
     const sc = pop >= 1 ? 1 : 0.35 + 0.65 * (1 - Math.pow(1 - pop, 3)) + Math.sin(pop * Math.PI) * 0.16;
     box.grp.scale.setScalar(sc);
-    box.grp.position.y = 1.15 + Math.sin(raceTime * 2.2 + box.phase) * 0.16;
+    box.grp.position.y = box.y + 1.15 + Math.sin(raceTime * 2.2 + box.phase) * 0.16;
     if (!box.grp.visible) continue;   // TT: cajas ocultas, nadie recoge
     for (const kart of karts) {
       if (kart.item || kart.finished) continue;
@@ -1620,7 +1620,7 @@ function updateRace(dt) {
       if (raceTime > c.respawnAt) { c.taken = false; c.grp.visible = true; }
       continue;
     }
-    c.grp.position.y = 0.72 + Math.sin(raceTime * 2.3 + c.phase) * 0.12;
+    c.grp.position.y = c.y + 0.72 + Math.sin(raceTime * 2.3 + c.phase) * 0.12;
     for (const kart of karts) {
       if (kart.finished) continue;
       const dx = kart.pos.x - c.x, dz = kart.pos.z - c.z;
@@ -1687,7 +1687,7 @@ function updateRace(dt) {
     const d = Math.hypot(dx, dz) || 1;
     s.x += (dx / d) * 42 * dt;
     s.z += (dz / d) * 42 * dt;
-    s.mesh.position.set(s.x, 0.6 + Math.sin(raceTime * 14) * 0.08, s.z);
+    s.mesh.position.set(s.x, track.heightAt(s.x, s.z) + 0.6 + Math.sin(raceTime * 14) * 0.08, s.z);
     if (particles && Math.random() < 0.7) particles.emit(s.x, 0.6, s.z, 1, 0x6fa8ff, { spread: 0.8, up: 0.6, life: 0.3, grav: 2 });
     // impacto: cualquier kart (no dueño) a <1.6 m, con 0.4 s de gracia tras el disparo
     let hit = null;
@@ -1925,15 +1925,15 @@ function updateCamera(dt) {
     // Órbita cinematográfica: giro lento alrededor del kart en la parrilla;
     // en el GO la lerp de la cámara de persecución retoma sin salto
     countAngle += dt * 0.55;
-    camera.position.set(player.pos.x + Math.cos(countAngle) * 10.5, 5.2, player.pos.z + Math.sin(countAngle) * 10.5);
-    camera.lookAt(player.pos.x, 1.2, player.pos.z);
+    camera.position.set(player.pos.x + Math.cos(countAngle) * 10.5, player.pos.y + 5.2, player.pos.z + Math.sin(countAngle) * 10.5);
+    camera.lookAt(player.pos.x, player.pos.y + 1.2, player.pos.z);
     fovTarget = 62 + ((settings.fov ?? 66) - 66);   // respeta el ajuste de FOV
   } else if (finishDelay > 0) {
     // Meta: órbita cinematográfica lenta alrededor del kart (cámara lenta)
     finA += dt * 0.7;
-    _camPos.set(player.pos.x + Math.cos(finA) * 9, 3.6, player.pos.z + Math.sin(finA) * 9);
+    _camPos.set(player.pos.x + Math.cos(finA) * 9, player.pos.y + 3.6, player.pos.z + Math.sin(finA) * 9);
     camera.position.lerp(_camPos, 1 - Math.exp(-4 * dt));
-    _look.set(player.pos.x, 1.3, player.pos.z);
+    _look.set(player.pos.x, player.pos.y + 1.3, player.pos.z);
     camera.lookAt(_look);
     fovTarget = 58 + ((settings.fov ?? 66) - 66);
   } else {
@@ -1956,9 +1956,9 @@ function updateCamera(dt) {
     mdx = mdx * cb + fwd.x * (1 - cb);
     mdz = mdz * cb + fwd.z * (1 - cb);
     const back = CAM.back + Math.min(1, Math.abs(player.speed) / 30) * 2;
-    _camPos.set(player.pos.x - mdx * back, CAM.y, player.pos.z - mdz * back);
+    _camPos.set(player.pos.x - mdx * back, player.pos.y + CAM.y, player.pos.z - mdz * back);
     camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));
-    _look.set(player.pos.x + mdx * CAM.look, 1.4, player.pos.z + mdz * CAM.look);
+    _look.set(player.pos.x + mdx * CAM.look, player.pos.y + 1.4, player.pos.z + mdz * CAM.look);
     camera.lookAt(_look);
     fovTarget = CAM.fov + ((settings.fov ?? 66) - 66) + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
     if (shakeT > 0) {
@@ -1988,7 +1988,7 @@ function animate() {
 
   elapsed += dt;
   if (state === 'race' || state === 'count') {
-    playerHalo.position.set(player.pos.x, 0.06, player.pos.z);
+    playerHalo.position.set(player.pos.x, player.pos.y + 0.06, player.pos.z);
     // Rebufo: el halo se tiñe de cian y late más rápido (aviso periférico)
     playerHalo.material.color.copy(haloBase);
     if (player.inDraft) playerHalo.material.color.lerp(haloDraft, 0.85);
@@ -2005,7 +2005,7 @@ function animate() {
       setEmote(i, on && !k.finished
         ? (k.spinTimer > 0 ? '💫' : (k.inDraft ? '💨' : null)) : null);
       if (on) {
-        sp.position.set(k.pos.x, 2.75, k.pos.z);
+        sp.position.set(k.pos.x, k.pos.y + 2.75, k.pos.z);
         // escala por distancia (cerca = más pequeña) + fundido <5.5 m para
         // que una etiqueta gigante no tape la escena (revisor v1.47)
         const sc = THREE.MathUtils.clamp(d / 12, 0.55, 1);
@@ -2078,11 +2078,11 @@ function animate() {
           for (let i = 0; i < 2; i++) {
             const a = Math.random() * Math.PI * 2;
             const r = 3 + Math.random() * 3.5;
-            ripples.spawn(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r);
+            ripples.spawn(player.pos.x + Math.cos(a) * r, player.pos.z + Math.sin(a) * r, 0.85, player.pos.y);
           }
           for (const k of karts) {
             if (!k.offTrack && k.speed > 10 && Math.random() < 0.25) {
-              ripples.spawn(k.pos.x + (Math.random() - 0.5) * 3, k.pos.z + (Math.random() - 0.5) * 3, 0.7);
+              ripples.spawn(k.pos.x + (Math.random() - 0.5) * 3, k.pos.z + (Math.random() - 0.5) * 3, 0.7, k.pos.y);
             }
           }
         }
@@ -2096,8 +2096,8 @@ function animate() {
   if (headlight) {
     const hfx = Math.sin(player.heading), hfz = Math.cos(player.heading);
     // elevado y 0.6 m delante: evita el hotspot plano sobre el propio kart
-    headlight.position.set(player.pos.x + hfx * 0.6, 1.35, player.pos.z + hfz * 0.6);
-    headlight.target.position.set(player.pos.x + hfx * 15, 0.1, player.pos.z + hfz * 15);
+    headlight.position.set(player.pos.x + hfx * 0.6, player.pos.y + 1.35, player.pos.z + hfz * 0.6);
+    headlight.target.position.set(player.pos.x + hfx * 15, player.pos.y + 0.1, player.pos.z + hfz * 15);
   }
   // El sol (y su sombra) sigue al jugador: sombras nítidas en toda la pista
   sun.position.copy(player.pos).addScaledVector(sunDir, 170);

@@ -132,16 +132,17 @@ export class SkidMarks {
     this.life = new Float32Array(max);
     this.px = new Float32Array(max);
     this.pz = new Float32Array(max);
+    this.py = new Float32Array(max);
     this.rot = new Float32Array(max);
     this.next = 0;
     this.d = new THREE.Object3D();
     this.reset();
   }
-  add(x, z, heading) {
+  add(x, z, heading, y = 0) {
     const s = this.next;
     this.next = (this.next + 1) % this.max;
     this.life[s] = 7;
-    this.px[s] = x; this.pz[s] = z; this.rot[s] = heading;
+    this.px[s] = x; this.pz[s] = z; this.py[s] = y; this.rot[s] = heading;
   }
   update(dt) {
     const d = this.d;
@@ -151,7 +152,7 @@ export class SkidMarks {
       any = true;
       this.life[i] -= dt;
       const f = this.life[i] <= 0 ? 0 : Math.min(1, this.life[i] / 1.6);
-      d.position.set(this.px[i], 0.03, this.pz[i]);
+      d.position.set(this.px[i], this.py[i] + 0.03, this.pz[i]);
       d.rotation.set(0, this.rot[i], 0);
       d.scale.set(f, 1, f);
       d.updateMatrix();
@@ -350,7 +351,7 @@ export class Fireworks {
 export class Ripples {
   constructor(scene, max = 64) {
     this.max = max;
-    this.items = Array.from({ length: max }, () => ({ x: 0, z: 0, t: 1e9, dur: 1 }));
+    this.items = Array.from({ length: max }, () => ({ x: 0, y: 0, z: 0, t: 1e9, dur: 1 }));
     this.cursor = 0;
     const geo = new THREE.RingGeometry(0.3, 0.55, 20);
     geo.rotateX(-Math.PI / 2);
@@ -370,10 +371,10 @@ export class Ripples {
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.instanceColor.needsUpdate = true;
   }
-  spawn(x, z, dur = 0.85) {
+  spawn(x, z, dur = 0.85, y = 0) {
     const it = this.items[this.cursor];
     this.cursor = (this.cursor + 1) % this.max;
-    it.x = x; it.z = z; it.t = 0; it.dur = dur;
+    it.x = x; it.z = z; it.y = y; it.t = 0; it.dur = dur;
   }
   update(dt) {
     const M = this._m, C = this._c;
@@ -387,7 +388,7 @@ export class Ripples {
       if (it.t >= it.dur) { this.mesh.setMatrixAt(i, M.makeScale(0, 0, 0)); continue; }
       const s = 0.35 + f * 2.1;
       M.makeScale(s, 1, s);
-      M.setPosition(it.x, 0.045, it.z);
+      M.setPosition(it.x, it.y + 0.045, it.z);
       this.mesh.setMatrixAt(i, M);
       const b = 1.0 * (1 - f) * (1 - f);   // fundido suave
       this.mesh.setColorAt(i, C.setRGB(b * 0.45, b * 0.68, b));

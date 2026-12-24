@@ -56,12 +56,12 @@ export function createChevrons(track, count = 40) {
     else color.copy(C_AMBAR).lerp(C_ROJO, (sev - 0.5) * 2);
 
     const p = pts[i], n = nrm[i], d = HALF + FUERA;
-    dummy.position.set(p.x + n.x * lado * d, ALTO, p.z + n.z * lado * d);
-    dummy.lookAt(dummy.position.x - tan[i].x, ALTO, dummy.position.z - tan[i].z); // +Z hacia el conductor
+    dummy.position.set(p.x + n.x * lado * d, p.y + ALTO, p.z + n.z * lado * d);
+    dummy.lookAt(dummy.position.x - tan[i].x, p.y + ALTO, dummy.position.z - tan[i].z); // +Z hacia el conductor
     dummy.rotateZ(-lado * TILT);                           // asomo hacia dentro de la curva
     slots.push({
       s: k * L / count,
-      x: dummy.position.x, y: ALTO, z: dummy.position.z,
+      x: dummy.position.x, y: p.y + ALTO, z: dummy.position.z,
       quat: dummy.quaternion.clone(),
       espejo: lado > 0 ? 1 : -1,                           // la V apunta al lado del giro
       color
