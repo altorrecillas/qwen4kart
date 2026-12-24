@@ -1364,27 +1364,31 @@ btnNext.addEventListener('click', () => setPane(paneIdx + 1));
 // Destellos del menú (capa 2D sobre la tarjeta; se apaga en carrera)
 const menuFX = createMenuFX(document.getElementById('menu-fx'));
 
-// Fullscreen lo antes posible en móvil: al cargar en horizontal, al girar, y en
-// CUALQUIER toque/tecla hasta conseguirlo (el API exige gesto; un intento único
-// puede fallar por timing). Aviso una sola vez de que el toque lo completa.
+// Fullscreen lo antes posible: al cargar en horizontal, al girar y en cualquier
+// toque/tecla/click hasta conseguirlo. El API exige gesto en móvil → aviso una vez.
+// Ojo: NO se filtra por pointer:coarse (algunos navegadores lo reportan mal y el
+// auto-fullscreen no arrancaba; el botón Jugar sí funcionaba porque no filtra).
 let fsHinted = false;
+const fsLandscape = () => matchMedia('(orientation: landscape)').matches;
 const fsDone = () => {
   removeEventListener('pointerdown', fsTry);
   removeEventListener('touchstart', fsTry);
+  removeEventListener('click', fsTry);
   removeEventListener('keydown', fsTry);
 };
 const fsTry = () => {
   if (document.fullscreenElement) return fsDone();
-  if (!matchMedia('(orientation: landscape) and (pointer: coarse)').matches) return;
+  if (!fsLandscape()) return;
   document.documentElement.requestFullscreen?.().then(fsDone).catch(() => {
     if (!fsHinted) { fsHinted = true; ui.toast('📱 Toca la pantalla para jugar a pantalla completa'); }
   });
 };
 const tryAutoFS = () => {
   if (document.fullscreenElement) return;
-  if (!matchMedia('(orientation: landscape) and (pointer: coarse)').matches) return;
-  addEventListener('pointerdown', fsTry, { passive: true });   // reintenta en cada toque hasta conseguirlo
+  if (!fsLandscape()) return;
+  addEventListener('pointerdown', fsTry, { passive: true });   // reintenta en cada interacción hasta conseguirlo
   addEventListener('touchstart', fsTry, { passive: true });
+  addEventListener('click', fsTry);
   addEventListener('keydown', fsTry);
   document.documentElement.requestFullscreen?.().then(fsDone).catch(fsTry);
 };
