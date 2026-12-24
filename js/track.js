@@ -120,33 +120,49 @@ function bannerTexture(text) {
 
 // ---- Decorados procedurales (respaldo si faltan los GLB de Blender) ----
 
+// Sacude los vértices con un offset determinista por posición (los vértices
+// duplicados de geometrías no indexadas se mueven igual → sin grietas)
+function roughen(geo, amt) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+    const f = h - Math.floor(h);
+    p.setXYZ(i, x + (f - .5) * amt, y + ((f * 17) % 1 - .5) * amt, z + ((f * 31) % 1 - .5) * amt);
+  }
+  p.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function makeTree(s = 1, crown = 0x2e7d32, variant = 0) {
   const g = new THREE.Group();
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
-  const leafMat = new THREE.MeshLambertMaterial({ color: crown });
+  const leafMat = new THREE.MeshLambertMaterial({ color: crown, flatShading: true });
+  leafMat.color.offsetHSL(0, (Math.random() - .5) * .06, (Math.random() - .5) * .07);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.52 * s, 2 * s, 7), trunkMat);
   trunk.position.y = s;
   trunk.castShadow = true;
   g.add(trunk);
   if (variant === 0) {
-    // Pino de 3 pisos
+    // Pino de 3 pisos: conos sacudidos (silueta orgánica, no embudo perfecto)
     for (const [y, r, h] of [[2.4, 2.3, 2.7], [4.2, 1.75, 2.3], [5.8, 1.15, 1.9]]) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * s, h * s, 8), leafMat);
+      const cone = new THREE.Mesh(roughen(new THREE.ConeGeometry(r * s, h * s, 9), 0.22 * s), leafMat);
       cone.position.y = y * s;
       cone.castShadow = true;
       g.add(cone);
     }
   } else if (variant === 1) {
-    // Redonda: 2 esferas apiladas
+    // Redonda: 2 bolas de icosaedro sacudidas
     for (const [y, r] of [[3.1, 2.1], [4.9, 1.45]]) {
-      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 1), leafMat);
+      const ball = new THREE.Mesh(roughen(new THREE.IcosahedronGeometry(r * s, 1), 0.3 * s), leafMat);
       ball.position.y = y * s;
       ball.castShadow = true;
       g.add(ball);
     }
   } else {
-    // Ciprés alto
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.05 * s, 6.4 * s, 7), leafMat);
+    // Ciprés alto sacudido
+    const cone = new THREE.Mesh(roughen(new THREE.ConeGeometry(1.05 * s, 6.4 * s, 8), 0.22 * s), leafMat);
     cone.position.y = 2 * s + 3.2 * s;
     cone.castShadow = true;
     g.add(cone);
@@ -1007,15 +1023,26 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   swayers.length = 0; // los árboles fusionados ya no se mecen
 
   // ---- Arbustos y flores ----
-  const bushGeo = new THREE.IcosahedronGeometry(0.55, 0);
-  bushGeo.scale(1, 0.7, 1);
-  const bushes = new THREE.InstancedMesh(bushGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), 46);
+  // Matorral orgánico: icosaedro de detalle 1 sacudido y con la base aplastada
+  const bushGeo = new THREE.IcosahedronGeometry(0.55, 1);
+  bushGeo.scale(1, 0.72, 1);
+  roughen(bushGeo, 0.16);
+  {
+    const p = bushGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < -0.14) p.setY(i, -0.14 + (y + 0.14) * 0.3); // se sienta en el suelo
+    }
+    p.needsUpdate = true;
+    bushGeo.computeVertexNormals();
+  }
+  const bushes = new THREE.InstancedMesh(bushGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 56);
   {
     const d = new THREE.Object3D();
     const col = new THREE.Color();
     let n = 0;
     guard = 0;
-    while (n < 46 && guard++ < 600) {
+    while (n < 56 && guard++ < 700) {
       const x = (Math.random() * 2 - 1) * 200, z = (Math.random() * 2 - 1) * 200;
       if (!clearOfTrack(x, z, 4)) continue;
       d.position.set(x, 0.3, z);
@@ -1023,7 +1050,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       d.scale.setScalar(0.7 + Math.random() * 0.9);
       d.updateMatrix();
       bushes.setMatrixAt(n, d.matrix);
-      col.setHex(Math.random() < 0.75 ? 0x3f8f4a : 0xd9a3c4);
+      if (Math.random() < 0.75) col.setHSL(0.3 + Math.random() * 0.07, 0.52, 0.3 + Math.random() * 0.14);
+      else col.setHex(0xd9a3c4);
       bushes.setColorAt(n, col);
       n++;
     }
