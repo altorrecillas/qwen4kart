@@ -476,6 +476,7 @@ const showSnapTo = (idx) => {
 };
 const _rimCol = new THREE.Color();
 const _rimMix = new THREE.Color(0xffffff);
+let _showSel = -1;
 function showLayout(dt) {
   if (!showDrag) showAngle += (showTarget - showAngle) * (1 - Math.exp(-9 * dt));
   const sel = showIdx();
@@ -484,9 +485,13 @@ function showLayout(dt) {
     const th = showAngle + i * SHOW_STEP;
     g.position.set(Math.sin(th) * SHOW_R, STAGE_Y + 0.32, Math.cos(th) * SHOW_R);
     g.rotation.y = th;
-    const want = i === sel ? 1.45 : 1;
-    g.scale.setScalar(g.scale.x + (want - g.scale.x) * (1 - Math.exp(-8 * dt)));
+    g.visible = i === sel;   // v1.103: solo el kart grande del carrusel
+    if (i === sel) {
+      if (sel !== _showSel) g.scale.setScalar(0.6);   // pop de entrada
+      g.scale.setScalar(g.scale.x + (1.5 - g.scale.x) * (1 - Math.exp(-8 * dt)));
+    }
   }
+  _showSel = sel;
   _rimCol.set(karts[sel].colorCss).lerp(_rimMix, 0.25);
   stageRim.material.color.copy(_rimCol);
   return sel;
@@ -919,6 +924,7 @@ function placeGrid() {
     kart._raceTime = 0;
     kart.reset(new THREE.Vector3(p.x + n.x * lat, p.y, p.z + n.z * lat), track.headingOf(track.tan[idx]), idx);
     kart.parts.group.scale.setScalar(1);   // el showroom agranda al elegido
+    kart.parts.group.visible = true;       // el menú oculta los no elegidos
     // Clima: agarre (lluvia resbala) y faros encendidos
     kart.grip = W.grip ?? 1;
     kart.lightsOn = !!W.lights;
@@ -2110,8 +2116,10 @@ function updateCamera(dt) {
     // intermedios no doivent re-apuntar el anillo (romperían saltos de 2+)
     if (showDrag && sel !== (ui.driverActive ?? -1)) previewDriver(sel);
     playerHalo.visible = false;   // el halo del jugador es solo de carrera/count
-    camera.position.set(Math.sin(showT * 0.4) * 1.6, STAGE_Y + 4.9 + Math.sin(showT * 0.7) * 0.3, 15.6);
-    camera.lookAt(0, STAGE_Y + 1.3, 0);
+    // Paneo a la derecha: el kart grande queda a la IZQUIERDA del encuadre
+    // y la derecha queda libre para la ficha (nombre + características)
+    camera.position.set(3.0 + Math.sin(showT * 0.4) * 0.5, STAGE_Y + 4.5 + Math.sin(showT * 0.7) * 0.25, 14.8);
+    camera.lookAt(3.0, STAGE_Y + 1.4, 0);
     fovTarget = 55;
   } else if (state === 'count') {
     // Órbita cinematográfica: giro lento alrededor del kart en la parrilla;

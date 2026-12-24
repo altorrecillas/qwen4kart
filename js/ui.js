@@ -114,8 +114,9 @@ export class UI {
   buildDrivers(roster, activeIdx, cb) {
     const box = this.el('driver-select');
     box.innerHTML = '';
-    // Selector estilo AAA (v1.101): hero grande (avatar + nombre + especialidad
-    // + barras animadas) y carrusel de avatares con snap; tocar = previsualizar
+    // Selector v1.103: sin icons de cara — el kart grande 3D va a un lado y
+    // esta ficha (nombre + especialidad + stats) al otro; el carrusel se gira
+    // deslizando. cb(i) = previsualizar.
     const num = (v) => (Number.isFinite(v) ? v : 1);
     const pct = (v) => Math.round((num(v) - 1) * 100);
     const bar = (v) => Math.max(6, Math.min(100, Math.round(((num(v) - 0.90) / 0.24) * 100)));
@@ -131,46 +132,10 @@ export class UI {
     root.className = 'dsel';
     const hero = document.createElement('div');
     hero.className = 'dhero';
-    hero.innerHTML = `<div class="dhero-ring"><img class="dhero-face" alt=""></div>`
-      + `<div class="dhero-info"><div class="dhero-name"></div><span class="trait"></span>`
-      + `<div class="dstats"></div></div>`;
+    hero.innerHTML = `<div class="dhero-info"><div class="dhero-name"></div>`
+      + `<span class="trait"></span><div class="dstats"></div></div>`;
     root.appendChild(hero);
-    const car = document.createElement('div');
-    car.className = 'dcar';
-    car.innerHTML = `<button class="dcar-nav" data-d="-1" aria-label="Piloto anterior">‹</button>`
-      + `<div class="dcar-track"></div>`
-      + `<button class="dcar-nav" data-d="1" aria-label="Piloto siguiente">›</button>`;
-    const track = car.querySelector('.dcar-track');
-    const faceFB = (img, r) => {
-      img.addEventListener('error', () => {
-        const fb = document.createElement('span');
-        fb.className = 'fb';
-        const hex = r.body.toString(16).padStart(6, '0');
-        fb.style.background = `#${hex}`;
-        const li = parseInt(hex.slice(0, 2), 16), lo = parseInt(hex.slice(2, 4), 16),
-          lz = parseInt(hex.slice(4, 6), 16);
-        fb.style.color = (0.299 * li + 0.587 * lo + 0.114 * lz) / 255 < 0.45 ? '#ffffff' : '#0e1322';
-        fb.textContent = r.name.charAt(0);
-        img.replaceWith(fb);
-      }, { once: true });
-    };
-    this._faceFB = faceFB;
-    roster.forEach((r, i) => {
-      const b = document.createElement('button');
-      b.className = 'dc';
-      b.style.animationDelay = (i * 45) + 'ms';   // entrada escalonada
-      b.innerHTML = `<img src="assets/avatars/${r.name.toLowerCase()}.png" alt="${r.name}">`;
-      faceFB(b.querySelector('img'), r);
-      b.addEventListener('click', () => cb(i));
-      track.appendChild(b);
-    });
-    car.querySelectorAll('.dcar-nav').forEach((n) => n.addEventListener('click', () => {
-      const cur = this.driverActive ?? activeIdx;
-      cb((cur + Number(n.dataset.d) + roster.length) % roster.length);
-    }));
-    root.appendChild(car);
     box.appendChild(root);
-    this.driverBtns = [...track.children];
     this.setDriverActive(activeIdx);
   }
 
@@ -183,16 +148,6 @@ export class UI {
     const root = this.el('driver-select').firstChild;
     root.style.setProperty('--dc', hex);
     const hero = root.querySelector('.dhero');
-    const ring = hero.querySelector('.dhero-ring');
-    // La cara se RECONSTRUYE en cada cambio: si el avatar falla (sin red),
-    // el fallback de inicial no debe quedar fijado al piloto anterior
-    const oldFace = ring.querySelector('.dhero-face, .fb');
-    const img = document.createElement('img');
-    img.className = 'dhero-face';
-    img.alt = r.name;
-    img.src = `assets/avatars/${r.name.toLowerCase()}.png`;
-    this._faceFB(img, r);
-    oldFace.replaceWith(img);
     hero.querySelector('.dhero-name').textContent = r.name;
     const tr = hero.querySelector('.trait');
     tr.className = 'trait ' + tcls;
@@ -209,8 +164,6 @@ export class UI {
     hero.classList.remove('pop');
     void hero.offsetWidth;
     hero.classList.add('pop');
-    this.driverBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
-    this.driverBtns[idx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }
 
   buildPaint(colors, activeIdx, opts = {}) {
