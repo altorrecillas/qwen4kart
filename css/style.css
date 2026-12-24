@@ -90,6 +90,11 @@ button:disabled { opacity: .4; pointer-events: none; }
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
 }
 .car-track::-webkit-scrollbar { display: none; }
+/* v1.109: inner centrable (márgenes auto seguros: nunca corta el inicio al desbordar)
+   y arrastre táctil limpio sin selección de texto */
+.car-inner { display: flex; gap: inherit; margin-inline: auto; min-width: 0; }
+.car-inner.fill { flex: 1; }
+.car-row { user-select: none; -webkit-user-select: none; }
 .car-nav {
   flex: none; width: 40px; height: 40px; padding: 0; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;

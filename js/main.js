@@ -1293,6 +1293,37 @@ const endShowDrag = (e) => {
 addEventListener('pointerup', endShowDrag, { passive: true });
 addEventListener('pointercancel', endShowDrag, { passive: true });
 
+// v1.109: desplazamiento con el dedo en los carruseles de pintura y circuito:
+// si el carrusel cabe (sin scroll), el arrastre horizontal gira la selección
+// con snap; si desborda, el scroll nativo táctil ya lo mueve.
+let carDrag = null;
+addEventListener('pointerdown', (e) => {
+  if (state !== 'menu') return;
+  const row = e.target.closest?.('.car-row');
+  if (!row) return;
+  const track = row.querySelector('.car-track');
+  if (!track) return;
+  carDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, track, pane: paneIdx, moved: 0 };
+}, { passive: true });
+addEventListener('pointermove', (e) => {
+  if (!carDrag || e.pointerId !== carDrag.id) return;
+  carDrag.moved = Math.max(carDrag.moved, Math.abs(e.clientX - carDrag.x), Math.abs(e.clientY - carDrag.y));
+}, { passive: true });
+const endCarDrag = (e) => {
+  if (!carDrag || e.pointerId !== carDrag.id) return;
+  const d = carDrag;
+  carDrag = null;
+  if (e.type !== 'pointerup') return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  const fits = d.track.scrollWidth <= d.track.clientWidth + 2;
+  if (fits && Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (d.pane === 1) ui.stepPaint(dx < 0 ? 1 : -1);
+    else if (d.pane === 2) ui.stepTrack(dx < 0 ? 1 : -1);
+  }
+};
+addEventListener('pointerup', endCarDrag, { passive: true });
+addEventListener('pointercancel', endCarDrag, { passive: true });
+
 // ---------- Asistente del menú: una pantalla cada vez (piloto → pintura → circuito → carrera) ----------
 const PANES = [...document.querySelectorAll('#menu .mpane')];
 const menuCard = document.querySelector('.menu-card');

@@ -122,6 +122,9 @@ export class UI {
     const prev = mkNav(-1, 'Circuito anterior');
     const track = document.createElement('div');
     track.className = 'car-track';
+    // v1.109: inner rellena el carrusel (tarjetas se estiran y centradas sin cortar bordes)
+    const inner = document.createElement('div');
+    inner.className = 'car-inner fill';
     defs.forEach((d, i) => {
       const b = document.createElement('button');
       b.className = 'track-card';
@@ -129,8 +132,9 @@ export class UI {
       b.innerHTML = `${this.trackOutlineSVG(d.controls)}<span class="tc-name">${d.name}</span>`
         + (med ? `<span class="tc-m" title="Medalla en tu mejor vuelta">${med}</span>` : '');
       b.addEventListener('click', () => cb(i));
-      track.appendChild(b);
+      inner.appendChild(b);
     });
+    track.appendChild(inner);
     const next = mkNav(1, 'Circuito siguiente');
     car.append(prev, track, next);
     const info = document.createElement('div');
@@ -139,7 +143,7 @@ export class UI {
     box.appendChild(root);
     this.trackDefs = defs;
     this._trackInfo = info;
-    this.trackBtns = [...track.children];
+    this.trackBtns = [...inner.children];
     prev.addEventListener('click', () => this.stepTrack(-1));
     next.addEventListener('click', () => this.stepTrack(1));
     this.setTrackActive(activeIdx);
@@ -252,6 +256,9 @@ export class UI {
     const prev = mkNav(-1, 'Laca anterior');
     const track = document.createElement('div');
     track.className = 'car-track';
+    // v1.109: inner centrado con márgenes auto (seguro: nunca corta el inicio)
+    const inner = document.createElement('div');
+    inner.className = 'car-inner';
     colors.forEach((hex, i) => {
       const b = document.createElement('button');
       b.className = 'sw';
@@ -266,14 +273,15 @@ export class UI {
       b.addEventListener('click', () => {
         if (b.classList.contains('locked')) onBuy(i); else onPick(i);
       });
-      track.appendChild(b);
+      inner.appendChild(b);
     });
+    track.appendChild(inner);
     const next = mkNav(1, 'Laca siguiente');
     car.append(prev, track, next);
     root.appendChild(car);
     box.appendChild(root);
     this.paintDefs = colors;
-    this.paintBtns = [...track.querySelectorAll('button.sw')];
+    this.paintBtns = [...inner.children];
     prev.addEventListener('click', () => this.stepPaint(-1));
     next.addEventListener('click', () => this.stepPaint(1));
     this.setPaintActive(activeIdx);
