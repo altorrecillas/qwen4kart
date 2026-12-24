@@ -1284,11 +1284,18 @@ settings.tbScale ??= 1;
 settings.tbSep ??= 0;
 settings.hand ??= 'der';
 const applyTact = () => {
-  tactEl.style.setProperty('--ts', String(settings.tbScale));
-  tactEl.style.setProperty('--tx', `${Math.round(settings.tbSep)}px`);
+  // En vertical (no jugable: overlay #rotate) se recorta el ajuste al máximo:
+  // a 390 px de ancho, 130% + separación 80 colisionan GAS×DERRAPE/FRENO
+  // (revisor v1.86). El clamp se reaplica al rotar el dispositivo.
+  const port = matchMedia('(orientation: portrait)').matches;
+  const ts = port ? Math.min(settings.tbScale, 1.15) : settings.tbScale;
+  const tx = port ? Math.min(settings.tbSep, 36) : settings.tbSep;
+  tactEl.style.setProperty('--ts', String(ts));
+  tactEl.style.setProperty('--tx', `${Math.round(tx)}px`);
   tactEl.classList.toggle('mirror', settings.hand === 'izq');
 };
 applyTact();
+matchMedia('(orientation: portrait)').addEventListener('change', applyTact);
 const tbsEl = document.getElementById('set-tbsize');
 const tbeEl = document.getElementById('set-tbsep');
 tbsEl.value = Math.round(settings.tbScale * 100);

@@ -262,6 +262,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const swayers = [];   // árboles que se mecen con el viento
   let neonMat = null;   // cinta neón nocturna (pulso en updateDecor)
   const flags = [];     // banderas que ondean
+  const rotors = [];    // hélices de aerogeneradores (giran en updateDecor)
   const crowds = [];    // públicos animados
   let crowdEx = 0;      // emoción 0..1 (jugador cerca de la grada)
   let startLights = []; // luces de salida del arco
@@ -439,6 +440,54 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     group.add(curbs);
   }
 
+  // ---- Hombro de tierra/grava fuera de los bordillos: el circuito parece
+  // "construido" (asfalto → bordillo → grava → cesped) en vez de cesped pegado
+  // al asfalto; same ribbon que bordillos siguiendo el borde real ----
+  {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#b7a077';
+    g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(90,70,45,.25)' : 'rgba(240,228,200,.22)';
+      g.fillRect(Math.random() * 64, Math.random() * 64, 1.5, 1.5);
+    }
+    const gt = new THREE.CanvasTexture(c);
+    gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
+    gt.repeat.set(2, Math.max(1, Math.round(L / 6)));
+    gt.colorSpace = THREE.SRGBColorSpace;
+    const i0 = HALF + 1.35, i1 = HALF + 2.95;
+    const dpos = new Float32Array((N + 1) * 2 * 2 * 3);
+    const duv = new Float32Array((N + 1) * 2 * 2 * 2);
+    const didx = [];
+    let vp = 0, vu = 0;
+    for (const side of [1, -1]) {
+      const base = vp / 3;
+      for (let i = 0; i <= N; i++) {
+        const j = i % N, p = pts[j], n = nrm[j], v = i / N;
+        const o0 = edgeOff(j, side, i0), o1 = Math.max(edgeOff(j, side, i1), o0 + 0.15);
+        dpos.set([p.x + n.x * side * o0, 0.032, p.z + n.z * side * o0,
+                  p.x + n.x * side * o1, 0.032, p.z + n.z * side * o1], vp);
+        duv.set([0, v, 1, v], vu);
+        vp += 6; vu += 4;
+        if (i < N) {
+          const a = base + i * 2;
+          if (side > 0) didx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          else didx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+    }
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+    dg.setAttribute('uv', new THREE.BufferAttribute(duv, 2));
+    dg.setIndex(didx);
+    dg.computeVertexNormals();
+    const dirt = new THREE.Mesh(dg, new THREE.MeshLambertMaterial({ map: gt, side: THREE.DoubleSide }));
+    dirt.receiveShadow = true;
+    group.add(dirt);
+  }
+
   // ---- Línea de meta ----
   const startTex = checkerTexture();
   startTex.wrapS = startTex.wrapT = THREE.RepeatWrapping;
@@ -456,7 +505,9 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
   const arch = new THREE.Group();
   const archStruct = new THREE.Group(); // estructura sustituible por el GLB de Blender
   arch.add(archStruct);
-  const pillarMat = new THREE.MeshLambertMaterial({ color: 0xdfe6ee });
+  // Pilares con acabado ligeramente especular (Standard + PMREM): el Lambert
+  // plano los quemaba con el bloom nocturno (look "pro")
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.5, metalness: 0.05 });
   const px = HALF + 1.6;
   for (const sx of [-1, 1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 7.5, 1.3), pillarMat);
@@ -507,8 +558,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     sc.width = 8; sc.height = 64;
     const sg = sc.getContext('2d');
     const lg2 = sg.createLinearGradient(0, 0, 0, 64);
-    lg2.addColorStop(0, 'rgba(255,226,174,0.28)');
-    lg2.addColorStop(0.6, 'rgba(255,214,150,0.09)');
+    lg2.addColorStop(0, 'rgba(255,226,174,0.20)');
+    lg2.addColorStop(0.6, 'rgba(255,214,150,0.06)');
     lg2.addColorStop(1, 'rgba(255,214,150,0)');
     sg.fillStyle = lg2;
     sg.fillRect(0, 0, 8, 64);
@@ -547,7 +598,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
         const poolP = new THREE.Vector3(p.x + n.x * side * (HALF - 2.2), 0.04, p.z + n.z * side * (HALF - 2.2));
         const axisV = poolP.clone().sub(bulbP);
         const len = axisV.length();
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.1, len, 12, 1, true), shaftMat);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, len, 12, 1, true), shaftMat);
         cone.position.copy(bulbP).add(poolP).multiplyScalar(0.5);
         // ápex (+Y local) hacia el bulbo
         cone.quaternion.setFromUnitVectors(UP, axisV.clone().negate().normalize());
@@ -1133,6 +1184,61 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     group.add(tufts);
   }
 
+  // ---- Aerogeneradores como hitos lejanos: las hélices giran en updateDecor ----
+  {
+    const turbineMat = new THREE.MeshLambertMaterial({ color: 0xe8edf2 });
+    const bladeMat = new THREE.MeshLambertMaterial({ color: 0xf4f7fa, side: THREE.DoubleSide });
+    const bladeGeo = new THREE.BoxGeometry(0.55, 8.5, 0.1);
+    bladeGeo.translate(0, 4.6, 0);   // origen en el buje: la paleta abarca hacia fuera
+    for (let k = 0; k < 3; k++) {
+      let tx = 0, tz = 0, ok = false;
+      for (let tries = 0; tries < 80 && !ok; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 250 + Math.random() * 60;
+        tx = Math.cos(a) * r; tz = Math.sin(a) * r;
+        ok = clearOfTrack(tx, tz, 30);
+      }
+      if (!ok) continue;
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 26, 8), turbineMat);
+      pole.position.y = 13;
+      g.add(pole);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), turbineMat);
+      hub.position.set(0, 26, 1.0);
+      g.add(hub);
+      const rotor = new THREE.Group();
+      rotor.position.set(0, 26, 1.5);
+      for (let b = 0; b < 3; b++) {
+        const bl = new THREE.Mesh(bladeGeo, bladeMat);
+        bl.rotation.z = (b * Math.PI * 2) / 3;
+        rotor.add(bl);
+      }
+      g.add(rotor);
+      g.position.set(tx, 0, tz);
+      g.rotation.y = headingOf({ x: -tx, z: -tz });   // el plano de la hélice mira al circuito
+      group.add(g);
+      rotors.push({ rotor, speed: 0.45 + Math.random() * 0.25, phase: Math.random() * 6.28 });
+    }
+  }
+
+  // ---- Anillo montañoso lejano (perspectiva aérea): la niebla los disuelve
+  // y da profundidad al horizonte tras la cordillera media ----
+  {
+    const geos = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
+      const r = 400 + Math.random() * 60;
+      const hr = 60 + Math.random() * 50, hh = 45 + Math.random() * 50;
+      const g = new THREE.ConeGeometry(hr, hh, 7, 1);
+      g.translate(Math.cos(a) * r, hh / 2 - 5, Math.sin(a) * r);
+      geos.push(g);
+    }
+    const farCol = new THREE.Color(theme.hill ?? 0x3f7a46).lerp(new THREE.Color(0xa8c0d8), 0.45);
+    const far = new THREE.Mesh(mergeGeometries(geos, false),
+      new THREE.MeshLambertMaterial({ color: farCol, flatShading: true, name: 'far-ring' }));
+    group.add(far);
+  }
+
   // ---- Colinas lejanas y nubes ----
   // Montañas low-poly con relieve: conos con jitter + pico nevado + secundario,
   // fusionados en 2 mallas (roca y nieve) para no gastar draw calls
@@ -1236,6 +1342,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       s.obj.rotation.z = Math.sin(t * 0.9 + s.phase) * 0.035;
       s.obj.rotation.x = Math.cos(t * 0.7 + s.phase) * 0.025;
     }
+    for (const r of rotors) r.rotor.rotation.z = t * r.speed + r.phase;
     for (const c of crowds) updateCrowd(c, t);
     for (const f of flags) {
       const attr = f.geo.attributes.position;

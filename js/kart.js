@@ -384,7 +384,7 @@ export class Kart {
     const beamGeo = new THREE.ConeGeometry(0.62, 3.6, 12, 1, true);
     for (const sx of [-0.5, 0.5]) {
       const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
-        color: 0xffeec2, transparent: true, opacity: 0.16, alphaMap: BEAM_FADE,
+        color: 0xffeec2, transparent: true, opacity: 0.10, alphaMap: BEAM_FADE,
         depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       }));
       beam.rotation.x = -Math.PI / 2;      // punta hacia el kart; la boca se abre hacia delante

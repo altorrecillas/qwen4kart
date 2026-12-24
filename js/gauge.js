@@ -25,12 +25,13 @@ function colorTurbo(t) {
 }
 
 export class Gauge {
-  // el canvas ya está en el DOM: se fija su tamaño real (130 CSS × dpr) y se escala el contexto
+  // el canvas ya está en el DOM: el tamaño visual lo fija el CSS y el contexto
+  // se escala por dpr para nitidez
   constructor(canvas) {
     this.canvas = canvas;
     this.dpr = window.devicePixelRatio || 1;
-    // El tamaño visual lo fija el CSS (130 base, 104 táctil, 80 zurda); el
-    // backing store 130×dpr se reduce nítido en las tallas menores
+    // El tamaño visual lo fija el CSS (130 base, 76 táctil; zurda solo cambia
+    // el lado); el backing store 130×dpr se reduce nítido en las tallas menores
     canvas.width = Math.round(130 * this.dpr);
     canvas.height = Math.round(130 * this.dpr);
     this.x = canvas.getContext('2d');
