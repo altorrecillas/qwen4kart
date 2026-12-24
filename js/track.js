@@ -160,12 +160,20 @@ function makeTree(s = 1, crown = 0x2e7d32, variant = 0) {
       ball.castShadow = true;
       g.add(ball);
     }
-  } else {
+  } else if (variant === 2) {
     // Ciprés alto sacudido
     const cone = new THREE.Mesh(roughen(new THREE.ConeGeometry(1.05 * s, 6.4 * s, 8), 0.22 * s), leafMat);
     cone.position.y = 2 * s + 3.2 * s;
     cone.castShadow = true;
     g.add(cone);
+  } else {
+    // Frondosa: copa de 3 bolas sacudidas descentradras (sombra orgánica)
+    for (const [y, r] of [[3.2, 1.9], [4.5, 1.5], [3.7, 1.2]]) {
+      const ball = new THREE.Mesh(roughen(new THREE.IcosahedronGeometry(r * s, 1), 0.28 * s), leafMat);
+      ball.position.set((Math.random() - 0.5) * 1.2 * s, y * s, (Math.random() - 0.5) * 1.2 * s);
+      ball.castShadow = true;
+      g.add(ball);
+    }
   }
   return g;
 }
@@ -791,6 +799,13 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     roof.position.set(0, 7.15, 4.3);
     roof.castShadow = true;
     struct.add(roof);
+    // Tira de focos bajo el borde del techo: de noche brilla (la pilla el
+    // bloom) y de día lee como luminaria montada. Va en `stand` (no en
+    // `struct`, que useStand sustituye por el GLB)
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(26, 0.14, 0.3),
+      new THREE.MeshBasicMaterial({ color: 0xffe9b0, toneMapped: false }));
+    strip.position.set(0, 6.9, -0.4);
+    stand.add(strip);
     for (const [cx, cz] of [[-9.5, 9.8], [9.5, 9.8]]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 7.4, 8), postMat);
       post.position.set(cx, 3.7, cz);
@@ -1049,7 +1064,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     if (!clearOfTrack(x, z, 8)) continue;
     const s = 0.8 + Math.random() * 0.9;
     treeSpots.push({ x, z, s });
-    const t = makeTree(s, theme.tree ?? 0x2e7d32, placed % 3);
+    const t = makeTree(s, theme.tree ?? 0x2e7d32, placed % 4);
     t.position.set(x, 0, z);
     t.rotation.y = Math.random() * Math.PI * 2;
     trees.add(t);
@@ -1182,6 +1197,85 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     tufts.instanceMatrix.needsUpdate = true;
     if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
     group.add(tufts);
+  }
+
+  // ---- Lagunas reflectantes fuera de pista: agua Standard con el environment
+  // PMREM (look pro: espejo suave del cielo); fusionadas en una malla ----
+  {
+    const geos = [];
+    let placed = 0, gd = 0;
+    while (placed < 3 && gd++ < 300) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 90 + Math.random() * 120;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const rr = 10 + Math.random() * 10;
+      // el borde de la laguna queda a ≥6 m del asfalto de cualquier tramo
+      if (!clearOfTrack(x, z, rr + 6)) continue;
+      const g = new THREE.CircleGeometry(rr, 24);
+      g.rotateX(-Math.PI / 2);
+      g.scale(1.4, 1, 1);
+      g.rotateY(Math.random() * 3.14);
+      g.translate(x, 0.015, z);
+      geos.push(g);
+      placed++;
+    }
+    if (geos.length) {
+      const water = new THREE.Mesh(mergeGeometries(geos, false), new THREE.MeshStandardMaterial({
+        color: 0x2e6f8f, roughness: 0.08, metalness: 0.55, envMapIntensity: 1.6, name: 'water',
+      }));
+      group.add(water);
+    }
+  }
+
+  // ---- Pacas de heno en los campos (granja): instanced, un draw call ----
+  {
+    const baleGeo = new THREE.CylinderGeometry(0.95, 0.95, 1.5, 10);
+    baleGeo.rotateZ(Math.PI / 2);   // eje horizontal
+    const n = quality === 'low' ? 8 : 14;
+    const bales = new THREE.InstancedMesh(baleGeo, new THREE.MeshLambertMaterial({ color: 0xd9c07a }), n);
+    bales.castShadow = true;
+    const d = new THREE.Object3D();
+    let put = 0, gd = 0;
+    while (put < n && gd++ < n * 40) {
+      const x = (Math.random() * 2 - 1) * 190, z = (Math.random() * 2 - 1) * 190;
+      if (!clearOfTrack(x, z, 5)) continue;
+      d.position.set(x, 0.95, z);
+      d.rotation.y = Math.random() * 3.14;
+      d.updateMatrix();
+      bales.setMatrixAt(put, d.matrix);
+      put++;
+    }
+    bales.count = put;
+    bales.instanceMatrix.needsUpdate = true;
+    group.add(bales);
+  }
+
+  // ---- Casetas de granja cerca de los campos ----
+  {
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x9a7b52 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x704a30 });
+    for (let k = 0; k < 2; k++) {
+      let x = 0, z = 0, ok = false;
+      for (let tries = 0; tries < 80 && !ok; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 120 + Math.random() * 90;
+        x = Math.cos(a) * r; z = Math.sin(a) * r;
+        ok = clearOfTrack(x, z, 8);
+      }
+      if (!ok) continue;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 3.4), wallMat);
+      body.position.y = 1.3;
+      body.castShadow = true;
+      g.add(body);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.3, 4.0), roofMat);
+      roof.position.y = 2.75;
+      roof.castShadow = true;
+      g.add(roof);
+      g.position.set(x, 0, z);
+      g.rotation.y = Math.random() * 3.14;
+      group.add(g);
+    }
   }
 
   // ---- Aerogeneradores como hitos lejanos: las hélices giran en updateDecor ----
