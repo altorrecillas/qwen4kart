@@ -2419,8 +2419,32 @@ addEventListener('resize', () => {
 });
 
 // ---------- PWA ----------
+// v1.110: si hay actualización PWA pendiente, el botón de la pantalla de piloto
+// parpadea; al tocarlo se salta la espera y se recarga con la versión nueva.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { });
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    const upd = document.getElementById('btn-update');
+    if (!upd) return;
+    const show = () => { upd.hidden = false; };
+    if (reg.waiting) show();
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw?.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) show();
+      });
+    });
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.type === 'UPDATE_READY') show();
+    });
+    upd.addEventListener('click', () => {
+      const w = reg.waiting ?? reg.installing;
+      if (!w) { location.reload(); return; }
+      upd.disabled = true;
+      w.postMessage({ type: 'SKIP_WAITING' });
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+      setTimeout(() => location.reload(), 2500);   // red de seguridad
+    });
+  }).catch(() => { });
 }
 
 // Depuración/automatización

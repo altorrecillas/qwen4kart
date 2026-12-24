@@ -167,6 +167,20 @@ button:disabled { opacity: .4; pointer-events: none; }
   background: linear-gradient(180deg, rgba(56,48,20,.92), rgba(24,22,12,.94));
 }
 
+/* v1.110: botón de actualización PWA parpadeante en la pantalla de piloto */
+.upd-btn {
+  margin-left: auto; padding: 5px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #17120a;
+  background: linear-gradient(180deg, #ffd05a, #f59e0b 58%, #df8500);
+  border: 1px solid rgba(255,255,255,.5); cursor: pointer;
+  box-shadow: 0 6px 18px rgba(245,158,11,.42), inset 0 1px 0 rgba(255,255,255,.55);
+  animation: upd-pulse 1.15s ease-in-out infinite;
+}
+@keyframes upd-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 6px 18px rgba(245,158,11,.42), 0 0 0 0 rgba(255,213,77,.45), inset 0 1px 0 rgba(255,255,255,.55); }
+  50% { opacity: .82; transform: scale(1.05); box-shadow: 0 6px 18px rgba(245,158,11,.55), 0 0 0 8px rgba(255,213,77,0), inset 0 1px 0 rgba(255,255,255,.55); }
+}
+.upd-btn:disabled { animation: none; opacity: .7; }
 /* Chips (modo, vueltas, calidad): píldoras cristal; activa = CTA dorado */
 .drv, .chips button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -757,6 +771,7 @@ select, input { font: inherit; }
   .tinfo { font-size: 10px; gap: 4px 5px; }
   .tinfo span { padding: 2px 7px; }
   .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }
+  .upd-btn { padding: 4px 10px; font-size: 11px; }
   /* Ficha compacta en apaisado bajo (v1.103) */
   .dhero { width: min(300px, 46%); padding: 8px 12px; }
   .dhero-name { font-size: 21px; }

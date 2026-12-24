@@ -1,6 +1,6 @@
 // Service Worker: precache del shell + cache-first para assets;
 // la NAVEGACIÓN va red-primero para que el HTML nunca quede mezclado con JS viejo
-const VERSION = 'karts-de-barrio-v1.109.0';
+const VERSION = 'karts-de-barrio-v1.110.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -74,8 +74,20 @@ self.addEventListener('install', (e) => {
           catch { if (attempt === 0) await new Promise((r) => setTimeout(r, 1500)); }
         }
       }
-    }).then(() => self.skipWaiting())
+    }).then(() => {
+      // v1.110: primera instalación sin SW previo → activa ya; con SW previo la
+      // actualización queda en espera y el menú muestra el botón parpadeante
+      if (self.registration.active) {
+        self.clients.matchAll().then((cs) => cs.forEach((c) => c.postMessage({ type: 'UPDATE_READY' })));
+      } else {
+        self.skipWaiting();
+      }
+    })
   );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
