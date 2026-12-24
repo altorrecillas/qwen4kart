@@ -677,27 +677,54 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
     // Luciérnagas: puntos cálidos aditivos que flotan junto a la pista
     {
       const fpos = new Float32Array(16 * 3);
+      const flyMinD = [];  // clearance final por luciérnaga (auditoría)
       for (let i = 0; i < 16; i++) {
         const p = pts[(i * 37) % N], n = nrm[(i * 37) % N];
-        const side = i % 2 ? 1 : -1;
-        let off = HALF + 4 + ((i * 53) % 100) / 10;
-        let x = p.x + n.x * side * off, z = p.z + n.z * side * off;
-        // Revisor v1.90 menor #1: en circuitos con tramos cercanos la normal
-        // propia podía dejarla sobre el asfalto de OTRA sección; si cae a
-        // menos de HALF+2 de cualquier muestra de centro, se empuja hacia
-        // fuera (el bamboleo ±0.8 de updateDecor no la devuelve al asfalto)
-        for (let tries = 0; tries < 6; tries++) {
-          let near = Infinity;
-          for (let j = 0; j < N; j++) {
-            const dx = x - pts[j].x, dz = z - pts[j].z;
-            const d2 = dx * dx + dz * dz;
-            if (d2 < near) near = d2;
+        const base = i % 2 ? 1 : -1;
+        // Revisor v1.91 MEDIO: empujar por la normal propia no escapaba de la
+        // sección vecina (en catalunya caía justo en su dirección). Búsqueda
+        // de candidatos por ambos lados y offsets; si ninguno despeja, empuje
+        // radial desde la muestra más cercana reverificando cada paso. El
+        // bamboleo ±0.8 de updateDecor no devuelve al asfalto (margen ≥1.2)
+        let x = 0, z = 0, found = false;
+        for (let s = 0; s < 2 && !found; s++) {
+          const side = s ? -base : base;
+          for (let off = HALF + 4; off <= HALF + 14; off += 2) {
+            const cx = p.x + n.x * side * off, cz = p.z + n.z * side * off;
+            let near = Infinity;
+            for (let j = 0; j < N; j++) {
+              const dx = cx - pts[j].x, dz = cz - pts[j].z;
+              const d2 = dx * dx + dz * dz;
+              if (d2 < near) near = d2;
+            }
+            if (Math.sqrt(near) >= HALF + 2) { x = cx; z = cz; found = true; break; }
           }
-          if (Math.sqrt(near) >= HALF + 2) break;
-          off += 6;
-          x = p.x + n.x * side * off;
-          z = p.z + n.z * side * off;
         }
+        if (!found) {
+          x = p.x + n.x * base * (HALF + 4);
+          z = p.z + n.z * base * (HALF + 4);
+          for (let t = 0; t < 12; t++) {
+            let nj = -1, nd = Infinity;
+            for (let j = 0; j < N; j++) {
+              const dx = x - pts[j].x, dz = z - pts[j].z;
+              const d2 = dx * dx + dz * dz;
+              if (d2 < nd) { nd = d2; nj = j; }
+            }
+            nd = Math.sqrt(nd);
+            if (nd >= HALF + 2) break;
+            const ux = nd > 0.5 ? (x - pts[nj].x) / nd : n.x * base;
+            const uz = nd > 0.5 ? (z - pts[nj].z) / nd : n.z * base;
+            x += ux * (HALF + 2 - nd + 0.5);
+            z += uz * (HALF + 2 - nd + 0.5);
+          }
+        }
+        let near = Infinity;
+        for (let j = 0; j < N; j++) {
+          const dx = x - pts[j].x, dz = z - pts[j].z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < near) near = d2;
+        }
+        flyMinD.push(Math.sqrt(near));
         const y = 0.7 + ((i * 29) % 100) / 62;
         fireflyData.base.push({ x, z, y, ph: (i * 1.7) % 6.28, sp: 0.5 + ((i * 13) % 10) / 14 });
         fpos.set([x, y, z], i * 3);
@@ -722,6 +749,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0]) {
       }));
       flies.renderOrder = 4;
       fireflyData.attr = fgeo.getAttribute('position');
+      window.__flyMinD = flyMinD;  // hook de auditoría: clearance por luciérnaga
       group.add(flies);
     }
     // Bordes neón: cintas aditivas a ambos lados de la calzada (look Tron

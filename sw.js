@@ -1,6 +1,6 @@
 // Service Worker: precache del shell + cache-first para assets;
 // la NAVEGACIÓN va red-primero para que el HTML nunca quede mezclado con JS viejo
-const VERSION = 'karts-de-barrio-v1.91.0';
+const VERSION = 'karts-de-barrio-v1.92.0';
 const PRECACHE = [
   './',
   './index.html',

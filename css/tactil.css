@@ -20,9 +20,11 @@
 @media (pointer: coarse) {
   /* En táctil la esquina inferior derecha es de los pedales: el cuadrante va
      en la pila HUD del lateral libre (minis → clasificación → velocímetro) */
+  /* 7.7rem: ventana útil entre clasificación (+5) y GAS a ts 1.3 (+5):
+     [122,124] px de top; 7.6 dejaba 4.59 y 8.2 pisaba el gas (revisor v1.91) */
   #gauge-canvas {
     right: calc(env(safe-area-inset-right, 0px) + .8rem);
-    top: calc(env(safe-area-inset-top, 0px) + 7.6rem);
+    top: calc(env(safe-area-inset-top, 0px) + 7.7rem);
     bottom: auto; width: 76px; height: 76px;
   }
 }
