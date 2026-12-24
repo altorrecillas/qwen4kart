@@ -26,6 +26,13 @@
   }
 }
 
+/* Zurda (ajuste táctil): el velocímetro pasa a abajo-centro; arriba-derecha
+   queda libre para la columna espejada (OBJETO/DERRAPE/FRENO) */
+body:has(#touch.mirror) #gauge-canvas {
+  top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + .6rem);
+  left: 50%; right: auto; transform: translateX(-50%);
+}
+
 /* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
 @media (pointer: coarse) and (orientation: portrait) {
   .tactil {

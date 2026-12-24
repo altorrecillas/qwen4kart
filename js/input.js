@@ -36,6 +36,15 @@ export class Input {
     const root = ui.el('touch');
     const all = (ctl) => root.querySelectorAll(`[data-ctl="${ctl}"]`);
 
+    // "Pop" al soltar: sobre-escala + destello breve (CSS .pop, ~220ms)
+    const pop = (el) => {
+      el.classList.remove('pop');
+      void el.offsetWidth; // reinicia la animación si se re-pulsa rápido
+      el.classList.add('pop');
+      clearTimeout(el._popT);
+      el._popT = setTimeout(() => el.classList.remove('pop'), 240);
+    };
+
     // Mantener pulsado: clase .on + setter (captura el puntero para no perder el release)
     const press = (ctl, setter) => {
       for (const el of all(ctl)) {
@@ -45,7 +54,7 @@ export class Input {
           setter(true);
           e.preventDefault();
         });
-        const off = (e) => { el.classList.remove('on'); setter(false); e.preventDefault(); };
+        const off = (e) => { el.classList.remove('on'); pop(el); setter(false); e.preventDefault(); };
         el.addEventListener('pointerup', off);
         el.addEventListener('pointercancel', off);
       }
@@ -90,6 +99,7 @@ export class Input {
         if (this.driftMode === 'pulso') {
           this.driftTouch = !this.driftTouch;
           el.classList.toggle('on', this.driftTouch);
+          if (!this.driftTouch) pop(el); // suelta el pulso: pop de feedback
         } else {
           el.classList.add('on');
           this.driftTouch = true;
@@ -97,7 +107,7 @@ export class Input {
         e.preventDefault();
       });
       const offDrift = (e) => {
-        if (this.driftMode !== 'pulso') { this.driftTouch = false; el.classList.remove('on'); }
+        if (this.driftMode !== 'pulso') { this.driftTouch = false; el.classList.remove('on'); pop(el); }
         e.preventDefault();
       };
       el.addEventListener('pointerup', offDrift);
@@ -109,6 +119,7 @@ export class Input {
         this.itemQueued = true;
         el.classList.add('on');
         setTimeout(() => el.classList.remove('on'), 160);
+        pop(el);
         e.preventDefault();
       });
     }
@@ -117,6 +128,7 @@ export class Input {
         this.cameraQueued = true;
         el.classList.add('on');
         setTimeout(() => el.classList.remove('on'), 160);
+        pop(el);
         e.preventDefault();
       });
     }
@@ -126,6 +138,7 @@ export class Input {
         this.respawnQueued = true;
         el.classList.add('on');
         setTimeout(() => el.classList.remove('on'), 160);
+        pop(el);
         e.preventDefault();
       });
     }
@@ -135,6 +148,7 @@ export class Input {
         this.emoteQueued = true;
         el.classList.add('on');
         setTimeout(() => el.classList.remove('on'), 160);
+        pop(el);
         e.preventDefault();
       });
     }
@@ -142,6 +156,7 @@ export class Input {
       el.addEventListener('pointerdown', (e) => {
         el.classList.add('on');
         setTimeout(() => el.classList.remove('on'), 160);
+        pop(el);
         document.getElementById('btn-pause')?.click();
         e.preventDefault();
       });

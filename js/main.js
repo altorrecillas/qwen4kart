@@ -1278,12 +1278,30 @@ vibeEl.addEventListener('change', (e) => { settings.vibe = e.target.checked; sav
 fovEl.addEventListener('input', (e) => { settings.fov = +e.target.value; saveSettings(); });
 sensEl.addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); input.steerRate = settings.sens; });
 input.steerRate = settings.sens ?? 11;
+// Táctil a medida: tamaño y separación de botones (CSS vars en vivo) + mano espejada
+const tactEl = document.getElementById('touch');
+settings.tbScale ??= 1;
+settings.tbSep ??= 0;
+settings.hand ??= 'der';
+const applyTact = () => {
+  tactEl.style.setProperty('--ts', String(settings.tbScale));
+  tactEl.style.setProperty('--tx', `${Math.round(settings.tbSep)}px`);
+  tactEl.classList.toggle('mirror', settings.hand === 'izq');
+};
+applyTact();
+const tbsEl = document.getElementById('set-tbsize');
+const tbeEl = document.getElementById('set-tbsep');
+tbsEl.value = Math.round(settings.tbScale * 100);
+tbeEl.value = settings.tbSep;
+tbsEl.addEventListener('input', (e) => { settings.tbScale = e.target.value / 100; saveSettings(); applyTact(); });
+tbeEl.addEventListener('input', (e) => { settings.tbSep = +e.target.value; saveSettings(); applyTact(); });
+wireChips('hand-chips', 'hand', 'hand', (v) => v, () => applyTact());
 // Sliders con relleno dorado progresivo (visual; los listeners de settings quedan arriba)
 const rangeFill = (el) => {
   const p = ((el.value - el.min) / (el.max - el.min)) * 100;
   el.style.background = `linear-gradient(90deg, #ffd54d ${p}%, rgba(255,255,255,.14) ${p}%)`;
 };
-[volEl, musicEl, fovEl, sensEl].forEach((el) => {
+[volEl, musicEl, fovEl, sensEl, tbsEl, tbeEl].forEach((el) => {
   rangeFill(el);
   el.addEventListener('input', () => rangeFill(el));
 });
