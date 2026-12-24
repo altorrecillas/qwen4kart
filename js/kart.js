@@ -19,6 +19,22 @@ const KART_GLOW = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
+// Degradado del cono del faro (alphaMap): brillante en la punta (junto al
+// kart) y desvanecido hacia la boca lejana — evita el borde duro que hacía
+// que el haz pareciera un triángulo plano. v=1 (punta) = arriba del canvas.
+const BEAM_FADE = (() => {
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 64;
+  const g = c.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 64);
+  lg.addColorStop(0, 'rgba(255,255,255,.95)');
+  lg.addColorStop(0.45, 'rgba(255,255,255,.32)');
+  lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lg;
+  g.fillRect(0, 0, 2, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
 // Sombra de contacto ( Mancha de suelo que ancla el kart al piso )
 let blobTex = null;
 function getBlobTex() {
@@ -360,20 +376,29 @@ export class Kart {
       this.parts.body.add(s);
       this.tailGlow.push(s);
     }
-    // Faros (noche/atardecer/lluvia): conos aditivos hacia delante
+    // Faros (noche/atardecer/lluvia): cono aditivo que se ABRE hacia delante
+    // (punta estrecha junto al kart) + bombilla redonda en el faro
     this.lightsOn = false;
     this.grip = 1;
     this.beams = [];
-    const beamGeo = new THREE.ConeGeometry(0.55, 3.4, 8, 1, true);
+    const beamGeo = new THREE.ConeGeometry(0.62, 3.6, 12, 1, true);
     for (const sx of [-0.5, 0.5]) {
       const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
-        color: 0xffeec2, transparent: true, opacity: 0.10,
+        color: 0xffeec2, transparent: true, opacity: 0.16, alphaMap: BEAM_FADE,
         depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       }));
-      beam.rotation.x = Math.PI / 2;      // punta hacia +z (delante)
-      beam.position.set(sx, 0.5, 2.4);
+      beam.rotation.x = -Math.PI / 2;      // punta hacia el kart; la boca se abre hacia delante
+      beam.position.set(sx, 0.5, 3.1);
       this.parts.body.add(beam);
       this.beams.push(beam);
+      const bulb = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: KART_GLOW, color: 0xffe9b0, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0.85,
+      }));
+      bulb.scale.setScalar(0.6);
+      bulb.position.set(sx, 0.55, 1.45);
+      this.parts.body.add(bulb);
+      this.beams.push(bulb);
     }
     this.pos = new THREE.Vector3();
     this.heading = 0;
