@@ -114,9 +114,8 @@ export class UI {
   buildDrivers(roster, activeIdx, cb) {
     const box = this.el('driver-select');
     box.innerHTML = '';
-    // Ficha de piloto estilo Mario Kart: avatar propio, especialidad derivada
-    // de sus stats y tres barras etiquetadas (velocidad/aceleración/agarre)
-    // con el porcentaje real sobre la referencia 1.00
+    // Selector estilo AAA (v1.101): hero grande (avatar + nombre + especialidad
+    // + barras animadas) y carrusel de avatares con snap; tocar = previsualizar
     const num = (v) => (Number.isFinite(v) ? v : 1);
     const pct = (v) => Math.round((num(v) - 1) * 100);
     const bar = (v) => Math.max(6, Math.min(100, Math.round(((num(v) - 0.90) / 0.24) * 100)));
@@ -127,44 +126,91 @@ export class UI {
       if (num(s.acc) === m) return ['🚀', 'Acelerón', 'ace'];
       return ['🛞', 'Agarre', 'gra'];
     };
+    this._drv = { roster, num, pct, bar, trait, cb };
+    const root = document.createElement('div');
+    root.className = 'dsel';
+    const hero = document.createElement('div');
+    hero.className = 'dhero';
+    hero.innerHTML = `<div class="dhero-ring"><img class="dhero-face" alt=""></div>`
+      + `<div class="dhero-info"><div class="dhero-name"></div><span class="trait"></span>`
+      + `<div class="dstats"></div></div>`;
+    root.appendChild(hero);
+    const car = document.createElement('div');
+    car.className = 'dcar';
+    car.innerHTML = `<button class="dcar-nav" data-d="-1" aria-label="Piloto anterior">‹</button>`
+      + `<div class="dcar-track"></div>`
+      + `<button class="dcar-nav" data-d="1" aria-label="Piloto siguiente">›</button>`;
+    const track = car.querySelector('.dcar-track');
+    const faceFB = (img, r) => {
+      img.addEventListener('error', () => {
+        const fb = document.createElement('span');
+        fb.className = 'fb';
+        const hex = r.body.toString(16).padStart(6, '0');
+        fb.style.background = `#${hex}`;
+        const li = parseInt(hex.slice(0, 2), 16), lo = parseInt(hex.slice(2, 4), 16),
+          lz = parseInt(hex.slice(4, 6), 16);
+        fb.style.color = (0.299 * li + 0.587 * lo + 0.114 * lz) / 255 < 0.45 ? '#ffffff' : '#0e1322';
+        fb.textContent = r.name.charAt(0);
+        img.replaceWith(fb);
+      }, { once: true });
+    };
+    this._faceFB = faceFB;
+    roster.forEach((r, i) => {
+      const b = document.createElement('button');
+      b.className = 'dc';
+      b.style.animationDelay = (i * 45) + 'ms';   // entrada escalonada
+      b.innerHTML = `<img src="assets/avatars/${r.name.toLowerCase()}.png" alt="${r.name}">`;
+      faceFB(b.querySelector('img'), r);
+      b.addEventListener('click', () => cb(i));
+      track.appendChild(b);
+    });
+    car.querySelectorAll('.dcar-nav').forEach((n) => n.addEventListener('click', () => {
+      const cur = this.driverActive ?? activeIdx;
+      cb((cur + Number(n.dataset.d) + roster.length) % roster.length);
+    }));
+    root.appendChild(car);
+    box.appendChild(root);
+    this.driverBtns = [...track.children];
+    this.setDriverActive(activeIdx);
+  }
+
+  setDriverActive(idx) {
+    const { roster, num, pct, bar, trait } = this._drv;
+    this.driverActive = idx;
+    const r = roster[idx], s = r.stats ?? {};
+    const [tico, tname, tcls] = trait(s);
+    const hex = '#' + r.body.toString(16).padStart(6, '0');
+    const root = this.el('driver-select').firstChild;
+    root.style.setProperty('--dc', hex);
+    const hero = root.querySelector('.dhero');
+    const ring = hero.querySelector('.dhero-ring');
+    // La cara se RECONSTRUYE en cada cambio: si el avatar falla (sin red),
+    // el fallback de inicial no debe quedar fijado al piloto anterior
+    const oldFace = ring.querySelector('.dhero-face, .fb');
+    const img = document.createElement('img');
+    img.className = 'dhero-face';
+    img.alt = r.name;
+    img.src = `assets/avatars/${r.name.toLowerCase()}.png`;
+    this._faceFB(img, r);
+    oldFace.replaceWith(img);
+    hero.querySelector('.dhero-name').textContent = r.name;
+    const tr = hero.querySelector('.trait');
+    tr.className = 'trait ' + tcls;
+    tr.textContent = `${tico} ${tname}`;
     const row = (lbl, cls, v) => {
       const p = pct(v);
       return `<span class="st-row"><b class="${cls}">${lbl}</b>`
         + `<span class="st-tr"><i class="${cls}" style="width:${bar(v)}%"></i></span>`
         + `<em>${p === 0 ? '±0' : (p > 0 ? '+' + p : p)}%</em></span>`;
     };
-    roster.forEach((r, i) => {
-      const b = document.createElement('button');
-      b.className = 'drv drv-card';
-      const s = r.stats ?? {};
-      const [tico, tname, tcls] = trait(s);
-      b.innerHTML = `<span class="drv-top"><img class="drv-face" src="assets/avatars/${r.name.toLowerCase()}.png" alt="">`
-        + `<span>${r.name}</span><span class="trait ${tcls}">${tico} ${tname}</span></span>`
-        + row('VEL', 'vel', s.speed) + row('ACE', 'ace', s.acc) + row('GAR', 'gra', s.grip);
-      b.addEventListener('click', () => cb(i));
-      // Avatar ausente (sesión sin red / 404): disco con la inicial y el
-      // color del piloto en vez del glifo de imagen rota de Chromium
-      const face = b.querySelector('.drv-face');
-      face.addEventListener('error', () => {
-        const fb = document.createElement('span');
-        fb.className = 'drv-face fb';
-        const hex = r.body.toString(16).padStart(6, '0');
-        fb.style.background = `#${hex}`;
-        // Texto legible sobre el color del piloto: luminancia relativa simple
-        const li = parseInt(hex.slice(0, 2), 16), lo = parseInt(hex.slice(2, 4), 16),
-          lz = parseInt(hex.slice(4, 6), 16);
-        fb.style.color = (0.299 * li + 0.587 * lo + 0.114 * lz) / 255 < 0.45 ? '#ffffff' : '#0e1322';
-        fb.textContent = r.name.charAt(0);
-        face.replaceWith(fb);
-      }, { once: true });
-      box.appendChild(b);
-    });
-    this.driverBtns = [...box.children];
-    this.setDriverActive(activeIdx);
-  }
-
-  setDriverActive(idx) {
+    hero.querySelector('.dstats').innerHTML =
+      row('VEL', 'vel', s.speed) + row('ACE', 'ace', s.acc) + row('GAR', 'gra', s.grip);
+    // Pop de entrada del hero (reinicia la animación) y carrusel sincronizado
+    hero.classList.remove('pop');
+    void hero.offsetWidth;
+    hero.classList.add('pop');
     this.driverBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    this.driverBtns[idx]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }
 
   buildPaint(colors, activeIdx, opts = {}) {

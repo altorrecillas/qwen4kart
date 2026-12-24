@@ -123,20 +123,65 @@ button:disabled { opacity: .4; pointer-events: none; }
   transition: border-color .12s, color .12s, box-shadow .12s;
 }
 .drv:hover, .chips button:hover { border-color: rgba(255,213,77,.5); }
-.drv { flex-direction: column; align-items: flex-start; gap: 5px; border-radius: 14px; padding: 8px 13px; }
-.drv-top { display: inline-flex; align-items: center; gap: 8px; }
-/* Ficha de piloto (avatar + especialidad + barras etiquetadas) */
-.drv-card { gap: 4px; padding: 8px 12px; border-radius: 16px; }
-.drv-card .drv-top { width: 100%; gap: 7px; font-size: 13.5px; }
-.drv-face {
-  width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none;
+/* ---- Selector de piloto estilo AAA (v1.101): hero grande + carrusel ---- */
+.dsel { display: flex; flex-direction: column; gap: 10px; --dc: #ffd54d; }
+.dhero { display: flex; align-items: center; gap: 14px; }
+.dhero-ring {
+  position: relative; width: 96px; height: 96px; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.dhero-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--dc), rgba(255,255,255,.55), var(--dc));
+  animation: ringspin 5.5s linear infinite;
+}
+.dhero-ring::after {
+  content: ''; position: absolute; inset: 5px; border-radius: 50%;
+  background: #0e1322; box-shadow: 0 0 22px var(--dc), inset 0 0 12px rgba(0,0,0,.6);
+}
+@keyframes ringspin { to { transform: rotate(1turn); } }
+.dhero-face {
+  position: relative; z-index: 1; width: 86px; height: 86px; border-radius: 50%; object-fit: cover;
   background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.14), rgba(255,255,255,.03));
-  border: 1.5px solid rgba(255,255,255,.22);
 }
-.drv-face.fb {
-  display: inline-flex; align-items: center; justify-content: center;
-  color: #0e1322; font-weight: 800;
+.dhero-face.fb { display: grid; place-items: center; font-weight: 900; font-size: 34px; }
+.dhero-info { min-width: 0; flex: 1; }
+.dhero-name {
+  font-size: 30px; font-weight: 900; font-style: italic; text-transform: uppercase;
+  letter-spacing: .02em; line-height: 1.05; color: #fff;
+  text-shadow: 0 0 16px var(--dc), 0 2px 0 rgba(0,0,0,.5);
 }
+.dhero .trait { margin: 6px 0 0; display: inline-block; }
+.dhero.pop .dhero-ring, .dhero.pop .dhero-name { animation: popin .4s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes popin { from { transform: scale(.72); opacity: .15; } }
+.dstats { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-width: 360px; }
+.dstats .st-tr { height: 6px; }
+.dcar { display: flex; align-items: center; gap: 6px; }
+.dcar-nav {
+  flex: none; width: 32px; height: 52px; border-radius: 12px; font-size: 20px; font-weight: 900;
+  background: linear-gradient(180deg, rgba(28,39,64,.9), rgba(15,20,36,.9));
+  border: 1.5px solid rgba(255,255,255,.16); color: #cfd8ea;
+}
+.dcar-nav:hover { border-color: rgba(255,213,77,.5); color: #ffd54d; }
+.dcar-track {
+  display: flex; gap: 9px; overflow-x: auto; padding: 8px 4px;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.dcar-track::-webkit-scrollbar { display: none; }
+.dc {
+  flex: none; scroll-snap-align: center; width: 56px; height: 56px; padding: 0;
+  border-radius: 50%; border: 2px solid rgba(255,255,255,.18); background: #101627;
+  position: relative; animation: dcin .45s cubic-bezier(.2, 1.4, .4, 1) backwards;
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+}
+.dc img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.dc:hover { transform: scale(1.08); border-color: rgba(255,255,255,.45); }
+.dc.active { transform: scale(1.18); border-color: var(--dc); box-shadow: 0 0 16px var(--dc); }
+.dc .fb {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  border-radius: 50%; font-weight: 900; font-size: 20px;
+}
+@keyframes dcin { from { transform: scale(0); opacity: 0; } }
 .trait {
   margin-left: auto; font-size: 9px; font-weight: 800; letter-spacing: .04em;
   padding: 2px 8px; border-radius: 999px; white-space: nowrap;
@@ -350,17 +395,14 @@ button:disabled { opacity: .4; pointer-events: none; }
 .mpane.active { display: block; animation: paneIn .22s ease; }
 @keyframes paneIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 .pane-hint { margin-top: 12px; }
-#driver-select {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px; text-align: left;
-}
-/* Pilotos y circuitos: elevación + glow al pasar el dedo/cursor */
-#driver-select .drv, .track-card { transition: transform .16s, box-shadow .16s, border-color .16s; }
-#driver-select .drv:hover, .track-card:hover {
+#driver-select { text-align: left; }
+/* Circuitos: elevación + glow al pasar el dedo/cursor (el piloto usa .dc) */
+.track-card { transition: transform .16s, box-shadow .16s, border-color .16s; }
+.track-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 24px rgba(0, 0, 0, .5), 0 0 16px rgba(255, 213, 77, .18);
 }
-#driver-select .drv.active, .track-card.active {
+.track-card.active {
   box-shadow: 0 0 0 2px rgba(255, 213, 77, .35), 0 10px 26px rgba(0, 0, 0, .55), 0 0 20px rgba(255, 213, 77, .28);
 }
 /* Chips en píldora con glow del activo */
@@ -624,16 +666,15 @@ select, input { font: inherit; }
   .track-card .tmap { height: 36px; }
   .track-card { padding: 5px 5px 4px; gap: 3px; }
   .drv, .chips button { padding: 6px 11px; font-size: 12.5px; }
-  /* Ficha de piloto reducida en apaisado bajo: avatar y stats compactos para
-     que las 8 fichas (2 filas de 4) + cabecera + pie quepan sin scroll */
-  .drv-card { padding: 4px 8px; gap: 2px; border-radius: 12px; }
-  .drv-card .drv-top { font-size: 11.5px; gap: 5px; }
-  .drv-face { width: 24px; height: 24px; }
-  .trait { font-size: 7.5px; padding: 1px 5px; }
-  .st-row { gap: 4px; }
-  .st-row b { font-size: 7.5px; width: 20px; }
-  .st-tr { height: 4px; }
-  .st-row em { font-size: 8px; width: 28px; }
+  /* Hero del selector compacto en apaisado bajo (v1.101): anillo, nombre y
+     carrusel reducidos para que el panel quepa sin scroll */
+  .dhero-ring { width: 68px; height: 68px; }
+  .dhero-face { width: 58px; height: 58px; font-size: 24px; }
+  .dhero-name { font-size: 21px; }
+  .dstats { margin-top: 5px; gap: 3px; }
+  .dstats .st-tr { height: 5px; }
+  .dc { width: 46px; height: 46px; }
+  .dcar-track { gap: 7px; padding: 5px 2px; }
   .version { margin-top: 2px; }
   .hint { display: none; }
   .menu-foot { margin-top: 8px; padding-top: 8px; }
@@ -668,14 +709,10 @@ select, input { font: inherit; }
   .sec { margin: 3px 0 4px; }
   .sec-t { font-size: 11px; }
   #driver-select { gap: 5px; }
-  .drv-card { padding: 2px 6px; }
-  .drv-card .drv-top { font-size: 10.5px; }
-  .drv-face { width: 20px; height: 20px; }
-  .trait { font-size: 7px; padding: 0 4px; }
-  .st-row { gap: 3px; }
-  .st-row b { font-size: 7px; width: 18px; }
-  .st-tr { height: 3px; }
-  .st-row em { font-size: 7.5px; width: 26px; }
+  .dhero-ring { width: 54px; height: 54px; }
+  .dhero-face { width: 46px; height: 46px; font-size: 19px; }
+  .dhero-name { font-size: 17px; }
+  .dc { width: 40px; height: 40px; }
 
   .menu-foot { margin-top: 5px; padding-top: 5px; }
   .menu-foot .nav { min-width: 84px; padding: 6px 10px; font-size: 12px; }

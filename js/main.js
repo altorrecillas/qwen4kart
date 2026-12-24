@@ -1152,7 +1152,22 @@ document.getElementById('btn-dice').addEventListener('click', () => {
   settings.track = i; saveSettings();
   location.search = '?track=' + i;
 });
-ui.buildDrivers(ROSTER, playerIdx, (i) => { settings.driver = i; saveSettings(); ui.setDriverActive(i); applyPaint(i); setPane(paneIdx + 1); });
+// Previsualización de piloto (v1.101): tocar/carrusel/teclado = preview vivo
+// del hero; "Siguiente" confirma el paso. Blip breve al cambiar.
+const previewDriver = (i) => {
+  const n = ROSTER.length;
+  const idx = ((i % n) + n) % n;
+  settings.driver = idx; saveSettings();
+  ui.setDriverActive(idx); applyPaint(idx);
+  audio.blip(620 + idx * 36, 0.07, 'triangle', 0.22);
+};
+ui.buildDrivers(ROSTER, playerIdx, previewDriver);
+// ← → en el paso de piloto: el carrusel también se maneja por teclado
+addEventListener('keydown', (e) => {
+  if (state !== 'menu' || paneIdx !== 0) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) - 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); previewDriver((ui.driverActive ?? 0) + 1); }
+});
 
 // ---------- Asistente del menú: una pantalla cada vez (piloto → pintura → circuito → carrera) ----------
 const PANES = [...document.querySelectorAll('#menu .mpane')];
