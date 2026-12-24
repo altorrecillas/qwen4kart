@@ -26,11 +26,13 @@
   }
 }
 
-/* Zurda (ajuste táctil): el velocímetro pasa a abajo-centro; arriba-derecha
-   queda libre para la columna espejada (OBJETO/DERRAPE/FRENO) */
-body:has(#touch.mirror) #gauge-canvas {
-  top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + .6rem);
-  left: 50%; right: auto; transform: translateX(-50%);
+/* Apaisado táctil (cualquier mano): el velocímetro va abajo-centro — libre en
+   diestra (pedales en los extremos) y en zurda (la columna espejada usa arriba-derecha) */
+@media (pointer: coarse) and (orientation: landscape) {
+  #gauge-canvas {
+    top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem);
+    left: 50%; right: auto; transform: translateX(-50%);
+  }
 }
 
 /* Vertical (portrait): botones compactos y HUD centrado arriba para no solapar nada */
@@ -53,7 +55,7 @@ body:has(#touch.mirror) #gauge-canvas {
   /* Chips de vueltas más pequenos y camara/pausa mas discretas: sin choque en 360px */
   #hud-top { left: calc(8px + env(safe-area-inset-left, 0px)); }
   #hud-lap, #hud-pos { font-size: 11.5px; padding: 4px 8px; }
-  .tc-mini { width: 60px; height: 60px; }
+  .tc-mini { width: 46px; height: 46px; }
   #speed-box {
     top: calc(env(safe-area-inset-top, 0px) + 9.8rem);
     left: 50%; right: auto; bottom: auto;
@@ -129,6 +131,6 @@ body:has(#touch.mirror) #gauge-canvas {
     transform: translateX(-50%);
     width: 86px; height: 86px;
   }
-  /* Debajo del minimapa (arriba-centro táctil): nunca sobre la curva/horizonte */
-  #toast { top: calc(env(safe-area-inset-top, 0px) + 6.6rem); }
+  /* Toast: la pastilla compacta la define style.css (top+bottom:auto; aquí
+     no se toca para no volver a estirarlo por top/bottom simultáneos) */
 }

@@ -605,8 +605,8 @@ select, input { font: inherit; }
 #touch.mirror .tc-freno, #touch.mirror .tc-mano, #touch.mirror .tc-item { left: auto; right: calc(var(--tr) + var(--tx)); }
 #hud-coins.pulse { animation: coinPop .3s ease; }
 @keyframes coinPop { 50% { transform: scale(1.22); } }
-.tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .6rem; }
-.tc-mini { position: static; width: clamp(50px, 12vh, 72px); height: clamp(50px, 12vh, 72px); border-radius: 50%; border-width: 1.5px; }
+.tc-arr { position: absolute; right: var(--tr); top: calc(env(safe-area-inset-top, 0px) + .8rem); display: flex; gap: .45rem; }
+.tc-mini { position: static; width: 46px; height: 46px; border-radius: 50%; border-width: 1.5px; }
 
 #fatal {
   position: fixed; inset: 0; z-index: 20; background: #0b1020;
@@ -721,23 +721,35 @@ select, input { font: inherit; }
   #turbo-wrap { width: 130px; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); }
 }
 
-/* Apaisado táctil: la columna izquierda es de FRENO/DERRAPE/OBJETO, así que la
-   clasificación va en 2 columnas × 4 filas compactas y termina por encima del
-   botón OBJETO (sin taparse mutuamente) */
+/* Apaisado táctil: clasificación arriba en un lateral (nunca en medio, taparía
+   la parte delantera del circuito): diestra → arriba-derecha bajo los minis;
+   zurda → arriba-izquierda. Ultra-compacta en 2 columnas × 4 filas */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 430px) {
-  /* Clasificación arriba-centro (bajo el minimapa): libera los costados para
-     que tamaño/separación de botones (ajuste táctil) no choquen nunca */
   #hud-stand {
-    display: grid; grid-template-columns: auto auto; gap: 2px 6px;
+    display: grid; grid-template-columns: auto auto; gap: 1px 5px;
     align-content: start;
-    left: 50%; transform: translateX(-50%);
-    top: calc(env(safe-area-inset-top, 0px) + 6.3rem);
+    left: auto; right: calc(12px + env(safe-area-inset-right));
+    top: calc(60px + env(safe-area-inset-top));
   }
-  #hud-stand .st { font-size: 9.5px; padding: 1px 6px 1px 4px; gap: 4px; }
-  #hud-stand .st i { width: 8px; height: 8px; }
-  #hud-stand .st b { width: 11px; font-size: 9px; }
-  /* Toast abajo-centro: el centro-arriba es del minimapa y la clasificación */
-  #toast { top: auto; bottom: 34%; }
+  body:has(#touch.mirror) #hud-stand {
+    left: calc(12px + env(safe-area-inset-left)); right: auto;
+  }
+  #hud-stand .st { font-size: 9px; padding: 1px 5px 1px 4px; gap: 3px; }
+  #hud-stand .st i { width: 7px; height: 7px; }
+  #hud-stand .st b { width: 10px; font-size: 8.5px; }
+  /* Toast: pastilla compacta en un lateral, bajo la clasificación (y123) y
+     por encima de GAS/columna (y205 incluso al 130%). OJO: definir top y
+     bottom:auto a la vez — si solo se fija top, el fixed se estira por el
+     bottom heredado y ocupa medio écran (bug v1.84) */
+  #toast {
+    top: calc(128px + env(safe-area-inset-top)); bottom: auto;
+    left: auto; right: calc(12px + env(safe-area-inset-right)); transform: none;
+    font-size: 12.5px; padding: 3px 10px; max-width: 42vw;
+    white-space: normal; text-align: center;
+  }
+  body:has(#touch.mirror) #toast {
+    left: calc(12px + env(safe-area-inset-left)); right: auto;
+  }
 }
 
 /* ---- Aviso de giro: el juego solo se juega en horizontal en móvil ----
