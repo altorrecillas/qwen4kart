@@ -81,9 +81,13 @@ button:disabled { opacity: .4; pointer-events: none; }
 .tsel, .psel { display: flex; flex-direction: column; gap: 8px; }
 .car-row { display: flex; align-items: center; gap: 8px; }
 .car-track {
-  flex: 1; min-width: 0; display: flex; gap: 12px; overflow-x: auto;
-  scroll-snap-type: x mandatory; scrollbar-width: none; padding: 10px 4px;
+  flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 10px;
+  scrollbar-width: none; padding: 10px 14px;
   touch-action: pan-x;
+  /* Bordes difuminados: si hace falta scroll, se advierte sin cortar en seco */
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
 }
 .car-track::-webkit-scrollbar { display: none; }
 .car-nav {
@@ -116,8 +120,9 @@ button:disabled { opacity: .4; pointer-events: none; }
 .tinfo .ti-best { color: #ffd54d; border-color: rgba(255,213,77,.35); }
 #btn-play { margin-top: 16px; width: 100%; max-width: 430px; }
 .track-card {
-  position: relative; flex: none; scroll-snap-align: center;
-  width: clamp(138px, 24vw, 178px);
+  position: relative; scroll-snap-align: center;
+  /* v1.108: se encogen para que las 6 tarjetas quepan completas (sin cortar bordes) */
+  flex: 1 1 0; min-width: 92px; max-width: 126px;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 10px 8px 8px; color: #cfd8ea;
   background: linear-gradient(180deg, rgba(28,39,64,.9), rgba(15,20,36,.9));
@@ -152,7 +157,7 @@ button:disabled { opacity: .4; pointer-events: none; }
   .podio-medal .med, .podio-tab tr { animation: none; }
 }
 .track-card.active {
-  color: #ffd54d; border-color: #ffd54d; transform: scale(1.06);
+  color: #ffd54d; border-color: #ffd54d; transform: scale(1.04);
   box-shadow: 0 0 0 1px #ffd54d inset, 0 10px 28px rgba(255,213,77,.28), 0 12px 30px rgba(0,0,0,.45);
   background: linear-gradient(180deg, rgba(56,48,20,.92), rgba(24,22,12,.94));
 }
@@ -430,7 +435,7 @@ button:disabled { opacity: .4; pointer-events: none; }
   box-shadow: 0 10px 24px rgba(0, 0, 0, .5), 0 0 16px rgba(255, 213, 77, .18);
 }
 .track-card.active {
-  transform: scale(1.06); opacity: 1;
+  transform: scale(1.04); opacity: 1;
   box-shadow: 0 0 0 2px rgba(255, 213, 77, .35), 0 10px 26px rgba(0, 0, 0, .55), 0 0 20px rgba(255, 213, 77, .28);
 }
 /* Coverflow: los laterales se atanúan y encogen; el activo domina */
@@ -741,7 +746,7 @@ select, input { font: inherit; }
   .car-track { gap: 8px; padding: 6px 2px; }
   .car-nav { width: 34px; height: 34px; }
   .car-ico { width: 15px; height: 15px; }
-  .track-card { width: clamp(128px, 32vw, 152px); padding: 5px 5px 4px; gap: 3px; }
+  .track-card { min-width: 84px; padding: 5px 5px 4px; gap: 3px; }
   .track-card .tmap { height: 36px; }
   .sw { width: 48px; height: 48px; }
   .tinfo { font-size: 10px; gap: 4px 5px; }
@@ -802,7 +807,7 @@ select, input { font: inherit; }
   .car-track { gap: 6px; padding: 4px 2px; }
   .car-nav { width: 30px; height: 30px; }
   .car-ico { width: 14px; height: 14px; }
-  .track-card { width: clamp(118px, 34vw, 138px); padding: 4px 4px 3px; }
+  .track-card { min-width: 78px; padding: 4px 4px 3px; }
   .track-card .tmap { height: 28px; }
   .sw { width: 42px; height: 42px; }
   .podio { padding: 8px 14px; }
