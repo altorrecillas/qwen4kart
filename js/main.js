@@ -1162,7 +1162,7 @@ for (const kart of karts) {
 ui.bind({
   play: () => {
     startRace();
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { });
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().then(syncFsBtn).catch(() => { });
   },
   again: () => {
     // Copa: la revancha continúa la copa en el SIGUIENTE circuito
@@ -1370,7 +1370,7 @@ const menuFX = createMenuFX(document.getElementById('menu-fx'));
 // auto-fullscreen no arrancaba; el botón Jugar sí funcionaba porque no filtra).
 let fsHinted = false;
 const fsLandscape = () => matchMedia('(orientation: landscape)').matches;
-const fsDone = () => {
+const fsDone = () => { syncFsBtn();
   removeEventListener('pointerdown', fsTry);
   removeEventListener('touchstart', fsTry);
   removeEventListener('click', fsTry);
@@ -1562,9 +1562,25 @@ const rangeFill = (el) => {
 });
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { });
-  else document.documentElement.requestFullscreen?.().catch(() => { });
+  if (document.fullscreenElement) document.exitFullscreen?.().then(syncFsBtn).catch(() => { });
+  else document.documentElement.requestFullscreen?.().then(syncFsBtn).catch(() => { });
 }
+
+// v1.114: el botón refleja el estado real — maximizado ⇒ "Minimizar" (sale),
+// minimizado ⇒ "Maximizar". Se sincroniza en cualquier cambio (auto-fullscreen,
+// Jugar, tecla, sistema) vía fullscreenchange.
+function syncFsBtn() {
+  const on = !!document.fullscreenElement;
+  const b = document.getElementById('btn-fs');
+  if (!b) return;
+  b.querySelector('[data-fs="max"]').classList.toggle('hidden', on);
+  b.querySelector('[data-fs="min"]').classList.toggle('hidden', !on);
+  b.querySelector('span').textContent = on ? 'Minimizar' : 'Maximizar';
+  b.setAttribute('aria-label', on ? 'Minimizar' : 'Pantalla completa');
+  b.title = on ? 'Minimizar' : 'Pantalla completa';
+}
+document.addEventListener('fullscreenchange', syncFsBtn);
+syncFsBtn();
 
 addEventListener('keydown', (e) => { if (e.code === 'Escape') togglePause(); });
 addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
