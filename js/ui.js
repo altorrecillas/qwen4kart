@@ -65,6 +65,7 @@ export class UI {
     $('btn-quit').addEventListener('click', cb.menu);
     $('btn-pause').addEventListener('click', cb.pause);
     $('btn-fs').addEventListener('click', cb.fullscreen);
+    $('btn-fs-pause')?.addEventListener('click', cb.fullscreen);
     $('btn-settings').addEventListener('click', () => { this.show('menu', false); this.show('settings', true); });
     $('btn-settings-back').addEventListener('click', () => { this.show('settings', false); this.show('menu', true); });
     // Calidad en chips (el cableado con settings vive en main.js; aqui solo el callback)

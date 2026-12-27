@@ -1162,6 +1162,7 @@ for (const kart of karts) {
 ui.bind({
   play: () => {
     startRace();
+    settings.fsMin = false; saveSettings();   // Jugar = quiero jugar a pantalla completa
     if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().then(syncFsBtn).catch(() => { });
   },
   again: () => {
@@ -1373,10 +1374,13 @@ const menuFX = createMenuFX(document.getElementById('menu-fx'));
 //    conseguirse, se retiran los listeners de reintento.
 //  - Sin API de elemento (iPhone), el botón se oculta y no se intenta nada.
 let fsHinted = false;
-let fsManualOff = false;
+let fsManualOff = !!settings.fsMin;   // persists the user's decision across reloads
 const fsSupported = !!document.documentElement.requestFullscreen;
 const fsLandscape = () => matchMedia('(orientation: landscape)').matches;
-const fsDone = () => { syncFsBtn();
+const lockLandscape = () => {   // Android: stay landscape while fullscreen (iOS ignores)
+  try { screen.orientation?.lock?.('landscape')?.catch(() => { }); } catch { }
+};
+const fsDone = () => { syncFsBtn(); lockLandscape();
   removeEventListener('pointerdown', fsTry);
   removeEventListener('touchstart', fsTry);
   removeEventListener('click', fsTry);
@@ -1400,7 +1404,7 @@ const tryAutoFS = () => {
   document.documentElement.requestFullscreen?.().then(fsDone).catch(fsTry);
 };
 tryAutoFS();
-window.addEventListener('orientationchange', () => { fsManualOff = false; tryAutoFS(); }, { passive: true });
+window.addEventListener('orientationchange', () => { fsManualOff = false; settings.fsMin = false; saveSettings(); tryAutoFS(); }, { passive: true });
 window.addEventListener('resize', tryAutoFS, { passive: true });   // refuerzo: gira sin orientationchange
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tryAutoFS(); });
 if (!fsSupported) document.getElementById('btn-fs')?.style.setProperty('display', 'none');
@@ -1409,6 +1413,7 @@ if (!fsSupported) document.getElementById('btn-fs')?.style.setProperty('display'
 const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
 const PAINT_PRICES = [0, 0, 0, 20, 40, 60, 80, 100];   // las 3 primeras son gratis
 settings.paint ??= 0;
+settings.fsMin ??= false;   // v1.116: si el usuario minimizó a propósito, se respeta entre sesiones
 // Banco de monedas: se llena con las recogidas en cada carrera y gasta en lacas
 let coinBank = 0;
 let unlockedPaints = [0, 1, 2];
@@ -1570,8 +1575,13 @@ const rangeFill = (el) => {
 });
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) { fsManualOff = true; document.exitFullscreen?.().then(syncFsBtn).catch(() => { }); }
-  else document.documentElement.requestFullscreen?.().then(syncFsBtn).catch(() => { });
+  if (document.fullscreenElement) {
+    fsManualOff = true; settings.fsMin = true; saveSettings();
+    document.exitFullscreen?.().then(syncFsBtn).catch(() => { });
+  } else {
+    settings.fsMin = false; saveSettings();
+    document.documentElement.requestFullscreen?.().then(syncFsBtn).catch(() => { });
+  }
 }
 
 // v1.114/1.115: el botón refleja el estado real — maximizado ⇒ "Minimizar" (sale),
@@ -1591,16 +1601,23 @@ function syncFsBtn() {
 let fsWasOn = false;
 const fsChanged = () => {
   const on = !!document.fullscreenElement;
-  if (on) fsManualOff = false;                 // entró en fullscreen a petición → re-arma el auto
-  else if (fsWasOn) fsManualOff = true;       // el usuario salió a propósito
+  if (on) { fsManualOff = false; settings.fsMin = false; }   // entró en fullscreen a petición → re-arma el auto
+  else if (fsWasOn) { fsManualOff = true; settings.fsMin = true; }   // el usuario salió a propósito
+  saveSettings();
   fsWasOn = on;
   syncFsBtn();
 };
 document.addEventListener('fullscreenchange', fsChanged);
 document.addEventListener('webkitfullscreenchange', fsChanged);
+document.addEventListener('fullscreenerror', () => {
+  if (!fsHinted) { fsHinted = true; ui.toast('⚠️ Tu navegador no permitió la pantalla completa'); }
+});
 syncFsBtn();
 
-addEventListener('keydown', (e) => { if (e.code === 'Escape') togglePause(); });
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') togglePause();
+  if (e.code === 'KeyF' && !e.repeat) toggleFullscreen();   // v1.116: F = pantalla completa
+});
 addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
 
 // ---------- Modelos Blender (GLB) opcionales ----------
