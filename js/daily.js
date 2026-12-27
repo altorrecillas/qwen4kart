@@ -4,7 +4,7 @@
 //
 //   import { todayKey, dailySpec, loadDaily, recordDaily } from './daily.js';
 
-export const WEATHERS = ['clear', 'rain', 'dusk', 'night'];
+export const WEATHERS = ['clear', 'rain', 'dusk', 'night', 'snow'];
 
 export const todayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

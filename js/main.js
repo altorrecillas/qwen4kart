@@ -22,7 +22,7 @@ import { ACH, loadAch, saveAch, evalAch } from './ach.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
 import { createMenuFX } from './menufx.js';
 import { createChevrons } from './flechas.js';
-import { WEATHER, createRain } from './weather.js';
+import { WEATHER, createRain, createSnow } from './weather.js';
 import { TIERS, Q, setTier, detectTier, pixelRatioCap, ResolutionGovernor } from './quality.js';
 
 const params = new URLSearchParams(location.search);
@@ -42,7 +42,7 @@ const saveSettings = () => {
 // (se re-tira en cada carrera) o el elegido en ajustes; 'auto' heredado = random.
 settings.weather ??= 'random';
 if (!WEATHER[settings.weather]) settings.weather = 'random';   // 'auto' heredado → random
-const pickWeather = () => ['clear', 'rain', 'dusk', 'night'][(Math.random() * 4) | 0];
+const pickWeather = () => ['clear', 'rain', 'dusk', 'night', 'snow'][(Math.random() * 5) | 0];
 // v1.118: ?weather= fija el clima de la sesión (reto diario) y evita el re-tirado
 const WFORCE = params.get('weather');
 // v1.118: ?daily=1 → carrera del reto diario (circuito/clima/vueltas fijados)
@@ -195,11 +195,14 @@ ui.setTrack(track);
 // y se conmuta con el clima (v1.100: clima aleatorio/elegible sin recargar)
 const rainFX = createRain(scene, Q.tier === 'high' ? 900 : Q.tier === 'medium' ? 450 : 200);
 rainFX.points.visible = !!W.rain;
+// v1.122: copos de nieve (se conmutan como la lluvia; menos partículas)
+const snowFX = createSnow(scene, Q.tier === 'high' ? 700 : Q.tier === 'medium' ? 380 : 160);
+snowFX.points.visible = !!W.snow;
 // Laca clearcoat en las pinturas solo en tier alto (GPU de referencia)
 setPaintClearcoat(Q.tier === 'high');
 // Bandada de aves lejanas (se oculta con lluvia); de noche, silueta más clara
 const birds = new Birds(scene, 10, (W.night ?? 0) >= 0.5 ? 0x6b7686 : 0x2a2f3a);
-birds.mesh.visible = !W.rain;
+birds.mesh.visible = !W.rain && !W.snow;
 // Tormenta: destellos de relámpago (luz direccional breve, doble pulso)
 let storm = !!W.storm;
 const boltLight = new THREE.DirectionalLight(0xdfe9ff, 0);
@@ -388,8 +391,9 @@ function applyWeather(ws) {
   scene.fog.near = W.fogNear ?? 150;
   track.setWet(!!W.rain);
   rainFX.points.visible = !!W.rain;
+  snowFX.points.visible = !!W.snow;
   ripples.mesh.visible = !!W.rain;
-  birds.mesh.visible = !W.rain;
+  birds.mesh.visible = !W.rain && !W.snow;
   birds.mesh.material.color.set(night >= 0.5 ? 0x6b7686 : 0x2a2f3a);
   fireflies.points.visible = night >= 0.6;
   if (track.night) track.night.visible = night >= 0.6;   // postes, neón, luciérnagas de pista
@@ -963,8 +967,6 @@ function startRace() {
   hornCd = 0;
   input.emoteQueued = false;   // pulsación encolada en el menú no salta al arrancar
   audio.rain(W.rain);   // lluvia sonora en circuitos mojados
-  if (W.rain) ui.toast('🌧️ Asfalto mojado: agarre reducido');
-  else if ((W.night ?? 0) > 0.5) ui.toast('🌙 Noche: faros encendidos');
   // Modo de juego: instancia fresca (la copa se continúa si hay partida guardada)
   mode = settings.mode ?? 'carrera';
   elimWarned = false;
@@ -1053,6 +1055,11 @@ function startRace() {
   // v1.118: en el reto diario, el toast de modo lleva circuito/clima/vueltas
   if (DAILY) ui.toast(`📅 Reto diario · ${TRACK.name} · ${W.label} · ${LAPS} vueltas`);
   else if (modeTxt) ui.toast(ghost && mode !== 'tt' ? `${modeTxt} · 👻 fantasma activo` : modeTxt);
+  // v1.122: el clima se anuncia ENCOLADO tras el toast de modo (antes lo
+  // tragaba resetToasts: lluvia/noche/nieve nunca se veían)
+  if (W.rain) ui.toast('🌧️ Asfalto mojado: agarre reducido');
+  else if (W.snow) ui.toast('❄️ Nevando: el asfalto frío resbala');
+  else if ((W.night ?? 0) > 0.5) ui.toast('🌙 Noche: faros encendidos');
   audio.init();
   audio.resume();
 }
@@ -1555,7 +1562,7 @@ document.getElementById('set-difficulty').addEventListener('change', (e) => {
 });
 // Clima: el elegido se aplica en la carga del módulo (arriba); cambiarlo recarga
 const weatherEl = document.getElementById('set-weather');
-weatherEl.value = ['random', 'clear', 'rain', 'dusk', 'night'].includes(settings.weather) ? settings.weather : 'random';
+weatherEl.value = ['random', 'clear', 'rain', 'dusk', 'night', 'snow'].includes(settings.weather) ? settings.weather : 'random';
 weatherEl.addEventListener('change', (e) => {
   settings.weather = e.target.value; saveSettings();
   // Aplicación inmediata (v1.100): 'random' se re-tira al instante para verlo
@@ -2488,6 +2495,7 @@ function animate() {
     if (bolt > 0) bolt -= wDt;
   }
   // Lluvia: gotas alrededor del jugador y salpicaduras tras los karts rapidos
+  if (W.snow) snowFX.update(wDt, player.pos);   // v1.122: copos ondeantes
   if (W.rain) {
     rainFX.update(wDt, player.pos);
     if (particles) {

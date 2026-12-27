@@ -29,6 +29,15 @@ export const WEATHER = {
     rain: false, lights: true, night: 1,
     cloud: 0.42, cloudTint: 0x2a3350,
   },
+  // v1.122: nevada — cielo plomizo, niebla densa y copos que danzan; el
+  // asfalto frío quita agarre (menos que en lluvia)
+  snow: {
+    label: 'Nevada', sky: 0xa9b8cc, hemiGround: 0x8b95a5,
+    sunColor: 0xe8f0fa, sunDir: [40, 95, 30], sunInt: 1.5, hemiInt: 0.85,
+    fogNear: 55, fogColor: 0xc7d3e2, exposure: 1.12, grip: 0.85,
+    rain: false, snow: true, lights: false, night: 0,
+    cloud: 0.88, cloudTint: 0xe2eaf4,
+  },
 };
 
 // Gotas de lluvia: puntos con textura de raya que caen y reposicionan alrededor
@@ -79,6 +88,62 @@ export function createRain(scene, count) {
         if (dx > R) pos[j] -= R * 2; else if (dx < -R) pos[j] += R * 2;
         let dz = pos[j + 2] - center.z;
         if (dz > R) pos[j + 2] -= R * 2; else if (dz < -R) pos[j + 2] += R * 2;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+// Copos de nieve (v1.122): puntos con textura redonda que caen despacio y
+// ondean al hacerlo; mismo volumen envolvente que la lluvia alrededor del jugador
+function flakeTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  rg.addColorStop(0, 'rgba(255,255,255,.95)');
+  rg.addColorStop(0.5, 'rgba(240,248,255,.55)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 32, 32);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createSnow(scene, count) {
+  const H = 34, R = 45;
+  const pos = new Float32Array(count * 3);
+  const vel = new Float32Array(count);
+  const ph = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * R * 2;
+    pos[i * 3 + 1] = Math.random() * H;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * R * 2;
+    vel[i] = 2.2 + Math.random() * 1.8;          // caída lenta y suave
+    ph[i] = Math.random() * 6.283;               // fase del vaivén
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: flakeTexture(), size: 0.5, transparent: true, opacity: 0.9,
+    depthWrite: false, color: 0xffffff, sizeAttenuation: true,
+  }));
+  points.frustumCulled = false;
+  scene.add(points);
+  let t = 0;
+  return {
+    points,
+    update(dt, center) {
+      t += dt;
+      for (let i = 0; i < count; i++) {
+        const j = i * 3;
+        pos[j + 1] -= vel[i] * dt;
+        pos[j] += Math.sin(t * 1.4 + ph[i]) * dt * 1.1;   // ondeo lateral
+        if (pos[j + 1] < 0) pos[j + 1] += H;
+        let dx = pos[j] - center.x;
+        if (dx > R) pos[j] -= R * 2; else if (dx < -R) pos[j] += R * 2;
+        let dz = pos[j + 2] - center.z;
+        if (dz > R) pos[j] -= R * 2; else if (dz < -R) pos[j] += R * 2;
       }
       geo.attributes.position.needsUpdate = true;
     },
