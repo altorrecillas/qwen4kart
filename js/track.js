@@ -1539,6 +1539,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0], weather = 
   // ---- Casas del pueblo (def.houses): circuito del Barrio — casitas con
   // tejado a dos aguas en el corredor, fachada mirando a la pista (Forza:
   // densidad de pueblo, entorno que integra el circuito) ----
+  const houseSpots = [];
   if (def.houses) {
     const hg = new THREE.Group();
     const WALLS = [0xe8dcc0, 0xd9b38c, 0xcfd8dc, 0xe0c8a8];
@@ -1558,6 +1559,7 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0], weather = 
         if (dx * dx + dz * dz < (o.r + 3) * (o.r + 3)) { blocked = true; break; }
       }
       if (blocked) continue;
+      houseSpots.push({ x, z });
       const h = new THREE.Group();
       const wallMat = new THREE.MeshLambertMaterial({ color: WALLS[(Math.random() * WALLS.length) | 0] });
       const roofMat = new THREE.MeshLambertMaterial({ color: ROOFS[(Math.random() * ROOFS.length) | 0] });
@@ -1697,25 +1699,48 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0], weather = 
 
   // ---- Anillo montañoso lejano (perspectiva aérea): la niebla los disuelve
   // y da profundidad al horizonte tras la cordillera media ----
+  const ringSpots = [];
+  const coneBlocked = (cx, cz, rad) => {   // ¿el cono pisa el corredor?
+    const m = rad + HALF + 20;
+    for (let j = 0; j < N; j++) {
+      const dx = cx - pts[j].x, dz = cz - pts[j].z;
+      if (dx * dx + dz * dz < m * m) return true;
+    }
+    return false;
+  };
   {
     const geos = [];
     for (let i = 0; i < 16; i++) {
       const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
-      const r = 330 + Math.random() * 70;
+      let r = 330 + Math.random() * 70;
       const hr = 60 + Math.random() * 50, hh = 45 + Math.random() * 50;
+      // v1.126: el cono NUNCA pisa la calzada (en Monza el anillo caía sobre
+      // las rectas largas). Si toca el corredor se empuja hacia fuera —el
+      // anillo es horizonte, no muro— y si aun así toca, se salta.
+      let ok = false;
+      for (let t = 0; t < 4 && !ok; t++) {
+        ok = !coneBlocked(Math.cos(a) * r, Math.sin(a) * r, hr * 1.2);
+        if (!ok) r += 85;
+      }
+      if (!ok) continue;
       const g = new THREE.ConeGeometry(hr, hh, 7, 1);
       g.translate(Math.cos(a) * r, hh / 2 - 5, Math.sin(a) * r);
       geos.push(g);
+      ringSpots.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: hr });
     }
-    const farCol = new THREE.Color(theme.hill ?? 0x3f7a46).lerp(new THREE.Color(0xa8c0d8), 0.45);
-    const far = new THREE.Mesh(mergeGeometries(geos, false),
-      new THREE.MeshLambertMaterial({ color: farCol, flatShading: true, name: 'far-ring' }));
-    group.add(far);
+    if (geos.length) {
+      const farCol = new THREE.Color(theme.hill ?? 0x3f7a46).lerp(new THREE.Color(0xa8c0d8), 0.45);
+      const far = new THREE.Mesh(mergeGeometries(geos, false),
+        new THREE.MeshLambertMaterial({ color: farCol, flatShading: true, name: 'far-ring' }));
+      far.name = 'far-ring';
+      group.add(far);
+    }
   }
 
   // ---- Colinas lejanas y nubes ----
   // Montañas low-poly con relieve: conos con jitter + pico nevado + secundario,
   // fusionados en 2 mallas (roca y nieve) para no gastar draw calls
+  const hillSpots = [];
   {
     const rockGeos = [], snowGeos = [];
     const rnd = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -1755,16 +1780,37 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0], weather = 
       };
       rockGeos.push(peak(hx, hz, hr, hh, -2));
       if (hh > 46) snowGeos.push(peak(hx, hz, hr * 0.34, hh * 0.34, -2 + hh * 0.66));
-      const sa = rand() * Math.PI * 2;
-      rockGeos.push(peak(hx + Math.cos(sa) * hr * 0.8, hz + Math.sin(sa) * hr * 0.8, hr * 0.55, hh * 0.55, -2));
+      hillSpots.push({ x: hx, z: hz, r: hr });
+      // v1.126: el pico secundario TAMBIÉN se verifica contra la calzada —
+      // heredaba el hueco del principal y con hr≈75 su borde caía sobre la
+      // pista. Se prueba hasta 6 direcciones; si ninguna libera, se omite.
+      const hr2 = hr * 0.55, need2 = hr2 * 1.2 + HALF + 10;
+      let sa = -1, sx2 = 0, sz2 = 0;
+      for (let t = 0; t < 6; t++) {
+        const ca = rand() * Math.PI * 2;
+        const sx = hx + Math.cos(ca) * hr * 0.8, sz = hz + Math.sin(ca) * hr * 0.8;
+        let ok2 = true;
+        for (let j = 0; j < N; j++) {
+          const dx = sx - pts[j].x, dz = sz - pts[j].z;
+          if (dx * dx + dz * dz < need2 * need2) { ok2 = false; break; }
+        }
+        if (ok2) { sa = ca; sx2 = sx; sz2 = sz; break; }
+      }
+      if (sa >= 0) {
+        rockGeos.push(peak(sx2, sz2, hr2, hh * 0.55, -2));
+        hillSpots.push({ x: sx2, z: sz2, r: hr2 });
+      }
     }
     if (rockGeos.length) {
       const rockMat = new THREE.MeshLambertMaterial({ color: theme.hill ?? 0x3f7a46, flatShading: true });
       const rockM = new THREE.Mesh(mergeGeometries(rockGeos, false), rockMat);
+      rockM.name = 'hills-rock';
       group.add(rockM);
       if (snowGeos.length) {
         const snowMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff, flatShading: true });
-        group.add(new THREE.Mesh(mergeGeometries(snowGeos, false), snowMat));
+        const snowM = new THREE.Mesh(mergeGeometries(snowGeos, false), snowMat);
+        snowM.name = 'hills-snow';
+        group.add(snowM);
       }
     }
   }
@@ -1932,6 +1978,8 @@ export function createTrack(scene, quality = 'high', def = TRACKS[0], weather = 
     curve, N, L, HALF, pts, tan, nrm, curv, limit, group, itemSpots, obstacles,
     night: nightG,
     env: { houses: houseN, corrTrees, heroTrees },
+    // v1.126: huella de decorados para auditoría anti-intrusión (test p131)
+    auditSpots: { treeSpots, rockSpots, hills: hillSpots, ring: ringSpots, houses: houseSpots },
     applyModels, useArch, useStand, updateDecor, setStartLights, headingOf,
     heightAt,
     get wet() { return wet; },
