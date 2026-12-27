@@ -396,7 +396,7 @@ export class Kart {
         blending: THREE.AdditiveBlending, opacity: 0.85,
       }));
       bulb.scale.setScalar(0.6);
-      bulb.position.set(sx, 0.55, 1.45);
+      bulb.position.set(sx * 1.1, 0.6, 1.62);   // v1.124: junto a los faros del kart GLB
       this.parts.body.add(bulb);
       this.beams.push(bulb);
     }
