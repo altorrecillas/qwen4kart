@@ -233,7 +233,7 @@ export class UI {
 
   // v1.106: lacas en carrusel horizontal con flechas y snap al centro
   buildPaint(colors, activeIdx, opts = {}) {
-    const { unlocked = null, prices = [], bank = 0, onPick = () => { }, onBuy = () => { } } = opts;
+    const { unlocked = null, prices = [], bank = 0, swatchCss = null, onPick = () => { }, onBuy = () => { } } = opts;
     const box = this.el('paint-select');
     box.innerHTML = '';
     const root = document.createElement('div');
@@ -264,6 +264,7 @@ export class UI {
       const b = document.createElement('button');
       b.className = 'sw';
       b.style.background = '#' + hex.toString(16).padStart(6, '0');
+      if (swatchCss?.[i]) b.style.background = swatchCss[i];   // v1.120: degradados (oro/arcoíris)
       if (Array.isArray(unlocked) && !unlocked.includes(i)) {
         b.classList.add('locked');
         const badge = document.createElement('i');

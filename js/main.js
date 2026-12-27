@@ -1431,8 +1431,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tryA
 if (!fsSupported) document.getElementById('btn-fs')?.style.setProperty('display', 'none');
 
 // ---------- Pintura del kart (pantalla 2): laca que se aplica al instante ----------
-const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8];
-const PAINT_PRICES = [0, 0, 0, 20, 40, 60, 80, 100];   // las 3 primeras son gratis
+const PAINTS = [0xe63946, 0xf77f00, 0xffd54d, 0x2fbf71, 0x35d0ff, 0x4361ee, 0x8b5cf6, 0xe8e8e8, 0xffd24a, 0xffffff];   // v1.120: 9 = oro cromado, 10 = arcoíris (base blanca, tinte cíclico)
+const PAINT_PRICES = [0, 0, 0, 20, 40, 60, 80, 100, 150, 250];   // las 3 primeras son gratis
+// v1.120: acabados especiales — material y animación propios
+const SPECIAL_PAINTS = { 8: { metal: 0.95, rough: 0.12 }, 9: { rainbow: true } };
+const RAINBOW_PAINT = 9;
 settings.paint ??= 0;
 settings.fsMin ??= false;   // v1.116: si el usuario minimizó a propósito, se respeta entre sesiones
 // Banco de monedas: se llena con las recogidas en cada carrera y gasta en lacas
@@ -1454,10 +1457,21 @@ const saveBank = () => {
 };
 if (!unlockedPaints.includes(settings.paint)) settings.paint = unlockedPaints[0];
 const applyPaint = (idx = settings.driver ?? playerIdx ?? 0) => {
-  karts[idx]?.parts.paintMat?.color.setHex(PAINTS[settings.paint] ?? PAINTS[0]);
+  const m = karts[idx]?.parts.paintMat;
+  if (!m) return;
+  // v1.120: acabados especiales (oro cromado = metal; arcoíris = tinte vivo)
+  const sp = SPECIAL_PAINTS[settings.paint];
+  m.color.setHex(PAINTS[settings.paint] ?? PAINTS[0]);
+  m.metalness = sp?.metal ?? 0.35;
+  m.roughness = sp?.rough ?? 0.28;
+  m.emissive.setHex(sp?.rainbow ? 0x333333 : 0x000000);
 };
 ui.buildPaint(PAINTS, settings.paint, {
   unlocked: unlockedPaints, prices: PAINT_PRICES, bank: coinBank,
+  swatchCss: {
+    8: 'linear-gradient(135deg, #fff3b0, #ffd24a 45%, #b8860b)',   // oro
+    9: 'conic-gradient(#ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93, #ff595e)',   // arcoíris
+  },
   onPick: (i) => { settings.paint = i; saveSettings(); ui.setPaintActive(i); applyPaint(); setPane(paneIdx + 1); },
   onBuy: (i) => {
     const price = PAINT_PRICES[i];
@@ -2380,6 +2394,17 @@ function animate() {
   }
 
   elapsed += dt;
+  // v1.120: laca arcoíris — el tinte del kart del jugador recorre el ciclo
+  // cromático (el emissive lo realza con el bloom)
+  if (settings.paint === RAINBOW_PAINT) {
+    const rk = (state === 'race' || state === 'count' || state === 'results') ? player : karts[playerIdx];
+    const rm = rk?.parts.paintMat;
+    if (rm) {
+      const h = (elapsed * 0.13) % 1;
+      rm.color.setHSL(h, 0.85, 0.6);
+      rm.emissive.setHSL(h, 0.95, 0.22);
+    }
+  }
   if (state === 'race' || state === 'count') {
     playerHalo.position.set(player.pos.x, player.pos.y + 0.06, player.pos.z);
     // Rebufo: el halo se tiñe de cian y late más rápido (aviso periférico)
