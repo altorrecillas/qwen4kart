@@ -15,9 +15,10 @@ import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
 import { Particles, SkidMarks, Birds, Fireflies, Fireworks, Ripples } from './fx.js';
 import { Gauge } from './gauge.js';
-import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors, stats } from './records.js';
+import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors, stats, medal } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
 import { todayKey, dailySpec, loadDaily, recordDaily } from './daily.js';
+import { ACH, loadAch, saveAch, evalAch } from './ach.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
 import { createMenuFX } from './menufx.js';
 import { createChevrons } from './flechas.js';
@@ -957,6 +958,7 @@ function startRace() {
   lapStart = 0;
   shakeT = 0;
   driftT = 0;
+  raceTurbo = 0;   // v1.119: contador de mini-turbos para el logro de derrape
   hornCd = 0;
   input.emoteQueued = false;   // pulsación encolada en el menú no salta al arrancar
   audio.rain(W.rain);   // lluvia sonora en circuitos mojados
@@ -1116,6 +1118,7 @@ for (const kart of karts) {
   kart.onEvent = (type) => {
     if (type === 'miniTurbo' && kart.isPlayer) {
       audio.boost();
+      raceTurbo++;   // v1.119: cuenta para el logro «Rey del derrape»
       // v1.117: estallido de chispas doradas + pulso de bloom al soltar el turbo
       if (particles) particles.emit(kart.pos.x, 0.9, kart.pos.z, 24, 0xffd54d, { spread: 4.6, up: 2.4, life: 0.5, grav: 6 });
       bloomPulse = 0.45;
@@ -1435,6 +1438,9 @@ settings.fsMin ??= false;   // v1.116: si el usuario minimizó a propósito, se 
 // Banco de monedas: se llena con las recogidas en cada carrera y gasta en lacas
 let coinBank = 0;
 let unlockedPaints = [0, 1, 2];
+// v1.119: logros desbloqueados (ids; la definición vive en ach.js)
+let unlockedAch = loadAch();
+let raceTurbo = 0;      // mini-turbos soltados en la carrera en curso
 try {
   coinBank = Math.max(0, parseInt(localStorage.getItem('karts-coins') || '0', 10) || 0);
   const u = JSON.parse(localStorage.getItem('karts-paints') || 'null');
@@ -1495,6 +1501,27 @@ if (dailyBtn) {
     const spec = dailySpec(todayKey(), TRACKS.length);
     location.search = `?daily=1&track=${spec.track}&weather=${spec.weather}&laps=${spec.laps}`;
   });
+}
+
+// v1.119: logros — contador en el menú + panel con la lista completa
+const achBtn = document.getElementById('btn-ach');
+function refreshAchUI() {
+  const el = document.getElementById('ach-count');
+  if (el) el.textContent = `${unlockedAch.length}/${ACH.length}`;
+  const list = document.getElementById('ach-list');
+  if (list) list.innerHTML = ACH.map((a) => {
+    const got = unlockedAch.includes(a.id);
+    return `<div class="ach-row${got ? ' got' : ''}">
+      <span class="ach-ico">${got ? a.icon : '🔒'}</span>
+      <span class="ach-tx"><b>${a.name}</b><i>${a.desc}</i></span>
+      <span class="ach-rw">${got ? '✅' : '+' + a.coins + '🪙'}</span>
+    </div>`;
+  }).join('');
+}
+if (achBtn) {
+  refreshAchUI();
+  achBtn.addEventListener('click', () => { refreshAchUI(); document.getElementById('ach-panel').classList.remove('hidden'); });
+  document.getElementById('btn-ach-back').addEventListener('click', () => document.getElementById('ach-panel').classList.add('hidden'));
 }
 document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
 document.getElementById('set-difficulty').addEventListener('change', (e) => {
@@ -2233,6 +2260,25 @@ function updateRace(dt) {
       extraHtml = `<div class="copa-head">💨 Puntuación de derrape</div><table class="podio-tab"><tbody><tr><td class="nm">Puntos</td><td class="tm">${st.score}</td></tr><tr><td class="nm">Mejor combo</td><td class="tm">x${driftBest}</td></tr></tbody></table>`;
     }
     if (mode !== 'tt' && player.coins > 0) { coinBank += player.coins; saveBank(); ui.refreshBank(coinBank); }
+    // v1.119: logros — evaluar tras sumar la carrera y las monedas recogidas
+    try {
+      const daily = loadDaily();
+      const golds = TRACKS.reduce((n, _t, i) => n + (medal(i) === 'oro' ? 1 : 0), 0);
+      const nuevos = evalAch({
+        carreras: st.carreras, victorias: st.victorias, vueltas: st.vueltas,
+        golds, allGold: golds === TRACKS.length,
+        streak: daily && daily.date === todayKey() ? daily.streak : 0,
+        turbos: raceTurbo, bank: coinBank,
+        elimWin: mode === 'elim' && pos === 1,
+      }, unlockedAch);
+      if (nuevos.length) {
+        for (const a of nuevos) { coinBank += a.coins; ui.toast(`🏅 ¡Logro: ${a.name}! +${a.coins}🪙`); }
+        unlockedAch = [...unlockedAch, ...nuevos.map((a) => a.id)];
+        saveAch(unlockedAch);
+        saveBank(); ui.refreshBank(coinBank);
+        refreshAchUI();
+      }
+    } catch { /* sin almacenamiento */ }
     ui.showRaceResults({
       posStr: mode === 'tt' ? '⏱' : `${pos}º`,
       timeStr: formatTime(player.finishTime),
@@ -2243,7 +2289,7 @@ function updateRace(dt) {
       bestLapStr: best ? formatTime(best) : null,
       medal: best ? medalFor(TRACK_INDEX, best) : null,
       coinsStr: mode !== 'tt' && player.coins > 0 ? String(player.coins) : null,
-      statsStr: `${st.carreras} carreras · ${st.victorias} victorias`,
+      statsStr: `${st.carreras} carrera${st.carreras === 1 ? '' : 's'} · ${st.victorias} victoria${st.victorias === 1 ? '' : 's'}`,
       extraHtml
     });
   }
