@@ -112,6 +112,11 @@
           <button data-laps="3">3 vueltas</button>
           <button data-laps="5">5 vueltas</button>
         </div>
+        <!-- v1.118: reto diario (mismo para todos hoy) + racha de días -->
+        <button id="btn-daily" class="daily-card">
+          <span class="daily-t">📅 Reto diario</span>
+          <span id="daily-info" class="daily-info">…</span>
+        </button>
         <button id="btn-play" class="big">▶ ¡A CARRERA!</button>
         <p class="hint pane-hint">Teclado: ↑ acelerar · ↓ frenar · ←→ girar · ESPACIO derrapar · SHIFT objeto · E emote · F pantalla completa<br>
           Móvil: desliza para girar (giro sostenido = derrape) · GAS/FRENO juntos · 🎁 OBJETO</p>
@@ -297,6 +302,6 @@
   <script type="module" src="./js/main.js"></script>
   <!-- Versión en la esquina inferior derecha: visible solo con menú/ajustes
        abiertos (fuera de los paneles: su backdrop-filter anclaba el fixed) -->
-  <p class="version ver-badge">v1.117.0</p>
+  <p class="version ver-badge">v1.118.0</p>
 </body>
 </html>

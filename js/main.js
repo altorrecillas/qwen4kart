@@ -17,6 +17,7 @@ import { Particles, SkidMarks, Birds, Fireflies, Fireworks, Ripples } from './fx
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors, stats } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
+import { todayKey, dailySpec, loadDaily, recordDaily } from './daily.js';
 import { GhostRecorder, GhostPlayer, makeGhostMesh, loadGhost, saveBestGhost } from './ghost.js';
 import { createMenuFX } from './menufx.js';
 import { createChevrons } from './flechas.js';
@@ -41,7 +42,11 @@ const saveSettings = () => {
 settings.weather ??= 'random';
 if (!WEATHER[settings.weather]) settings.weather = 'random';   // 'auto' heredado → random
 const pickWeather = () => ['clear', 'rain', 'dusk', 'night'][(Math.random() * 4) | 0];
-let WKEY = WEATHER[settings.weather] ? settings.weather : pickWeather();
+// v1.118: ?weather= fija el clima de la sesión (reto diario) y evita el re-tirado
+const WFORCE = params.get('weather');
+// v1.118: ?daily=1 → carrera del reto diario (circuito/clima/vueltas fijados)
+const DAILY = params.get('daily') === '1';
+let WKEY = (WFORCE && WEATHER[WFORCE]) ? WFORCE : (WEATHER[settings.weather] ? settings.weather : pickWeather());
 let W = WEATHER[WKEY] ?? WEATHER.clear;   // clima y hora vigentes (muta al aplicar)
 // Vueltas: URL (debug) > ajuste del menú > valor del circuito
 const LAPS = THREE.MathUtils.clamp(parseInt(params.get('laps'), 10) || settings.laps || TRACK.laps || 3, 1, 5);
@@ -934,8 +939,9 @@ function placeGrid() {
 }
 
 function startRace() {
-  // Clima aleatorio: se re-tira en CADA carrera (distinto del anterior)
-  if (settings.weather === 'random') {
+  // Clima aleatorio: se re-tira en CADA carrera (distinto del anterior),
+  // salvo clima forzado por URL (reto diario)
+  if (settings.weather === 'random' && !WFORCE) {
     let ws = WKEY;
     while (ws === WKEY) ws = pickWeather();
     applyWeather(ws);
@@ -1041,7 +1047,9 @@ function startRace() {
   // El aviso del fantasma va fusionado en el toast de modo (revisor v1.93 M2:
   // como toast suyo se sobreescrivía en el mismo tick); TT ya lo menciona
   const modeTxt = { carrera: '🏁 ¡Carrera!', copa: '🏆 Copa · prueba en curso', elim: '💀 ¡Eliminación! El último cae cada vuelta', derrape: '💨 ¡Encadena derrapes para puntos!', tt: '⏱ Contrarreloj · bate a tu fantasma' }[mode];
-  if (modeTxt) ui.toast(ghost && mode !== 'tt' ? `${modeTxt} · 👻 fantasma activo` : modeTxt);
+  // v1.118: en el reto diario, el toast de modo lleva circuito/clima/vueltas
+  if (DAILY) ui.toast(`📅 Reto diario · ${TRACK.name} · ${W.label} · ${LAPS} vueltas`);
+  else if (modeTxt) ui.toast(ghost && mode !== 'tt' ? `${modeTxt} · 👻 fantasma activo` : modeTxt);
   audio.init();
   audio.resume();
 }
@@ -1154,6 +1162,11 @@ for (const kart of karts) {
     }
     if (type === 'finish' && kart.isPlayer) {
       armFinish(2.0); audio.fanfare(); spawnConfetti();
+      // v1.118: racha diaria — jugar hoy mantiene el fuego; mejor marca del día
+      try {
+        const daily = recordDaily(Math.round(kart.finishTime * 1000));
+        if (daily.streak > 1) ui.toast('🔥 Racha diaria: ' + daily.streak + ' días seguidos');
+      } catch { /* sin almacenamiento */ }
       // Victoria en 1ª: triple flor de partículas sobre la meta (todos los tiers)
       if (standings()[0] === kart) victoryBursts();
       // Foto de meta: un rival cruzó la línea a menos de 0.3 s de tú
@@ -1463,6 +1476,26 @@ const wireChips = (wrapId, attr, key, conv = (v) => v, cb = () => { }) => {
 };
 wireChips('mode-chips', 'mode', 'mode');
 wireChips('laps-chips', 'laps', 'laps', (v) => +v);
+
+// v1.118: tarjeta del RETO DIARIO — mismo circuito/clima/vueltas para todos
+// hoy (semilla por fecha); la racha cuenta días seguidos jugando.
+const dailyBtn = document.getElementById('btn-daily');
+if (dailyBtn) {
+  const refreshDaily = () => {
+    const spec = dailySpec(todayKey(), TRACKS.length);
+    const d = loadDaily();
+    const today = d && d.date === todayKey() ? d : null;
+    const bits = [TRACKS[spec.track].name, WEATHER[spec.weather].label, spec.laps + ' vueltas'];
+    if (today?.bestMs) bits.push('hoy jugado ✅');
+    document.getElementById('daily-info').textContent = bits.join(' · ');
+    dailyBtn.classList.toggle('streak', (today?.streak ?? 0) > 1);
+  };
+  refreshDaily();
+  dailyBtn.addEventListener('click', () => {
+    const spec = dailySpec(todayKey(), TRACKS.length);
+    location.search = `?daily=1&track=${spec.track}&weather=${spec.weather}&laps=${spec.laps}`;
+  });
+}
 document.getElementById('set-difficulty').value = settings.difficulty ?? 'normal';
 document.getElementById('set-difficulty').addEventListener('change', (e) => {
   settings.difficulty = e.target.value;
