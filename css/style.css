@@ -389,6 +389,19 @@ button:disabled { opacity: .4; pointer-events: none; }
 .ach-tx b { font-size: 13px; color: #fff; }
 .ach-tx i { font-style: normal; font-size: 11px; color: rgba(215, 222, 233, .7); }
 .ach-rw { font-weight: 900; font-size: 12px; color: #ffd54d; white-space: nowrap; }
+/* v1.121: chip «NUEVO RÉCORD» en el podio (brillo dorado pulsante) */
+.record-chip {
+  margin: 8px auto 2px; width: fit-content; padding: 5px 16px; border-radius: 999px;
+  background: linear-gradient(135deg, #ffe9a3, #f5b91e); color: #4a3202;
+  font-weight: 900; font-size: 13px; letter-spacing: 1px;
+  box-shadow: 0 0 18px rgba(255, 213, 77, .55);
+  animation: rec-glow 1.2s ease-in-out infinite alternate;
+}
+@keyframes rec-glow {
+  from { box-shadow: 0 0 8px rgba(255, 213, 77, .35); transform: scale(1); }
+  to { box-shadow: 0 0 26px rgba(255, 213, 77, .8); transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) { .record-chip { animation: none; } }
 #toast {
   position: fixed; left: 50%; top: 54px; transform: translateX(-50%);
   background: rgba(10, 14, 26, .72); padding: 6px 14px; border-radius: 10px;

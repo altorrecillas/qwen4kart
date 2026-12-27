@@ -959,6 +959,7 @@ function startRace() {
   shakeT = 0;
   driftT = 0;
   raceTurbo = 0;   // v1.119: contador de mini-turbos para el logro de derrape
+  newRecord = false;   // v1.121: el chip de récord es por carrera
   hornCd = 0;
   input.emoteQueued = false;   // pulsación encolada en el menú no salta al arrancar
   audio.rain(W.rain);   // lluvia sonora en circuitos mojados
@@ -1133,6 +1134,7 @@ for (const kart of karts) {
       const lt = raceTime - lapStart;
       lapStart = raceTime;
       const { record, best } = saveBest(TRACK_INDEX, lt);
+      if (record) newRecord = true;   // v1.121: chip «NUEVO RÉCORD» en el podio
       const med = medalFor(TRACK_INDEX, lt);
       const medalTxt = med ? { oro: ' 🥇', plata: ' 🥈', bronce: ' 🥉' }[med] : '';
       // Cierre del sector 3 y comparación de sectores con la mejor vuelta
@@ -1444,6 +1446,7 @@ let unlockedPaints = [0, 1, 2];
 // v1.119: logros desbloqueados (ids; la definición vive en ach.js)
 let unlockedAch = loadAch();
 let raceTurbo = 0;      // mini-turbos soltados en la carrera en curso
+let newRecord = false;  // v1.121: ¿se batió el récord en la carrera en curso?
 try {
   coinBank = Math.max(0, parseInt(localStorage.getItem('karts-coins') || '0', 10) || 0);
   const u = JSON.parse(localStorage.getItem('karts-paints') || 'null');
@@ -2275,10 +2278,11 @@ function updateRace(dt) {
     }
     if (mode !== 'tt' && player.coins > 0) { coinBank += player.coins; saveBank(); ui.refreshBank(coinBank); }
     // v1.119: logros — evaluar tras sumar la carrera y las monedas recogidas
+    let nuevos = [];
     try {
       const daily = loadDaily();
       const golds = TRACKS.reduce((n, _t, i) => n + (medal(i) === 'oro' ? 1 : 0), 0);
-      const nuevos = evalAch({
+      nuevos = evalAch({
         carreras: st.carreras, victorias: st.victorias, vueltas: st.vueltas,
         golds, allGold: golds === TRACKS.length,
         streak: daily && daily.date === todayKey() ? daily.streak : 0,
@@ -2291,6 +2295,14 @@ function updateRace(dt) {
         saveAch(unlockedAch);
         saveBank(); ui.refreshBank(coinBank);
         refreshAchUI();
+        // v1.121: los logros recién caídos también lucen en el podio
+        extraHtml += nuevos.map((a) => `<div class="copa-head">🏅 ¡Logro desbloqueado: ${a.icon} ${a.name}! +${a.coins}🪙</div>`).join('');
+      }
+      // v1.121: en modo reto diario, el podio confirma la racha de días
+      if (DAILY) {
+        const dly = loadDaily();
+        const sk = dly?.streak ?? 1;
+        extraHtml += `<div class="copa-head">📅 Reto diario · racha: ${sk} día${sk === 1 ? '' : 's'} 🔥</div>`;
       }
     } catch { /* sin almacenamiento */ }
     ui.showRaceResults({
@@ -2304,6 +2316,7 @@ function updateRace(dt) {
       medal: best ? medalFor(TRACK_INDEX, best) : null,
       coinsStr: mode !== 'tt' && player.coins > 0 ? String(player.coins) : null,
       statsStr: `${st.carreras} carrera${st.carreras === 1 ? '' : 's'} · ${st.victorias} victoria${st.victorias === 1 ? '' : 's'}`,
+      record: newRecord,   // v1.121: chip animado si se batió el récord
       extraHtml
     });
   }
