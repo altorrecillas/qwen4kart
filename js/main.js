@@ -2295,6 +2295,9 @@ function updateRace(dt) {
         streak: daily && daily.date === todayKey() ? daily.streak : 0,
         turbos: raceTurbo, bank: coinBank,
         elimWin: mode === 'elim' && pos === 1,
+        // v1.123: logros de clima — victoria en nieve / al atardecer
+        winSnow: mode !== 'tt' && pos === 1 && WKEY === 'snow',
+        winDusk: mode !== 'tt' && pos === 1 && WKEY === 'dusk',
       }, unlockedAch);
       if (nuevos.length) {
         for (const a of nuevos) { coinBank += a.coins; ui.toast(`🏅 ¡Logro: ${a.name}! +${a.coins}🪙`); }

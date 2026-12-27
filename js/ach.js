@@ -7,7 +7,7 @@
 //   const nuevos = evalAch(ctx, loadAch());   // logros recién cumplidos
 //   saveAch([...loadAch(), ...nuevos.map(a => a.id)]);
 //
-// ctx: { carreras, victorias, vueltas, golds, allGold, streak, turbos, elimWin }
+// ctx: { carreras, victorias, vueltas, golds, allGold, streak, turbos, elimWin, winSnow, winDusk }
 
 export const ACH = [
   { id: 'primera', icon: '🏁', name: 'Primera carrera', desc: 'Completa tu primera carrera', coins: 5, test: (c) => c.carreras >= 1 },
@@ -20,6 +20,8 @@ export const ACH = [
   { id: 'hucha', icon: '🪙', name: 'Hucha llena', desc: 'Ahorra 100 monedas a la vez', coins: 25, test: (c) => c.bank >= 100 },
   { id: 'superviviente', icon: '💀', name: 'Superviviente', desc: 'Gana una eliminación', coins: 15, test: (c) => !!c.elimWin },
   { id: 'maraton', icon: '🏃', name: 'Maratoniano', desc: 'Completa 50 vueltas en total', coins: 20, test: (c) => c.vueltas >= 50 },
+  { id: 'ventisca', icon: '❄️', name: 'Ventisca', desc: 'Gana una carrera nevando', coins: 20, test: (c) => !!c.winSnow },
+  { id: 'ocaso', icon: '🌇', name: 'Piloto del ocaso', desc: 'Gana al atardecer', coins: 20, test: (c) => !!c.winDusk },
 ];
 
 const KEY = 'karts-ach';
