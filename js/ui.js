@@ -313,7 +313,11 @@ export class UI {
   }
 
   turbo(v) {
-    this.el('turbo-fill').style.width = Math.round(v * 100) + '%';
+    const f = this.el('turbo-fill');
+    f.style.width = Math.round(v * 100) + '%';
+    // v1.117: la barra cambia de color según el nivel de carga del derrape
+    f.classList.toggle('t-mini', v >= 0.35 && v < 0.81);
+    f.classList.toggle('t-super', v >= 0.81);
   }
 
   standings(order) {
@@ -377,6 +381,8 @@ export class UI {
     if (txt === null) { c.classList.add('hidden'); return; }
     c.textContent = txt;
     c.classList.remove('hidden');
+    c.classList.toggle('go', txt === '¡GO!');
+    c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');   // v1.117: pop por número
   }
 
   lap(text) { $('hud-lap').textContent = text; }
@@ -460,6 +466,30 @@ export class UI {
       $('btn-menu').addEventListener('click', this._cb.menu);
     }
     this.show('results', true);
+    if (medKey) this._confetti(medKey);   // v1.117: lluvia de confeti en el podio con medalla
+  }
+
+  // v1.117: confeti DOM (barato, sin coste 3D) coloreado según la medalla
+  _confetti(med) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const N = med === 'oro' ? 90 : med === 'plata' ? 60 : 40;
+    const cols = med === 'oro' ? ['#ffd54d', '#ffe9a3', '#f5b91e', '#ffffff']
+      : med === 'plata' ? ['#d7dee9', '#f5f7fb', '#9fb6c8', '#ffffff']
+        : ['#e6a869', '#f2c493', '#cd7f32', '#ffffff'];
+    for (let i = 0; i < N; i++) {
+      const s = document.createElement('i');
+      s.style.left = (Math.random() * 100).toFixed(1) + '%';
+      s.style.background = cols[(Math.random() * cols.length) | 0];
+      s.style.animationDelay = (Math.random() * 1.4).toFixed(2) + 's';
+      s.style.animationDuration = (2.2 + Math.random() * 1.8).toFixed(2) + 's';
+      s.style.width = (6 + Math.random() * 6).toFixed(0) + 'px';
+      s.style.height = (10 + Math.random() * 8).toFixed(0) + 'px';
+      box.appendChild(s);
+    }
+    $('results').appendChild(box);
+    setTimeout(() => box.remove(), 6000);
   }
 
   showResults(posText, timeText) {

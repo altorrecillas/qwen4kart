@@ -873,6 +873,8 @@ let countAngle = 0;   // órbita cinematográfica de la cuenta atrás
 let prevPos = 0;
 let elapsed = 0;       // tiempo global para animar decorados
 let shakeT = 0;        // sacudida de cámara tras golpes
+let camRoll = 0;       // v1.117: inclinación de cámara al girar/derrapar
+let bloomPulse = 0;    // v1.117: pulso de bloom al soltar el mini-turbo
 let driftT = 0;        // segundos de derrape continuo (combo de monedas)
 let hornCd = 0;        // cooldown global de bocinas de rival
 let lapStart = 0;      // inicio de la vuelta actual (cronómetro)
@@ -1106,6 +1108,9 @@ for (const kart of karts) {
   kart.onEvent = (type) => {
     if (type === 'miniTurbo' && kart.isPlayer) {
       audio.boost();
+      // v1.117: estallido de chispas doradas + pulso de bloom al soltar el turbo
+      if (particles) particles.emit(kart.pos.x, 0.9, kart.pos.z, 24, 0xffd54d, { spread: 4.6, up: 2.4, life: 0.5, grav: 6 });
+      bloomPulse = 0.45;
       // Combo: derrape largo (>=0.9 s) suma 1 moneda al banco
       const combo = driftT >= 0.9;
       if (combo) { coinBank += 1; saveBank(); ui.refreshBank(coinBank); }
@@ -2265,6 +2270,10 @@ function updateCamera(dt) {
     camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));
     _look.set(player.pos.x + mdx * CAM.look, player.pos.y + 1.4, player.pos.z + mdz * CAM.look);
     camera.lookAt(_look);
+    // v1.117: roll de cámara al girar/derrapar (juice; suave y amortiguado)
+    const rollT = -player.steer * 0.055 * (player.drifting ? 1.7 : 1) * Math.min(1, Math.abs(player.speed) / 18);
+    camRoll += (rollT - camRoll) * Math.min(1, 7 * dt);
+    camera.rotateZ(camRoll);
     fovTarget = CAM.fov + ((settings.fov ?? 66) - 66) + (player.boostTimer > 0 ? 10 : 0) + Math.min(1, Math.abs(player.speed) / 30) * 6;
     if (shakeT > 0) {
       shakeT -= dt;
@@ -2469,8 +2478,9 @@ function animate() {
   updateCamera(dt);
   // El bloom respira con el turbo: golpe de luz al acelerar
   if (bloomPass) {
-    const target = bloomBase + (player.boostTimer > 0 ? 0.28 : 0) + (player.spinTimer > 0 ? 0.1 : 0);
+    const target = bloomBase + (player.boostTimer > 0 ? 0.28 : 0) + (player.spinTimer > 0 ? 0.1 : 0) + bloomPulse;
     bloomPass.strength += (target - bloomPass.strength) * Math.min(1, dt * 5);
+    bloomPulse *= Math.exp(-5 * dt);
   }
   renderFrame();
 }

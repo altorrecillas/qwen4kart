@@ -337,6 +337,25 @@ button:disabled { opacity: .4; pointer-events: none; }
   font-size: min(26vw, 150px); font-weight: 900; color: #ffd54d;
   text-shadow: 0 8px 40px rgba(0,0,0,.65);
 }
+/* v1.117: countdown con personalidad — pop elástico por número y ¡GO! en verde con glow */
+#countdown.pop { animation: cd-pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+#countdown.go { color: #9dff8a; text-shadow: 0 0 46px rgba(120, 255, 120, .75), 0 8px 40px rgba(0,0,0,.65); }
+@keyframes cd-pop {
+  0% { transform: scale(2.3); opacity: 0; filter: blur(8px); }
+  55% { transform: scale(.94); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1); }
+}
+/* v1.117: barra de turbo por niveles de carga del derrape */
+#turbo-fill.t-mini { background: linear-gradient(90deg, #ffa63e, #ffd54d); }
+#turbo-fill.t-super { background: linear-gradient(90deg, #6fc9ff, #cdeeff); box-shadow: 0 0 14px rgba(111, 201, 255, .8); }
+/* v1.117: confeti del podio (DOM, se auto-limpia a los 6 s) */
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+.confetti i { position: absolute; top: -4vh; border-radius: 2px; animation: conf-fall linear both; }
+@keyframes conf-fall { to { transform: translateY(118vh) rotate(760deg); opacity: .85; } }
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  #countdown.pop { animation: none; }
+}
 #toast {
   position: fixed; left: 50%; top: 54px; transform: translateX(-50%);
   background: rgba(10, 14, 26, .72); padding: 6px 14px; border-radius: 10px;
