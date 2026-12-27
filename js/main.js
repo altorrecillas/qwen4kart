@@ -13,7 +13,7 @@ import { AIDriver } from './ai.js';
 import { Input } from './input.js';
 import { AudioFX } from './audio.js';
 import { UI, formatTime } from './ui.js';
-import { Particles, SkidMarks, Birds, Fireflies, Fireworks, Ripples } from './fx.js';
+import { Particles, Birds, Fireflies, Fireworks, Ripples } from './fx.js';
 import { Gauge } from './gauge.js';
 import { saveBest, medalFor, addRace, getBest, getSectors, saveSectors, stats, medal } from './records.js';
 import { Copa, Eliminacion, PuntosDerrape } from './modos.js';
@@ -779,51 +779,37 @@ function useItem(kart) {
   if (kart.isPlayer) ui.item(null);
 }
 
-// ---------- Partículas (humo, polvo, chispas) — solo calidad alta ----------
-const particles = Q.particles ? new Particles(scene) : null;
-// Marcas de derrape en asfalto (baratas en todos los tiers: una sola malla instanciada)
-const skids = new SkidMarks(scene, 720);
+// ---------- Partículas (humo, polvo, chispas) ----------
+// v1.125: activas SIEMPRE — son una sola llamada de dibujo (THREE.Points) y
+// en calidad baja la capacidad se reduce. Las chispas de carga son ahora la
+// señal Mario-Kart del derrape (antes daban feedback las marcas de neumático,
+// eliminadas); en ningún tier el derrape puede quedarse mudo.
+const particles = new Particles(scene, Q.particles ? 360 : 140);
 // Flechas de curva (balizas): solo en decoraciones altas
 const chevrons = Q.decor === 'high' ? createChevrons(track) : null;
 if (chevrons) scene.add(chevrons.mesh);
 
 function kartFx(kart, dt) {
-  // reset ANTES del gate: un re-derrape dentro de la ventana de 55 ms
-  // no debe perder la ráfaga de humo
-  if (!kart.drifting) kart._wasDrift = false;
   kart._fxAcc = (kart._fxAcc || 0) + dt;
   if (kart._fxAcc < 0.055) return;
   kart._fxAcc = 0;
   const fx = Math.sin(kart.heading), fz = Math.cos(kart.heading);
   const rx = Math.cos(kart.heading), rz = -Math.sin(kart.heading);
   if (kart.drifting && Math.abs(kart.speed) > 4) {
-    // ráfaga de humo al INICIAR el derrape (chirridera de neumático)
-    if (!kart._wasDrift && particles) {
-      for (const side of [-0.8, 0.8]) {
-        particles.emit(kart.pos.x - fx * 1.05 + rx * side, 0.25, kart.pos.z - fz * 1.05 + rz * side,
-          5, 0xe8e4dc, { spread: 2.4, up: 2.0, life: 1.0, grav: 1.6 });
-      }
-    }
-    kart._wasDrift = true;
-    if (particles) {
-      const x = kart.pos.x - fx * 1.05 + rx * 0.8;
-      const z = kart.pos.z - fz * 1.05 + rz * 0.8;
-      particles.emit(x, 0.25, z, 2, 0xd8d4cc, { spread: 1.6, up: 1.4, life: 0.75, grav: 2.5 });
-    }
-    // marca de neumático cada ~1.2 m recorridos (sin spam por frame)
-    const lm = kart._skidAt;
-    if (!lm || Math.hypot(kart.pos.x - lm.x, kart.pos.z - lm.z) > 1.2) {
-      skids.add(kart.pos.x - fx * 1.05, kart.pos.z - fz * 1.05, kart.heading, kart.pos.y);
-      kart._skidAt = { x: kart.pos.x, z: kart.pos.z };
-    }
-    // Chispas de carga del turbo: naranjas desde el umbral mini, azules en
-    // el tramo "supers" (charge/1.3 del HUD), escupe desde los tubos de escape
+    // v1.125: fuera TAMBIÉN la ráfaga de humo al iniciar el derrape — en
+    // Mario Kart el derrape se señala solo con chispas; nada de humo ni
+    // marcas que taponen la visión de la pista.
+    // v1.125: chispas de carga al estilo Mario Kart 8 — son AHORA la señal del
+    // derrape (las estelas ya no están): azul = mini, naranja = super,
+    // morado = carga llena. Escupe desde los tubos de escape; desde el 2.º
+    // tramo abren los dos tubos a la vez.
     if (kart.charge > 0.45 && particles && Math.random() < 0.55) {
-      const superT = kart.charge > 1.05;
-      for (const side of superT ? [-0.28, 0.28] : [0]) {
+      const tier = kart.charge > 1.3 ? 2 : kart.charge > 1.05 ? 1 : 0;
+      const col = [0x6fc9ff, 0xffa63e, 0xc77dff][tier];
+      for (const side of tier === 0 ? [0] : [-0.28, 0.28]) {
         particles.emit(kart.pos.x - fx * 1.1 + rx * side, 0.72,
-          kart.pos.z - fz * 1.1 + rz * side, 1,
-          superT ? 0x6fc9ff : 0xffa63e, { spread: 1.4, up: 1.6, life: 0.3, grav: 5 });
+          kart.pos.z - fz * 1.1 + rz * side, 1, col,
+          { spread: 1.4, up: 1.6, life: 0.3, grav: 5 });
       }
     }
   } else if (kart.offTrack && Math.abs(kart.speed) > 6 && particles) {
@@ -833,14 +819,8 @@ function kartFx(kart, dt) {
       particles.emit(x, 0.2, z, 2, THEME.dust ?? 0x9c8a6a, { spread: 1.8, up: 1.6, life: 0.6, grav: 4 });
     }
   }
-  // Rebufo: aire succión tras el kart (hilos cian cortos, sin gravedad casi)
-  if (kart.inDraft && Math.abs(kart.speed) > 8 && particles) {
-    for (const side of [-0.45, 0.45]) {
-      particles.emit(kart.pos.x - fx * 1.35 + rx * side, 0.55,
-        kart.pos.z - fz * 1.35 + rz * side, 1, 0xbfe8ff,
-        { spread: 1.1, up: 0.5, life: 0.38, grav: 0.4 });
-    }
-  }
+  // v1.125: fuera los hilos cian del rebufo (estela trasera; el halo del
+  // jugador ya tiñe de cian como aviso de rebufo)
   // Salpicadura de ruedas sobre asfalto mojado (independiente del derrape:
   // en mojado también salpica mientras derrapas)
   if (track.wet && !kart.offTrack && Math.abs(kart.speed) > 8 && particles && Math.random() < 0.45) {
@@ -985,8 +965,7 @@ function startRace() {
   } else copa = null;
   elim = mode === 'elim' ? new Eliminacion(karts.map((k) => k.name)) : null;
   driftPts = mode === 'derrape' ? new PuntosDerrape() : null;
-  skids.reset();
-  for (const k of karts) { k._wasDrift = false; k._skidAt = null; k._fxAcc = 0; k._draftCd = 0; }
+  for (const k of karts) { k._fxAcc = 0; k._draftCd = 0; }
 
   // Contrarreloj: solo el jugador; el resto de la parrilla se esconde
   for (const k of karts) {
@@ -1127,8 +1106,11 @@ for (const kart of karts) {
     if (type === 'miniTurbo' && kart.isPlayer) {
       audio.boost();
       raceTurbo++;   // v1.119: cuenta para el logro «Rey del derrape»
-      // v1.117: estallido de chispas doradas + pulso de bloom al soltar el turbo
-      if (particles) particles.emit(kart.pos.x, 0.9, kart.pos.z, 24, 0xffd54d, { spread: 4.6, up: 2.4, life: 0.5, grav: 6 });
+      // v1.125: el estallido toma el color del tramo alcanzado (azul/naranja/
+      // morado, como las chispas de carga); antes era dorado fijo. El evento
+      // se emite ANTES de resetear charge, así que aún se puede leer.
+      const burst = kart.charge > 1.3 ? 0xc77dff : kart.charge > 1.05 ? 0xffa63e : 0x6fc9ff;
+      if (particles) particles.emit(kart.pos.x, 0.9, kart.pos.z, 24, burst, { spread: 4.6, up: 2.4, life: 0.5, grav: 6 });
       bloomPulse = 0.45;
       // Combo: derrape largo (>=0.9 s) suma 1 moneda al banco
       const combo = driftT >= 0.9;
@@ -1850,8 +1832,12 @@ function updateRace(dt) {
   else if (driftT > 0) driftT = 0;
   if (particles && player.drifting && player.charge > 0.45 && !player.offTrack &&
       Math.random() < dt * 26) {
+    // v1.125: las chispas de las ruedas siguen el mismo tramo de color que
+    // las de escape (azul/naranja/morado) — una sola señal visual, estilo MK
+    const pt = player.charge > 1.3 ? 2 : player.charge > 1.05 ? 1 : 0;
     particles.emit(player.pos.x - Math.sin(player.heading) * 1.15, 0.15,
-      player.pos.z - Math.cos(player.heading) * 1.15, 2, 0xffa62b,
+      player.pos.z - Math.cos(player.heading) * 1.15, 2,
+      [0x6fc9ff, 0xffa63e, 0xc77dff][pt],
       { spread: 0.8, up: 2.4, life: 0.35, grav: 9 });
   }
 
@@ -2475,12 +2461,11 @@ function animate() {
   }
   track.setCrowdExcite(track.crowdNear(player.pos));
   track.updateDecor(elapsed);
-  // Meta: los FX de mundo (confetti, partículas, skids, fauna, lluvia) también
+  // Meta: los FX de mundo (confetti, partículas, fauna, lluvia) también
   // van en cámara lenta; el dt de updateRace reutiliza la misma escala
   const wDt = state === 'race' && finishDelay > 0 ? dt * FIN_SCALE : dt;
   updateConfetti(wDt);
   if (particles) particles.update(wDt);
-  skids.update(wDt);
   if (birds.mesh.visible) birds.update(wDt);
   if (fireflies.points.visible) fireflies.update(wDt);
   if (storm) {
